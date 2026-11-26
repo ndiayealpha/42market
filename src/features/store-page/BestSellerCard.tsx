@@ -22,7 +22,7 @@ export function BestSellerCard({ bestSeller, storeSlug, onAdd }: BestSellerCardP
         <span className="inline-block rounded-full bg-store-accent-gold px-2 py-0.5 text-[10px] font-bold tracking-wide text-foreground-strong uppercase">
           N°{bestSeller.rank} des ventes
         </span>
-        <Link href={routes.main.epicerieProduit(storeSlug, bestSeller.id)} className="mt-1 block truncate font-semibold text-foreground-strong after:absolute after:inset-0">
+        <Link href={routes.main.epicerieProduit(storeSlug, bestSeller.id)} className="mt-1 block truncate font-heading font-semibold text-foreground-strong after:absolute after:inset-0">
           {bestSeller.name}
         </Link>
         <p className="text-xs text-ink-muted">

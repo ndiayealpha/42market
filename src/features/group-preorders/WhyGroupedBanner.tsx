@@ -18,7 +18,7 @@ export function WhyGroupedBanner() {
         <Chip tone="cream" size="sm" shape="pill" icon={<Icon name="leaf" size={12} decorative />} uppercase className="self-start">
           Économie Sociale et Solidaire dans la Loire
         </Chip>
-        <h2 className="mt-3 text-2xl font-extrabold text-white sm:text-[28px]">Pourquoi commander groupé avec 42 Markets ?</h2>
+        <h2 className="mt-3 font-heading text-2xl font-extrabold text-white sm:text-[28px]">Pourquoi commander groupé avec 42 Markets ?</h2>
         <p className="mt-2 text-sm text-white/80">
           Le modèle des précommandes élimine 100% du gaspillage alimentaire pour les épiceries indépendantes. En achetant uniquement les volumes
           déjà commandés, nos épiciers peuvent négocier directement avec les coopératives paysannes d&apos;Afrique de l&apos;Ouest sans supporter

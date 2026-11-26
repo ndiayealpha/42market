@@ -38,7 +38,7 @@ export function AlertSettingsCard({ userId, isPhoneVerified }: AlertSettingsCard
   return (
     <Card variant="elevated" className="flex flex-col gap-1 !p-2">
       <div className="flex items-center justify-between gap-2 px-3 pt-2">
-        <p className="text-sm font-bold text-foreground-strong">Réglages des alertes</p>
+        <p className="font-heading text-sm font-bold text-foreground-strong">Réglages des alertes</p>
         <Icon name="sliders" size={16} className="text-muted-foreground" decorative />
       </div>
 

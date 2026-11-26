@@ -2,47 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { Badge } from "@/src/components/atoms/Badge/Badge";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { useSession } from "@/src/features/auth";
+import { useIsTextInputFocused } from "@/src/hooks/useIsTextInputFocused";
 import { useCartItemCount } from "@/src/lib/cart/cart.store";
 import { routes } from "@/src/lib/routing/routes";
 
 import { BOTTOM_NAV_TABS } from "./BottomNav.constants";
-
-/**
- * There is no web API for "is the on-screen keyboard open" — the common
- * heuristic (used here) is tracking whether a text-entry element
- * currently has focus, which is what actually triggers it on mobile.
- */
-function useIsTextInputFocused(): boolean {
-  const [focused, setFocused] = useState(false);
-
-  useEffect(() => {
-    function isTextEntry(target: EventTarget | null): boolean {
-      if (!(target instanceof HTMLElement)) return false;
-      return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
-    }
-
-    function handleFocusIn(event: FocusEvent) {
-      if (isTextEntry(event.target)) setFocused(true);
-    }
-    function handleFocusOut(event: FocusEvent) {
-      if (isTextEntry(event.target)) setFocused(false);
-    }
-
-    document.addEventListener("focusin", handleFocusIn);
-    document.addEventListener("focusout", handleFocusOut);
-    return () => {
-      document.removeEventListener("focusin", handleFocusIn);
-      document.removeEventListener("focusout", handleFocusOut);
-    };
-  }, []);
-
-  return focused;
-}
 
 /**
  * Floating fixed-bottom tab bar, mobile only (`md:hidden`). Shares the

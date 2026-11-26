@@ -75,6 +75,7 @@ export function NavigationItem({ item }: { item: NavigationItemConfig }) {
   if (!hasDropdown) {
     return (
       <Link href={item.href} aria-current={isActive ? "page" : undefined} className={labelClasses}>
+        {item.leadingIcon && <Icon name={item.leadingIcon} size={16} decorative />}
         {item.label}
         {item.suffix === "fire" && <span aria-hidden>🔥</span>}
         {item.suffix === "new" && <Badge color="info">New</Badge>}

@@ -19,7 +19,7 @@ export function ReservedItemsCard({ order }: ReservedItemsCardProps) {
   return (
     <Card variant="elevated" className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-bold text-foreground-strong">Articles réservés</h2>
+        <h2 className="font-heading text-base font-bold text-foreground-strong">Articles réservés</h2>
         <Badge color="info">
           {order.lines.length} référence{order.lines.length > 1 ? "s" : ""}
         </Badge>

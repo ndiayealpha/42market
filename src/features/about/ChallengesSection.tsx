@@ -36,7 +36,7 @@ export function ChallengesSection() {
     <div className="flex flex-col items-center gap-6 text-center">
       <div className="max-w-2xl">
         <p className="text-[13px] font-bold uppercase text-ink-muted">Avant 42 Markets</p>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Le parcours du combattant culinaire</h2>
+        <h2 className="mt-2 font-heading text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Le parcours du combattant culinaire</h2>
         <p className="mt-2 text-sm text-ink-muted sm:text-base">
           Trouver un paquet de fonio ou du vrai poivre de Penja ne devrait jamais demander un jour de congé ou un salaire entier.
         </p>
@@ -48,7 +48,7 @@ export function ChallengesSection() {
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-catalog-badge-cream">
               <Icon name={challenge.icon} size={18} className="text-foreground-strong" decorative />
             </span>
-            <h3 className="text-base font-bold text-foreground-strong">{challenge.title}</h3>
+            <h3 className="font-heading text-base font-bold text-foreground-strong">{challenge.title}</h3>
             <p className="text-sm text-ink-muted">{challenge.description}</p>
             <span className="mt-auto inline-flex items-center gap-1.5 rounded-full bg-danger/10 px-3 py-1.5 text-xs font-bold text-danger">
               <Icon name="close" size={12} decorative />

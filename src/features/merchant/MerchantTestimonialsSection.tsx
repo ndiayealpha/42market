@@ -7,7 +7,7 @@ export function MerchantTestimonialsSection() {
   return (
     <div className="flex flex-col items-center gap-6 text-center">
       <p className="text-[13px] font-bold uppercase text-ink-muted">Retours d&apos;expérience</p>
-      <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Ils gagnent du temps chaque semaine</h2>
+      <h2 className="font-heading text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Ils gagnent du temps chaque semaine</h2>
 
       <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
         {MERCHANT_TESTIMONIALS.map((testimonial) => (

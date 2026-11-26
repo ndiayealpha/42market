@@ -23,6 +23,7 @@ function makeStore(overrides: Partial<Store>): Store {
     image: { src: "/img.jpg", alt: "Store" },
     rating: 4.5,
     distanceMeters: 1000,
+    coordinates: { latitude: 45.4397, longitude: 4.3872 },
     status: { kind: "open" },
     description: "Description",
     pickupMinutes: 20,

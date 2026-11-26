@@ -15,7 +15,7 @@ export function ArticleLinkedProductCard({ product }: ArticleLinkedProductCardPr
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-surface p-3 shadow-card">
       <ProductImage src={product.image.src} alt={product.image.alt} aspectRatio="1/1" sizes="160px" className="rounded-lg" />
-      <p className="line-clamp-2 text-xs font-semibold text-foreground-strong">{product.name}</p>
+      <p className="line-clamp-2 font-heading text-xs font-semibold text-foreground-strong">{product.name}</p>
       <p className="text-xs text-muted-foreground">{product.packagingLabel}</p>
       <div className="mt-auto flex items-center justify-between gap-2">
         <span className="text-sm font-bold text-foreground-strong">{formatPrice(product.price)}</span>

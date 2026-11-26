@@ -1,3 +1,5 @@
+import type { Coordinates } from "./geolocation";
+
 export type BadgeTone = "pink" | "gold" | "cream" | "orange" | "wine" | "danger" | "success";
 
 export interface Promo {
@@ -14,7 +16,10 @@ export interface Store {
   name: string;
   image: { src: string; alt: string; fit?: "cover" | "contain" };
   rating: number;
+  /** Fallback distance (header's default "42000, Saint-Étienne" postal code) — used when the consumer's real position isn't available. See `withComputedDistance`. */
   distanceMeters: number;
+  /** Real-world coordinates (Saint-Étienne, FR) — lets the home page compute a genuine distance from the consumer's own `navigator.geolocation` position instead of relying on `distanceMeters` alone. */
+  coordinates: Coordinates;
   status: StoreStatus;
   description: string;
   pickupMinutes: number;

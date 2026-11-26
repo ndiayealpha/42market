@@ -30,8 +30,8 @@ const ANCHOR_CLASSES: Record<StickerAnchor, string> = {
  * carries a short value + caption (e.g. a percentage off).
  *
  * Accessibility note: white text on `--promo-orange` still measures
- * ~2.2:1 (fails WCAG AA). `--promo-red` was corrected to `#BA1A1A`
- * (2026-11-19), which now measures ~6.5:1 — passes AA/AAA.
+ * ~2.2:1 (fails WCAG AA). `--promo-red` (now `#9E2A2B`, 2026-11-23 UAT)
+ * measures ~7.4:1 — passes AA/AAA.
  */
 export function Sticker({ shape, bg, anchor, rotate = 0, price, value, caption, className = "" }: StickerProps) {
   const isCircle = shape === "circle";

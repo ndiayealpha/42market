@@ -45,7 +45,7 @@ export function OfferCard({ offer, onAdd }: OfferCardProps) {
       />
       <div className="p-3">
         <PriceRow price={offer.price} />
-        <p className="mt-1 line-clamp-2 text-xs font-medium text-foreground-strong">{offer.title}</p>
+        <p className="mt-1 line-clamp-2 font-heading text-xs font-medium text-foreground-strong">{offer.title}</p>
         {isBasket && (
           <>
             <p className="mt-1 flex items-center justify-between text-xs text-ink-muted">

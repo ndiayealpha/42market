@@ -27,7 +27,7 @@ export interface SectionHeaderProps {
  * fidelity. Same idea, two call sites, kept separate.
  */
 export function SectionHeader({ leading, eyebrow, title, subtitle, action, headingId, headingLevel = "h2", headingTabIndex, className = "" }: SectionHeaderProps) {
-  const headingClassName = `${eyebrow ? "mt-2" : ""} text-[26px] leading-[35px] font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px] focus:outline-none`;
+  const headingClassName = `${eyebrow ? "mt-2" : ""} font-heading text-[26px] leading-[35px] font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px] focus:outline-none`;
 
   const titleBlock = (
     <div className="min-w-0">

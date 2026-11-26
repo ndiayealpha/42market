@@ -10,7 +10,7 @@ export function ManifestoSection() {
         <Icon name="archive" size={14} decorative />
         Genèse d&apos;une mission
       </span>
-      <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Le manifeste de Sam &amp; Amadou</h2>
+      <h2 className="font-heading text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Le manifeste de Sam &amp; Amadou</h2>
 
       <BannerSurface tone="brown" className="w-full px-6 py-10 sm:px-12">
         <blockquote className="mx-auto max-w-3xl text-base italic leading-relaxed text-white/90 sm:text-lg">

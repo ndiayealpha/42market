@@ -26,7 +26,7 @@ export function PortraitArticleBody({ store, linkedProducts, now }: PortraitArti
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
       <div className="flex flex-col gap-6">
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-extrabold text-foreground-strong">Chapitre I — De la malle en fer aux rayons connectés</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">Chapitre I — De la malle en fer aux rayons connectés</h2>
           <p className="text-sm text-ink-muted">
             Il est six heures et quart lorsque le volet roulant métallique de la rue Bergson grince dans la brume stéphanoise. À l&apos;intérieur,
             les caisses en bois brut s&apos;alignent déjà sous les ampoules chaudes à filament. « Quand nous sommes arrivés du Sénégal en 1999 avec
@@ -42,7 +42,7 @@ export function PortraitArticleBody({ store, linkedProducts, now }: PortraitArti
         </blockquote>
 
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-extrabold text-foreground-strong">Chapitre II — L&apos;obsession du bon produit</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">Chapitre II — L&apos;obsession du bon produit</h2>
           <p className="text-sm text-ink-muted">
             Ici, pas d&apos;intermédiaires nébuleux. Deux fois par an, un voyage est organisé vers le village natal pour auditer les petites
             coopératives féminines qui récoltent le baobab et le fonio biologique. Chaque arrivage est inspecté grain par grain avant de rejoindre
@@ -52,7 +52,7 @@ export function PortraitArticleBody({ store, linkedProducts, now }: PortraitArti
 
         {VISITOR_QUOTES.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-border pt-4">
-            <h2 className="text-base font-extrabold text-foreground-strong">Les visages du quartier : histoires de comptoir</h2>
+            <h2 className="font-heading text-base font-extrabold text-foreground-strong">Les visages du quartier : histoires de comptoir</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {VISITOR_QUOTES.map((visitor) => (
                 <div key={visitor.name} className="rounded-xl bg-surface-subtle p-3">
@@ -72,7 +72,7 @@ export function PortraitArticleBody({ store, linkedProducts, now }: PortraitArti
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-success">
               <Icon name="check-circle" size={14} /> Partenaire certifié 42 Markets
             </p>
-            <p className="mt-1 text-lg font-extrabold text-foreground-strong">{store.name}</p>
+            <p className="mt-1 font-heading text-lg font-extrabold text-foreground-strong">{store.name}</p>
             <p className="flex items-center gap-1 text-sm text-muted-foreground">
               <RatingBadge value={store.rating.average} size="sm" /> ({formatNumber(store.rating.reviewCount)} avis)
             </p>

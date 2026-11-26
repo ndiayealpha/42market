@@ -23,7 +23,7 @@ export function HowItWorksSection() {
     <div className="flex flex-col items-center gap-8 text-center">
       <div className="max-w-2xl">
         <Eyebrow className="justify-center">Processus coopératif transparent</Eyebrow>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">
+        <h2 className="mt-2 font-heading text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">
           Comment fonctionnent les précommandes groupées ?
         </h2>
         <p className="mt-2 text-sm text-ink-muted">
@@ -38,7 +38,7 @@ export function HowItWorksSection() {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground-strong text-sm font-extrabold text-white">
               {index + 1}
             </span>
-            <p className="text-base font-bold text-foreground-strong">{step.title}</p>
+            <p className="font-heading text-base font-bold text-foreground-strong">{step.title}</p>
             <p className="text-sm text-ink-muted">{step.description}</p>
           </li>
         ))}

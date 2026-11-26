@@ -95,7 +95,7 @@ export function MerchantApplicationForm() {
     >
       <div>
         <p className="text-[13px] font-bold uppercase text-ink-muted">Demande d&apos;adhésion commerçant</p>
-        <h2 className="mt-1 text-xl font-extrabold text-foreground-strong sm:text-2xl">Ouvrir ma boutique 42 Markets</h2>
+        <h2 className="mt-1 font-heading text-xl font-extrabold text-foreground-strong sm:text-2xl">Ouvrir ma boutique 42 Markets</h2>
         <p className="mt-1 text-sm text-ink-muted">Remplissez ce formulaire court pour être contacté sous 24h par votre responsable de secteur dédié.</p>
       </div>
 

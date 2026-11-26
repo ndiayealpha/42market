@@ -16,7 +16,7 @@ export function PromoBanner({ banner }: PromoBannerProps) {
         <span className="inline-flex w-fit items-center rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold tracking-wide text-white uppercase">
           {banner.badge}
         </span>
-        <h2 className="text-2xl font-extrabold text-white md:text-3xl">
+        <h2 className="font-heading text-2xl font-extrabold text-white md:text-3xl">
           <HighlightedText segments={banner.title} />
         </h2>
         <p className="text-sm text-white/80">{banner.body}</p>

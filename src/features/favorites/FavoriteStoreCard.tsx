@@ -61,7 +61,7 @@ export function FavoriteStoreCard({ store, now }: FavoriteStoreCardProps) {
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-lg font-bold text-foreground-strong">
+            <p className="flex items-center gap-2 font-heading text-lg font-bold text-foreground-strong">
               <Link href={routes.main.epicerieDetail(store.slug)} className="after:absolute after:inset-0">
                 {store.name}
               </Link>
@@ -96,7 +96,7 @@ export function FavoriteStoreCard({ store, now }: FavoriteStoreCardProps) {
                 >
                   <ProductImage src={product.image.src} alt={product.image.alt} aspectRatio="1/1" sizes="40px" className="w-10 shrink-0 rounded-lg" />
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-foreground-strong">{product.name}</span>
+                    <span className="block truncate font-heading text-xs font-semibold text-foreground-strong">{product.name}</span>
                     <span className="block text-xs text-muted-foreground">{formatPrice(product.price)}</span>
                   </span>
                 </Link>

@@ -38,7 +38,7 @@ export function CheckoutStoreSection({ store, now }: CheckoutStoreSectionProps) 
         />
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-base font-extrabold text-foreground-strong">{store.name}</p>
+            <p className="font-heading text-base font-extrabold text-foreground-strong">{store.name}</p>
             {/* Stand-in for the maquette's "olive" tone — `success` reuses the app's existing deep-green token (`--catalog-success`) rather than adding a new Chip tone for one usage. */}
             <Chip tone="success" size="sm" icon={<span aria-hidden>⚡</span>}>
               Prêt sous 2h • Gratuit

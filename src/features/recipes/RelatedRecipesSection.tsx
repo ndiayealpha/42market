@@ -23,7 +23,7 @@ export function RelatedRecipesSection({ recipe, allRecipes }: RelatedRecipesSect
   return (
     <div className="flex flex-col gap-4 border-t border-border pt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-extrabold text-foreground-strong">Vous Aimerez Aussi Cuisiner</h2>
+        <h2 className="font-heading text-xl font-extrabold text-foreground-strong">Vous Aimerez Aussi Cuisiner</h2>
         <ButtonLink href={routes.main.recipes} variant="soft" icon={<Icon name="arrow-right" size={14} />}>
           Découvrir nos {formatRecipeCountLabel(allRecipes.length)}
         </ButtonLink>

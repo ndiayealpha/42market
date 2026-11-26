@@ -18,7 +18,7 @@ export function ChefTipsSection({ recipes }: ChefTipsSectionProps) {
         <Eyebrow>
           <Icon name="check-circle" size={14} /> Cuisine vivante
         </Eyebrow>
-        <h2 className="mt-2 text-xl font-extrabold tracking-[-0.02em] text-foreground-strong">Le Top 3 des Secrets de Chefs &amp; Astuces Épiciers</h2>
+        <h2 className="mt-2 font-heading text-xl font-extrabold tracking-[-0.02em] text-foreground-strong">Le Top 3 des Secrets de Chefs &amp; Astuces Épiciers</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted">
           Des techniques partagées par nos commerçants partenaires pour réussir vos sauces et cuissons à la perfection.
         </p>

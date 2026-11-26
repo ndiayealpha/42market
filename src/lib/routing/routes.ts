@@ -69,6 +69,28 @@ export const routes = {
     termsOfSale: "/main/cgv",
     cookiePolicy: "/main/gestion-des-cookies",
   },
+  /**
+   * The merchant back-office — a distinct section from `/main` (its own
+   * layout/nav, see `app/commercant/layout.tsx`), gated by `role` on top
+   * of a normal session (see `verifyMerchantSession`).
+   */
+  commercant: {
+    root: "/commercant",
+    stocks: "/commercant/stocks",
+    /** Fiche produit (edit) */
+    stockDetail: (id: string) => `/commercant/stocks/${id}`,
+    /** The "alerte dates courtes" anti-gaspi action screen for one stock item. */
+    stockAntiGaspi: (id: string) => `/commercant/stocks/${id}/anti-gaspi`,
+    orders: "/commercant/commandes",
+    orderDetail: (id: string) => `/commercant/commandes/${id}`,
+    /** The "À emballer" checklist + "Photo du colis" wizard for one order. */
+    orderPacking: (id: string) => `/commercant/commandes/${id}/emballage`,
+    /** The "Produits indisponibles" → "Motif du refus" → confirmation wizard. */
+    orderRefusal: (id: string) => `/commercant/commandes/${id}/refus`,
+    /** Scan / manual-entry retrait validation for a "prêt" order. */
+    orderPickup: (id: string) => `/commercant/commandes/${id}/retrait`,
+    profile: "/commercant/profil",
+  },
   api: {
     orderReceipt: (orderId: string) => `/api/orders/${orderId}/receipt`,
   },
@@ -83,7 +105,7 @@ const PUBLIC_ROUTES: string[] = [
 ];
 
 /** Route prefixes that require a session; everything nested under them too. */
-const PROTECTED_PREFIXES: string[] = [routes.main.root];
+const PROTECTED_PREFIXES: string[] = [routes.main.root, routes.commercant.root];
 
 /**
  * Routes nested under a protected prefix that are nonetheless public (rule

@@ -26,6 +26,8 @@ export interface PromoSectionProps {
   hint?: string;
   /** Shows row-sized skeletons instead of the rail. */
   loading?: boolean;
+  /** Overrides the section's own horizontal padding/max-width (defaults to `px-3 sm:px-4`) — the dashboard passes the exact `mx-auto max-w-[1280px] ...` wrapper the épiceries grid below it uses, so the two blocks share the same width. */
+  containerClassName?: string;
 }
 
 /**
@@ -45,13 +47,14 @@ export function PromoSection({
   rowHeights = [230, 220],
   hint,
   loading,
+  containerClassName,
 }: PromoSectionProps) {
   const { containerRef, prev, next, canPrev, canNext, page, pageCount, goTo, hasOverflow } = useCarousel();
 
   if (!loading && items.length === 0) return null;
 
   return (
-    <section aria-label={title} className="w-full px-3 py-8 sm:px-4">
+    <section aria-label={title} className={`w-full py-8 ${containerClassName ?? "px-3 sm:px-4"}`}>
       <SectionHeader
         kicker={kicker}
         live
@@ -115,7 +118,7 @@ export function PromoSection({
               {hint}
             </p>
           )}
-          <div className="mx-auto flex items-center gap-1.5 md:mx-0" role="tablist" aria-label="Pages de la liste d'offres">
+          <div className={`flex items-center gap-1.5 mx-auto ${hint ? "md:mx-0" : ""}`} role="tablist" aria-label="Pages de la liste d'offres">
             {Array.from({ length: pageCount }).map((_, index) => (
               <button
                 key={index}

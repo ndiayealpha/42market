@@ -48,7 +48,7 @@ export function PickupStoresSection({ sections }: PickupStoresSectionProps) {
               <div className="min-w-0 flex-1">
                 <Link
                   href={routes.main.epicerieDetail(tile.slug)}
-                  className="text-sm font-bold text-foreground-strong after:absolute after:inset-0"
+                  className="font-heading text-sm font-bold text-foreground-strong after:absolute after:inset-0"
                 >
                   {tile.name}
                 </Link>

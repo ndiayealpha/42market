@@ -83,7 +83,7 @@ export function ActiveOrderSection({ order, isLoading, isError }: ActiveOrderSec
         <div className="rounded-xl border border-catalog-line p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="flex items-center gap-2 text-sm font-bold text-foreground-strong">
+              <p className="flex items-center gap-2 font-heading text-sm font-bold text-foreground-strong">
                 <Icon name="store" size={16} decorative />
                 {order.store.name}
               </p>

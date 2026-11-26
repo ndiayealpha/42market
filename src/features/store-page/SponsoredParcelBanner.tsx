@@ -30,7 +30,7 @@ export function SponsoredParcelBanner({ parcel }: SponsoredParcelBannerProps) {
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-extrabold text-store-accent-gold">Envoi de colis</h2>
+            <h2 className="font-heading text-lg font-extrabold text-store-accent-gold">Envoi de colis</h2>
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">
               Sponsorisé
             </span>

@@ -29,7 +29,7 @@ export function CategoryTile({ category, isActive = false }: CategoryTileProps) 
         ) : (
           <ProductImage src={category.image.src} alt="" aspectRatio="1/1" className="h-16 w-16 rounded-full" />
         )}
-        <span className="text-xs font-semibold text-foreground-strong">{category.label}</span>
+        <span className="font-heading text-xs font-semibold text-foreground-strong">{category.label}</span>
         <span className="text-[11px] text-ink-muted">{category.hint}</span>
       </Link>
     </Card>

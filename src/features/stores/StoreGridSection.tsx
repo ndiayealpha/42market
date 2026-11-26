@@ -12,6 +12,7 @@ const SKELETON_KEYS = ["skeleton-1", "skeleton-2", "skeleton-3"];
 export interface StoreGridSectionProps {
   id: string;
   title: string;
+  subtitle?: string;
   eyebrow?: ReactNode;
   action?: ReactNode;
   stores: Store[];
@@ -19,11 +20,11 @@ export interface StoreGridSectionProps {
   emptyMessage: string;
 }
 
-/** The one grid section behind both "Épiceries près de vous" and "Épiceries de la ville" — only the props passed in differ. */
-export function StoreGridSection({ id, title, eyebrow, action, stores, isLoading, emptyMessage }: StoreGridSectionProps) {
+/** The one grid section behind every store list on the home/épiceries pages — only the props passed in differ. */
+export function StoreGridSection({ id, title, subtitle, eyebrow, action, stores, isLoading, emptyMessage }: StoreGridSectionProps) {
   if (isLoading) {
     return (
-      <Section id={id} title={title} eyebrow={eyebrow} action={action}>
+      <Section id={id} title={title} subtitle={subtitle} eyebrow={eyebrow} action={action}>
         <CardGrid columns={3}>
           {SKELETON_KEYS.map((key) => (
             <li key={key}>
@@ -36,7 +37,7 @@ export function StoreGridSection({ id, title, eyebrow, action, stores, isLoading
   }
 
   return (
-    <Section id={id} title={title} eyebrow={eyebrow} action={action}>
+    <Section id={id} title={title} subtitle={subtitle} eyebrow={eyebrow} action={action}>
       {stores.length === 0 ? (
         <p className="text-sm text-ink-muted">{emptyMessage}</p>
       ) : (

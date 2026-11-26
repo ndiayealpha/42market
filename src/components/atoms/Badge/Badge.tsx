@@ -41,7 +41,7 @@ export function Badge({ variant = "label", color = "info", uppercase = true, chi
   if (variant === "count") {
     return (
       <span
-        className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold leading-none ${COUNT_COLOR_CLASSES[color]} ${className}`}
+        className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white px-1 text-[11px] font-semibold leading-none ${COUNT_COLOR_CLASSES[color]} ${className}`}
       >
         {children}
       </span>

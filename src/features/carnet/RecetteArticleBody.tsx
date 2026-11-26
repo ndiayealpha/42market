@@ -19,7 +19,7 @@ export function RecetteArticleBody({ recipe }: RecetteArticleBodyProps) {
         </div>
 
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-extrabold text-foreground-strong">01 — Le geste ancestral &amp; l&apos;héritage de Penda Mbaye</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">01 — Le geste ancestral &amp; l&apos;héritage de Penda Mbaye</h2>
           <p className="text-sm text-ink-muted">
             Au XIXe siècle, dans l&apos;ancienne capitale coloniale de Saint-Louis (Ndar), une pénurie de blé pousse une cuisinière d&apos;exception à
             improviser. En mariant les arrivages de poissons frais de l&apos;embouchure du fleuve Sénégal aux cargaisons de riz asiatique concassé,
@@ -33,7 +33,7 @@ export function RecetteArticleBody({ recipe }: RecetteArticleBodyProps) {
         </section>
 
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-extrabold text-foreground-strong">02 — Les 4 étapes clés de la marmite</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">02 — Les 4 étapes clés de la marmite</h2>
           <p className="text-sm text-ink-muted">
             Farcir généreusement le poisson écaillé avec le pilonnage d&apos;herbes fraîches, dorer dans l&apos;huile d&apos;arachide fumante,
             infuser profondément le bouillon rouge, puis pré-cuire le riz à la vapeur dans le panier couscoussier posé au-dessus de la marmite

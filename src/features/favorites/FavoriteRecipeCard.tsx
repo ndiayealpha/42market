@@ -39,7 +39,7 @@ export function FavoriteRecipeCard({ recipe }: FavoriteRecipeCardProps) {
         }
       />
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="line-clamp-2 text-base font-bold text-foreground-strong">
+        <p className="line-clamp-2 font-heading text-base font-bold text-foreground-strong">
           <Link href={recipe.href} className="after:absolute after:inset-0">
             {recipe.name}
           </Link>

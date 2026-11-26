@@ -159,11 +159,11 @@ export function PromoCard({
         />
 
         <div className="mt-3 min-w-0">
-          <h3 className="line-clamp-2 text-[26px] font-bold leading-[1.15] tracking-[-0.01em]" style={{ color: "var(--promo-title)" }}>
+          <h3 className="line-clamp-2 font-heading text-[26px] font-bold leading-[1.15] tracking-[-0.01em]" style={{ color: "var(--promo-title)" }}>
             {title}
           </h3>
           {highlight && (
-            <p className="text-[36px] font-extrabold leading-[1.05] tracking-[-0.01em]" style={{ color: "var(--promo-title)" }}>
+            <p className="font-heading text-[36px] font-extrabold leading-[1.05] tracking-[-0.01em]" style={{ color: "var(--promo-title)" }}>
               {highlight}
             </p>
           )}

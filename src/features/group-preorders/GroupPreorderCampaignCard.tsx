@@ -67,7 +67,7 @@ export function GroupPreorderCampaignCard({ campaign, now }: GroupPreorderCampai
             <Icon name="store" size={12} decorative />
             {campaign.storeName} · {campaign.neighborhood}
           </p>
-          <p className="mt-1 text-lg font-extrabold text-foreground-strong">{campaign.title}</p>
+          <p className="mt-1 font-heading text-lg font-extrabold text-foreground-strong">{campaign.title}</p>
           <p className="mt-1 line-clamp-3 text-xs text-ink-muted">{campaign.description}</p>
         </div>
 

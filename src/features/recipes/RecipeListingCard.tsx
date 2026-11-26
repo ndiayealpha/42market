@@ -52,7 +52,7 @@ export function RecipeListingCard({ recipe }: RecipeListingCardProps) {
       />
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="line-clamp-2 text-base font-bold text-foreground-strong">{recipe.title}</h3>
+        <h3 className="line-clamp-2 font-heading text-base font-bold text-foreground-strong">{recipe.title}</h3>
         <p className="line-clamp-2 text-xs text-ink-muted">{recipe.description}</p>
 
         <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">

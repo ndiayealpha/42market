@@ -50,7 +50,12 @@
   // colors every component can reach for.
   --ink-muted: #6b5e5d;
   --dot-idle: #d4c3c1;
-  --promo-red: #ba1a1a;
+  // The one promo red site-wide (2026-11-23 UAT: "toutes les étiquettes de
+  // promotion... couleur rouge #9E2A2B", replacing the old pink/`#BA1A1A`
+  // promo colors) — same value as `--catalog-danger`, kept as its own
+  // token since every promo badge/`tone="promo"` call site reaches for
+  // `--promo-red`, not the catalog token.
+  --promo-red: #9e2a2b;
   --promo-orange: #ff9500;
 
   // Auth screens (login + signup) — scoped tokens for the onboarding

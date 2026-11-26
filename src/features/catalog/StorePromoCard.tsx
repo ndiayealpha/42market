@@ -46,7 +46,7 @@ export function StorePromoCard({ store, bottomLeft }: StorePromoCardProps) {
 
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-lg font-bold text-foreground-strong">
+          <p className="font-heading text-lg font-bold text-foreground-strong">
             <Link href={routes.main.epicerieRayons(store.slug)} className="after:absolute after:inset-0">
               {store.name}
             </Link>

@@ -59,7 +59,7 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
 
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 truncate text-lg font-bold text-foreground-strong">{recipe.title}</h3>
+          <h3 className="min-w-0 truncate font-heading text-lg font-bold text-foreground-strong">{recipe.title}</h3>
           {rating && <RatingBadge value={rating.average} size="sm" className="shrink-0" />}
         </div>
         <p className="mt-2 line-clamp-3 text-xs leading-4 text-catalog-text-secondary">{recipe.description}</p>

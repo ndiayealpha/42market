@@ -305,7 +305,7 @@ export function ProductCard(props: ProductCardProps) {
         />
         <div className="flex flex-1 flex-col p-3">
           <FavoriteStockStatus product={props.product} />
-          <p className="mt-1 line-clamp-2 text-base font-bold text-foreground-strong">
+          <p className="mt-1 line-clamp-2 font-heading text-base font-bold text-foreground-strong">
             <Link href={routes.main.epicerieProduit(props.product.storeSlug, props.product.slug)} className="after:absolute after:inset-0">
               {props.product.name}
             </Link>
@@ -341,7 +341,7 @@ export function ProductCard(props: ProductCardProps) {
               </del>
             )}
           </p>
-          <p className="mt-1 line-clamp-2 text-sm font-medium text-foreground-strong">
+          <p className="mt-1 line-clamp-2 font-heading text-sm font-medium text-foreground-strong">
             <Link href={routes.main.epicerieProduit(props.product.storeSlug, props.product.slug)} className="after:absolute after:inset-0">
               {props.product.name}
             </Link>
@@ -369,7 +369,7 @@ export function ProductCard(props: ProductCardProps) {
           topRight={<FavoriteButton itemId={props.product.id} isFavorite={isFavorite} label={favoriteLabel} className="relative z-10" />}
         />
         <div className="flex flex-1 flex-col p-3">
-          <p className="line-clamp-2 text-sm font-medium text-foreground-strong">
+          <p className="line-clamp-2 font-heading text-sm font-medium text-foreground-strong">
             <Link href={routes.main.epicerieProduit(props.product.storeSlug, props.product.slug)} className="after:absolute after:inset-0">
               {props.product.name}
             </Link>
@@ -415,7 +415,7 @@ export function ProductCard(props: ProductCardProps) {
             <span className="text-xl font-bold text-foreground-strong">{formatPrice(props.product.price)}</span>
             <PriceAnnotationText annotation={props.product.annotation} />
           </p>
-          <p className="mt-1 line-clamp-2 text-sm font-medium text-foreground-strong">
+          <p className="mt-1 line-clamp-2 font-heading text-sm font-medium text-foreground-strong">
             <Link href={routes.main.epicerieProduit(props.product.storeSlug, props.product.slug)} className="after:absolute after:inset-0">
               {props.product.name}
             </Link>
@@ -457,7 +457,7 @@ export function ProductCard(props: ProductCardProps) {
       <div className="flex flex-1 flex-col p-3">
         {props.variant === "promo" && <PromoPriceRow product={props.product} />}
 
-        <p className="mt-1 line-clamp-2 text-sm font-medium text-foreground-strong">
+        <p className="mt-1 line-clamp-2 font-heading text-sm font-medium text-foreground-strong">
           <Link href={routes.main.epicerieProduit(props.product.storeSlug, props.product.slug)} className="after:absolute after:inset-0">
             {props.product.name}
           </Link>

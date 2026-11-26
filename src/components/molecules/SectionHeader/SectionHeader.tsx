@@ -28,7 +28,7 @@ export function SectionHeader({ kicker, live, meta, title, actions, className = 
           {kicker && <span>{kicker}</span>}
           {meta && <span className="font-normal normal-case tracking-normal text-ink-muted">{meta}</span>}
         </div>
-        <h2 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.02em] text-foreground-strong">{title}</h2>
+        <h2 className="mt-1 font-heading text-[28px] font-bold leading-tight tracking-[-0.02em] text-foreground-strong">{title}</h2>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-3 pt-1">{actions}</div>}
     </div>

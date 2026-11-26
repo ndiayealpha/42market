@@ -6,7 +6,7 @@ export function CountriesSection() {
     <div className="flex flex-col items-center gap-8 text-center">
       <div className="max-w-2xl">
         <p className="text-[13px] font-bold uppercase text-ink-muted">Ce qui nous rassemble</p>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">
+        <h2 className="mt-2 font-heading text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">
           Plus qu&apos;une marketplace, un pont entre les cultures.
         </h2>
         <p className="mt-2 text-sm text-ink-muted sm:text-base">

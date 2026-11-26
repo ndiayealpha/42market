@@ -9,8 +9,10 @@ import type { AuthResult, Credentials, SessionUser } from "../types/session.type
  * body of `authenticate`/`findById` with calls to the real auth API.
  */
 const MOCK_USERS: Array<SessionUser & { password: string }> = [
-  { id: "1", name: "Jane Doe", email: "jane@example.com", password: "password123" },
-  { id: "2", name: "Admin", email: "admin@example.com", password: "password123" },
+  { id: "1", name: "Jane Doe", email: "jane@example.com", password: "password123", role: "customer" },
+  { id: "2", name: "Admin", email: "admin@example.com", password: "password123", role: "customer" },
+  /** Demo merchant account — logs straight into `/commercant` (see `loginAction`). */
+  { id: "3", name: "LoirIvoire", email: "commercant@example.com", password: "password123", role: "merchant" },
 ];
 
 function delay(ms: number): Promise<void> {
@@ -18,7 +20,7 @@ function delay(ms: number): Promise<void> {
 }
 
 function toSessionUser(user: SessionUser & { password: string }): SessionUser {
-  return { id: user.id, name: user.name, email: user.email };
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
 export const authProvider = {
@@ -45,8 +47,8 @@ export const authProvider = {
 
     const id = String(MOCK_USERS.length + 1);
     const name = `${input.firstName} ${input.lastName}`.trim();
-    MOCK_USERS.push({ id, name, email: input.email, password: input.password });
-    return { user: { id, name, email: input.email } };
+    MOCK_USERS.push({ id, name, email: input.email, password: input.password, role: "customer" });
+    return { user: { id, name, email: input.email, role: "customer" } };
   },
 };
 

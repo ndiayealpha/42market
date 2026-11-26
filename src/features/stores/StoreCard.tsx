@@ -28,7 +28,7 @@ export function StoreCard({ store }: StoreCardProps) {
           <div className="flex items-center gap-3">
             <Link
               href={store.href}
-              className="truncate text-[20px] leading-6 font-bold text-foreground-strong outline-none after:absolute after:inset-0 after:rounded-2xl sm:text-2xl sm:leading-7 focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground-strong"
+              className="truncate font-heading text-[20px] leading-6 font-bold text-foreground-strong outline-none after:absolute after:inset-0 after:rounded-2xl sm:text-2xl sm:leading-7 focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground-strong"
             >
               {store.name}
             </Link>

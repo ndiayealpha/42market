@@ -74,7 +74,7 @@ export function StoreResultGroup({ group }: StoreResultGroupProps) {
           <StoreAvatar name={group.name} slug={group.slug} size={44} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-base font-bold text-foreground-strong">{group.name}</p>
+              <p className="truncate font-heading text-base font-bold text-foreground-strong">{group.name}</p>
               {group.rating && <RatingChip average={group.rating.average} reviewCount={group.rating.reviewCount} />}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

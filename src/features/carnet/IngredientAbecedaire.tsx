@@ -17,7 +17,7 @@ export function IngredientAbecedaire() {
         <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
           <Icon name="leaf" size={14} /> Guide pédagogique
         </p>
-        <h2 className="mt-1 text-xl font-extrabold text-foreground-strong">L&apos;Abécédaire des Ingrédients Exotiques</h2>
+        <h2 className="mt-1 font-heading text-xl font-extrabold text-foreground-strong">L&apos;Abécédaire des Ingrédients Exotiques</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted">
           Ne passez plus à côté d&apos;une saveur par hésitation. Nos fiches pratiques pour apprivoiser et cuisiner les essentiels du monde en toute
           confiance.
@@ -32,7 +32,7 @@ export function IngredientAbecedaire() {
               </span>
               <span className="text-[11px] font-semibold uppercase text-muted-foreground">{entry.tag}</span>
             </div>
-            <p className="text-sm font-bold text-foreground-strong">{entry.title}</p>
+            <p className="font-heading text-sm font-bold text-foreground-strong">{entry.title}</p>
             <p className="text-xs text-ink-muted">{entry.description}</p>
             <span className="mt-auto flex items-center gap-1 text-xs font-bold text-foreground-strong">
               Voir les recettes

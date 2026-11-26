@@ -25,7 +25,7 @@ export function ProfileHeroCard({ name, profile, stats }: ProfileHeroCardProps) 
         />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-foreground-strong">{name}</h2>
+            <h2 className="font-heading text-lg font-bold text-foreground-strong">{name}</h2>
             {profile.loyaltyTier === "vip" && (
               <Chip tone="gold" size="sm" shape="pill" icon={<Icon name="shield" size={12} decorative />} uppercase>
                 VIP Club

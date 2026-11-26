@@ -29,6 +29,6 @@ describe("authProvider", () => {
 
   it("finds a user by id without leaking the password", async () => {
     const user = await authProvider.findById("1");
-    expect(user).toEqual({ id: "1", name: "Jane Doe", email: "jane@example.com" });
+    expect(user).toEqual({ id: "1", name: "Jane Doe", email: "jane@example.com", role: "customer" });
   });
 });

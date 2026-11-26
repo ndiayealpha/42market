@@ -28,7 +28,7 @@ export function MultiStoreNotice() {
           <Icon name="basket" size={14} decorative />
           Faire ses courses multi-épiceries
         </p>
-        <h2 className="mt-1 text-lg font-extrabold text-foreground-strong sm:text-xl">Un seul panier pour vos épiceries de quartier</h2>
+        <h2 className="mt-1 font-heading text-lg font-extrabold text-foreground-strong sm:text-xl">Un seul panier pour vos épiceries de quartier</h2>
         <p className="mt-1 text-sm text-ink-muted">
           Composez vos achats chez plusieurs commerçants du quartier en une seule recherche : chaque épicerie garde son propre panier, à retirer
           directement sur place, sans jamais les mélanger.

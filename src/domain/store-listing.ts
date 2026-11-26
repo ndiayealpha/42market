@@ -1,3 +1,5 @@
+import type { Coordinates } from "@/src/domain/geolocation";
+import { getDistanceMeters } from "@/src/domain/geolocation";
 import type { Store } from "@/src/domain/store";
 
 /** Below this, a store counts as "Retrait < 15 min" for the quick-pickup toggle. */
@@ -58,6 +60,20 @@ export function filterStores(stores: Store[], filters: StoreListingFilters): Sto
 /** Driven by the header's location/radius picker (global, persisted state — not a URL param like the filters above, since it applies across every page, not just this listing). */
 export function filterStoresByRadius(stores: Store[], radiusKm: number): Store[] {
   return stores.filter((store) => store.distanceMeters <= radiusKm * 1000);
+}
+
+/**
+ * Replaces each store's `distanceMeters` with a real haversine distance
+ * from `userCoordinates`, when known — the home page's single "Épiceries
+ * près de vous" list is sorted on this so it reflects the consumer's own
+ * position rather than the fixed mock fallback. `userCoordinates` is
+ * `null` while geolocation hasn't resolved (or was denied/unsupported):
+ * callers then keep the store's existing `distanceMeters`, a coherent
+ * fallback rather than blocking the list.
+ */
+export function withComputedDistance(stores: Store[], userCoordinates: Coordinates | null): Store[] {
+  if (!userCoordinates) return stores;
+  return stores.map((store) => ({ ...store, distanceMeters: Math.round(getDistanceMeters(userCoordinates, store.coordinates)) }));
 }
 
 export function sortStores(stores: Store[], sort: StoreListingSort): Store[] {

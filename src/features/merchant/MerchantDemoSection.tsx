@@ -10,7 +10,7 @@ export function MerchantDemoSection() {
   return (
     <BannerSurface id="demo" tone="brown" className="scroll-mt-24 px-6 py-10 sm:px-12">
       <div className="mx-auto max-w-3xl text-center">
-        <h2 className="text-xl font-extrabold text-white sm:text-2xl">Gérer sa boutique depuis son smartphone, entre deux clients au comptoir</h2>
+        <h2 className="font-heading text-xl font-extrabold text-white sm:text-2xl">Gérer sa boutique depuis son smartphone, entre deux clients au comptoir</h2>
         <p className="mt-2 text-sm text-white/80">
           Pas le temps de rester assis derrière un bureau ? Notre interface commerçant a été forgée avec les épiciers : gros boutons, contrastes
           lisibles en plein soleil, gestion des promotions et des arrivages en quelques gestes.
@@ -21,7 +21,7 @@ export function MerchantDemoSection() {
         {MERCHANT_DEMO_FEATURES.map((feature) => (
           <div key={feature.title} className="flex flex-col gap-2 rounded-xl bg-white/10 p-4">
             <Icon name={feature.icon} size={20} className="text-white" decorative />
-            <p className="text-sm font-bold text-white">{feature.title}</p>
+            <p className="font-heading text-sm font-bold text-white">{feature.title}</p>
             <p className="text-xs text-white/75">{feature.description}</p>
             <span className="mt-auto inline-flex w-fit items-center rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">{feature.tag}</span>
           </div>

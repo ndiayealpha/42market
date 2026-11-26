@@ -22,7 +22,7 @@ export function OrderTrackingTimeline({ order, now }: OrderTrackingTimelineProps
   return (
     <Card variant="elevated">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-bold text-foreground-strong">
+        <h2 className="flex items-center gap-2 font-heading text-base font-bold text-foreground-strong">
           <Icon name="truck" size={18} decorative />
           Suivi de préparation en direct
         </h2>

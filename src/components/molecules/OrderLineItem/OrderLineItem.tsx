@@ -15,7 +15,7 @@ export function OrderLineItem({ line, className = "", hideAccrocheLabel = false 
     <div className={`flex items-center gap-3 ${className}`}>
       <ProductImage src={line.image.src} alt={line.image.alt} aspectRatio="1/1" sizes="48px" className="h-12 w-12 shrink-0 rounded-lg" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold text-foreground-strong">
+        <p className="truncate font-heading text-sm font-bold text-foreground-strong">
           {line.name}
           {line.quantity > 1 ? ` × ${line.quantity}` : ""}
         </p>

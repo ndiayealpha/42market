@@ -1,6 +1,6 @@
 import { Card } from "@/src/components/atoms/Card/Card";
 
-/** Same dimensions as `StoreCard`, reusing `Card` — shown while `useNearbyStores`/`useCityStores` are loading. */
+/** Same dimensions as `StoreCard`, reusing `Card` — shown while `useAllStores` is loading. */
 export function StoreCardSkeleton() {
   return (
     <Card variant="elevated" className="flex h-full flex-col" aria-hidden>

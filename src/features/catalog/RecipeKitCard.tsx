@@ -59,7 +59,7 @@ export function RecipeKitCard({ recipeKit, storeSlug, storeName }: RecipeKitCard
         <Chip tone="cream" size="sm" className="self-start" uppercase>
           Kit Recette Tout-en-un
         </Chip>
-        <h2 className="text-3xl font-light text-foreground-strong">{recipeKit.title}</h2>
+        <h2 className="font-heading text-3xl font-light text-foreground-strong">{recipeKit.title}</h2>
         <p className="text-sm text-muted-foreground">{recipeKit.description}</p>
         <div className="mt-2 flex flex-wrap gap-6">
           <div>

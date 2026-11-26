@@ -16,7 +16,7 @@ export function JoinCta() {
     <BannerSurface tone="brown" className="flex flex-col items-center gap-5 px-6 py-10 text-center sm:px-12">
       <IconTile icon="store" tone="dark" size={56} className="bg-white/10 text-white" />
       <div>
-        <h2 className="text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">Prêt à retrouver les saveurs de la maison ?</h2>
+        <h2 className="font-heading text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">Prêt à retrouver les saveurs de la maison ?</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-white/80">
           Rejoignez des milliers de familles qui cuisinent leurs plats préférés sans compromis, tout en faisant vivre les commerçants de proximité.
         </p>

@@ -103,7 +103,7 @@ export function RecipeOrderPanel({ recipe }: RecipeOrderPanelProps) {
           <label key={ingredient.id} className={`flex items-center gap-3 ${isAvailable ? "" : "opacity-50"}`}>
             <Checkbox checked={isAvailable && checkedIds.has(ingredient.id)} disabled={!isAvailable} onChange={() => toggleIngredient(ingredient.id)} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-foreground-strong">{ingredient.label}</span>
+              <span className="block truncate font-heading text-sm font-semibold text-foreground-strong">{ingredient.label}</span>
               <span className="block text-xs text-muted-foreground">{isAvailable ? ingredient.quantityLabel : "Indisponible chez cette épicerie"}</span>
             </span>
             <span className="shrink-0 text-sm font-bold text-foreground-strong">{isAvailable ? formatPrice(scaledPrice) : "—"}</span>

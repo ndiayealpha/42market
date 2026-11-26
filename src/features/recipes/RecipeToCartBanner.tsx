@@ -25,7 +25,7 @@ export function RecipeToCartBanner({ totalCount }: RecipeToCartBannerProps) {
               {index + 1}
             </span>
             <div>
-              <p className="text-sm font-bold text-foreground-strong">{step.title}</p>
+              <p className="font-heading text-sm font-bold text-foreground-strong">{step.title}</p>
               <p className="text-xs text-muted-foreground">{step.getSubtitle(totalCount)}</p>
             </div>
           </div>

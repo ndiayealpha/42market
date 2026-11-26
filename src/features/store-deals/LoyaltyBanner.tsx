@@ -23,7 +23,7 @@ export function LoyaltyBanner({ ctaHref }: LoyaltyBannerProps) {
         <Chip tone="cream" size="sm" shape="pill" icon={<Icon name="sparkle" size={12} decorative />} uppercase className="self-start">
           Programme fidélité 42 Markets
         </Chip>
-        <h2 className="mt-3 text-2xl font-extrabold text-white sm:text-[32px]">
+        <h2 className="mt-3 font-heading text-2xl font-extrabold text-white sm:text-[32px]">
           Cumulez {LOYALTY_PROGRAM_CONFIG.cashbackPercent}% en cagnotte à chaque commande
         </h2>
         <p className="mt-1 text-sm text-white/80">

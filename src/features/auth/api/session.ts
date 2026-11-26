@@ -46,7 +46,7 @@ export async function getSession(): Promise<SessionUser | null> {
   try {
     const payload = JSON.parse(json) as SessionPayload;
     if (payload.expiresAt < Date.now()) return null;
-    return { id: payload.id, name: payload.name, email: payload.email };
+    return { id: payload.id, name: payload.name, email: payload.email, role: payload.role };
   } catch {
     return null;
   }

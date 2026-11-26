@@ -32,7 +32,7 @@ export function ArticleHubCard({ article }: ArticleHubCardProps) {
       />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <Link href={routes.main.carnetArticle(article.slug)} className="after:absolute after:inset-0">
-          <h3 className="line-clamp-2 text-base font-bold text-foreground-strong hover:underline">{article.title}</h3>
+          <h3 className="line-clamp-2 font-heading text-base font-bold text-foreground-strong hover:underline">{article.title}</h3>
         </Link>
         <p className="line-clamp-2 text-xs text-ink-muted">{article.excerpt}</p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">

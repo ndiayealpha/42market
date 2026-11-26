@@ -60,7 +60,7 @@ export function AntiGaspiArticleBody({ flashProducts }: AntiGaspiArticleBodyProp
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
       <div className="flex flex-col gap-6">
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-extrabold text-foreground-strong">La fausse rupture, la vraie maturité : pourquoi la peau noire est un trésor</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">La fausse rupture, la vraie maturité : pourquoi la peau noire est un trésor</h2>
           <p className="text-sm text-ink-muted">
             Dans les standards aseptisés des grandes surfaces, une banane tigrée ou noircie est condamnée à l&apos;arrachage de rayon. Pour les
             cuisiniers du golfe de Guinée, des Antilles et de la vallée du Bani, c&apos;est exactement l&apos;inverse : c&apos;est le commencement
@@ -78,7 +78,7 @@ export function AntiGaspiArticleBody({ flashProducts }: AntiGaspiArticleBodyProp
         </section>
 
         <section className="flex flex-col gap-4 border-t border-border pt-4">
-          <h2 className="text-lg font-extrabold text-foreground-strong">Les 5 Pépites Dorées du Placard</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">Les 5 Pépites Dorées du Placard</h2>
           <p className="text-sm text-ink-muted">Rapides et irrésistibles pour sublimer vos surplus de la semaine.</p>
           <div className="flex flex-col gap-3">
             {MINI_RECIPES.map((recipe) => {
@@ -86,7 +86,7 @@ export function AntiGaspiArticleBody({ flashProducts }: AntiGaspiArticleBodyProp
               return (
                 <div key={recipe.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-subtle p-3">
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 text-sm font-bold text-foreground-strong">
+                    <p className="flex items-center gap-1.5 font-heading text-sm font-bold text-foreground-strong">
                       <Icon name="clock" size={14} className="text-muted-foreground" />
                       {recipe.title}
                     </p>

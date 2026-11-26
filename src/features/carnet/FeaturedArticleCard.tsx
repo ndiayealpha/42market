@@ -34,7 +34,7 @@ export function FeaturedArticleCard({ article, linkedRecipe }: FeaturedArticleCa
           </span>
         </div>
         <Link href={routes.main.carnetArticle(article.slug)}>
-          <h2 className="text-xl font-extrabold text-foreground-strong hover:underline">{article.title}</h2>
+          <h2 className="font-heading text-xl font-extrabold text-foreground-strong hover:underline">{article.title}</h2>
         </Link>
         <p className="line-clamp-3 text-sm text-ink-muted">{article.excerpt}</p>
         <div className="flex items-center gap-2">
@@ -51,7 +51,7 @@ export function FeaturedArticleCard({ article, linkedRecipe }: FeaturedArticleCa
         {linkedRecipe && basketTotal !== null && (
           <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-catalog-badge-cream/50 p-3">
             <div>
-              <p className="text-xs font-bold text-foreground-strong">Panier Thieb Express</p>
+              <p className="font-heading text-xs font-bold text-foreground-strong">Panier Thieb Express</p>
               <p className="text-xs text-muted-foreground">{linkedRecipe.detail.ingredients.length} ingrédients locaux certifiés en stock</p>
             </div>
             <ButtonLink href={routes.main.recipeDetail(linkedRecipe.slug)} variant="accent" className="shrink-0">

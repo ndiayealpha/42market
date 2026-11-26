@@ -68,7 +68,7 @@ export function CarnetTemplate({
         )}
 
         <div className="mb-8 flex flex-col gap-4">
-          <h2 className="text-xl font-extrabold text-foreground-strong">Récits de cuisine &amp; portraits d&apos;artisans</h2>
+          <h2 className="font-heading text-xl font-extrabold text-foreground-strong">Récits de cuisine &amp; portraits d&apos;artisans</h2>
           {otherArticles.length === 0 ? (
             <EmptyState icon="search" title="Aucun article ne correspond à cette recherche." />
           ) : (

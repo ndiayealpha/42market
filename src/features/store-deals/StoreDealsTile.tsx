@@ -19,8 +19,8 @@ export function StoreDealsTile({ store, sectionAnchor }: StoreDealsTileProps) {
     >
       <StoreAvatar name={store.name} slug={store.slug} size={40} />
       <span className="min-w-0">
-        <span className="block truncate text-sm font-bold text-foreground-strong">{store.name}</span>
-        <Chip tone="pink" size="xs" shape="pill" className="mt-1">
+        <span className="block truncate font-heading text-sm font-bold text-foreground-strong">{store.name}</span>
+        <Chip tone="promo" size="xs" shape="pill" className="mt-1">
           {formatPromoCountLabel(store.promoCount)}
         </Chip>
       </span>

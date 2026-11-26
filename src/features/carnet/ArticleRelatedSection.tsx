@@ -17,7 +17,7 @@ export function ArticleRelatedSection({ relatedArticles, title = "Poursuivre le 
   return (
     <div className="flex flex-col gap-4 border-t border-border pt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-extrabold text-foreground-strong">{title}</h2>
+        <h2 className="font-heading text-xl font-extrabold text-foreground-strong">{title}</h2>
         <ButtonLink href={routes.main.carnet} variant="soft" icon={<Icon name="arrow-right" size={14} />}>
           Explorer toutes les études
         </ButtonLink>

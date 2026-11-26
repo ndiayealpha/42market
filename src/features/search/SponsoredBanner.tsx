@@ -45,7 +45,7 @@ export function SponsoredBanner({ campaign }: SponsoredBannerProps) {
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">Sponsorisé</span>
             <span className="text-xs font-semibold text-white/70">{campaign.storeName}</span>
           </div>
-          <h2 className="mt-1 text-lg font-extrabold text-white">{campaign.title}</h2>
+          <h2 className="mt-1 font-heading text-lg font-extrabold text-white">{campaign.title}</h2>
           <p className="mt-1 text-sm text-white/80">{renderBody(campaign.body, campaign.highlightedPhrase)}</p>
           <div className="mt-2">
             <CodeChip code={campaign.code} />

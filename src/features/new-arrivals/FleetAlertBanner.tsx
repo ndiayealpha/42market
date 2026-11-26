@@ -21,7 +21,7 @@ export function FleetAlertBanner() {
         <Chip tone="cream" size="sm" shape="pill" icon={<Icon name="truck" size={12} decorative />} uppercase className="self-start">
           Alerte Fret &amp; Débarquements Directs
         </Chip>
-        <h2 className="mt-3 text-2xl font-extrabold text-white sm:text-[32px]">
+        <h2 className="mt-3 font-heading text-2xl font-extrabold text-white sm:text-[32px]">
           Ne ratez plus jamais un arrivage rare de mangues, safous ou tubercules frais
         </h2>
         <p className="mt-1 max-w-xl text-sm text-white/80">

@@ -7,7 +7,7 @@ const meta = {
   component: SettingsView,
   tags: ['autodocs'],
   args: {
-    user: { id: '1', name: 'Jane Doe', email: 'jane@example.com' },
+    user: { id: '1', name: 'Jane Doe', email: 'jane@example.com', role: 'customer' },
   },
 } satisfies Meta<typeof SettingsView>
 

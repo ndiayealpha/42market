@@ -17,8 +17,15 @@ export async function loginAction(
   }
 
   await createSession(result.user);
+  // No explicit callbackUrl (a plain login, not a proxy bounce-back) →
+  // land each role on its own home; an explicit callbackUrl always wins.
+  const destination = callbackUrl
+    ? resolveCallbackUrl(callbackUrl)
+    : result.user.role === "merchant"
+      ? routes.commercant.root
+      : routes.main.home;
   // redirect() throws; keep it outside any try/catch in this file.
-  redirect(resolveCallbackUrl(callbackUrl));
+  redirect(destination);
 }
 
 export async function logoutAction(): Promise<void> {

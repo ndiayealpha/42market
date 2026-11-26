@@ -9,6 +9,8 @@ export interface NavigationDropdownItem {
 export interface NavigationItemConfig {
   label: string;
   href: string;
+  /** Rendered right before the label (e.g. the house icon on "Maison" — Figma). */
+  leadingIcon?: IconName;
   /** Rendered right after the label. */
   suffix?: "fire" | "new" | "chevron";
   /** When present (with `suffix: "chevron"`), the item opens this menu instead of navigating directly — same `UserMenu` open/outside-click/Escape pattern. */

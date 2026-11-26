@@ -49,7 +49,7 @@ export function NewArrivalCard({ product, storeName }: NewArrivalCardProps) {
           {formatPrice(product.price)}
           <span className="text-xs font-medium text-muted-foreground">{product.unit}</span>
         </p>
-        <p className="mt-1 line-clamp-2 text-sm font-medium text-foreground-strong">
+        <p className="mt-1 line-clamp-2 font-heading text-sm font-medium text-foreground-strong">
           <Link href={routes.main.epicerieProduit(product.storeSlug, product.productSlug)} className="after:absolute after:inset-0">
             {product.name}
           </Link>

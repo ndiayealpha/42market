@@ -10,7 +10,7 @@ export function RecipeBasketTeaser() {
         <Chip tone="cream" size="sm" shape="pill" uppercase className="font-bold">
           Exemple Recette-Panier
         </Chip>
-        <h2 className="mt-2 text-lg font-extrabold text-foreground-strong sm:text-xl">Un Mafé authentique ou un Colombo maison en 1 clic</h2>
+        <h2 className="mt-2 font-heading text-lg font-extrabold text-foreground-strong sm:text-xl">Un Mafé authentique ou un Colombo maison en 1 clic</h2>
         <p className="mt-1 max-w-xl text-sm text-ink-muted">
           Choisissez une recette traditionnelle : 42 Markets coche automatiquement la pâte d&apos;arachide artisanale, les gombos frais et la viande chez
           l&apos;épicerie la plus proche.

@@ -15,7 +15,7 @@ export function NewsletterCta() {
         <Chip tone="cream" size="sm" shape="pill" uppercase className="w-fit font-bold">
           Édition du dimanche matin
         </Chip>
-        <h2 className="mt-2 text-lg font-extrabold sm:text-xl">La Lettre du Terroir dans votre boîte mail</h2>
+        <h2 className="mt-2 font-heading text-lg font-extrabold sm:text-xl">La Lettre du Terroir dans votre boîte mail</h2>
         <p className="mt-1 max-w-md text-sm text-white/80">
           Recevez chaque dimanche une recette rare, un portrait d&apos;artisan passionné et les arrivages exclusifs d&apos;épices fraîches chez les
           épiceries de votre quartier.

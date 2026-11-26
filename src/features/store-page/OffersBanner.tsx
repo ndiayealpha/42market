@@ -48,7 +48,7 @@ export function OffersBanner({
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white">
             <Icon name="zap" size={18} />
           </span>
-          <h2 className="text-lg font-bold text-white">Offres de l&apos;épicerie</h2>
+          <h2 className="font-heading text-lg font-bold text-white">Offres de l&apos;épicerie</h2>
         </div>
         <div className="flex items-center gap-3">
           {/* TODO: no "all offers" route exists yet */}

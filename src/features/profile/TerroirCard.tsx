@@ -23,7 +23,7 @@ export function TerroirCard({ terroir }: TerroirCardProps) {
         }
       />
       <div className="p-3">
-        <p className="text-sm font-bold text-foreground-strong">{terroir.country}</p>
+        <p className="font-heading text-sm font-bold text-foreground-strong">{terroir.country}</p>
         <p className="text-xs text-muted-foreground">{terroir.citiesLabel}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {terroir.productTags.slice(0, 2).map((tag) => (

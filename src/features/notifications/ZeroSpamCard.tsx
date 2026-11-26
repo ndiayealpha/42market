@@ -23,7 +23,7 @@ export function ZeroSpamCard({ averagePerDay }: ZeroSpamCardProps) {
     <div className="flex flex-col gap-3 rounded-2xl bg-catalog-chip p-5">
       <div className="flex items-center gap-3">
         <IconTile icon="shield" tone="dark" />
-        <p className="text-base font-bold text-foreground-strong">Engagement Zéro Spam</p>
+        <p className="font-heading text-base font-bold text-foreground-strong">Engagement Zéro Spam</p>
       </div>
       <p className="text-sm text-muted-foreground">
         Vos notifications proviennent uniquement de vos commerçants de quartier favoris. Pas de publicités tierces, données protégées et conformes RGPD

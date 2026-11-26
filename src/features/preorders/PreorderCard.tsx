@@ -33,7 +33,7 @@ export function PreorderCard({ campaign }: PreorderCardProps) {
           }
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] leading-5 font-semibold text-foreground-strong">{campaign.title}</p>
+          <p className="truncate font-heading text-[15px] leading-5 font-semibold text-foreground-strong">{campaign.title}</p>
           <PriceTag amount={campaign.price} originalPrice={campaign.originalPrice} className="mt-1" />
           <div className={`mt-1 flex items-center gap-0.5 text-xs font-normal ${isArrival ? "text-catalog-success" : "text-ink-muted"}`}>
             <Icon name="calendar" size={12} />

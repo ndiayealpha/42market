@@ -109,7 +109,7 @@ export function NotificationCard({ notification, now }: NotificationCardProps) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-xl font-bold text-foreground-strong">{notification.title}</h3>
+          <h3 className="font-heading text-xl font-bold text-foreground-strong">{notification.title}</h3>
           {badge && (
             <Chip tone={badge.tone} size="sm" shape="pill">
               {badge.text}

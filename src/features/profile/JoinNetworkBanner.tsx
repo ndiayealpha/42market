@@ -12,7 +12,7 @@ export function JoinNetworkBanner() {
         Rejoindre le réseau de proximité
       </Chip>
       <div>
-        <h2 className="text-lg font-bold text-white">Vous êtes commerçant, primeur ou traiteur ligérien ?</h2>
+        <h2 className="font-heading text-lg font-bold text-white">Vous êtes commerçant, primeur ou traiteur ligérien ?</h2>
         <p className="mt-1 text-sm text-white/80">
           Inscrivez votre épicerie sur 42 Markets et valorisez vos produits du terroir auprès de milliers d&apos;habitants du Forez.
         </p>

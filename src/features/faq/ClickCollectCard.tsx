@@ -25,7 +25,7 @@ export function ClickCollectCard({ badgeLabel, title, description, bullets, foot
       >
         {badgeLabel}
       </span>
-      <h3 className="text-base font-bold">{title}</h3>
+      <h3 className="font-heading text-base font-bold">{title}</h3>
       <p className={`text-sm ${isBrown ? "text-white/80" : "text-ink-muted"}`}>{description}</p>
       <ul className="flex flex-col gap-1.5 text-sm">
         {bullets.map((bullet) => (

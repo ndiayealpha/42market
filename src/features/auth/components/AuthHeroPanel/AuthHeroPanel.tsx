@@ -37,7 +37,7 @@ export function AuthHeroPanel({
     return (
       <div className={`flex min-h-0 flex-col overflow-hidden rounded-[54px] bg-foreground text-white ${className}`}>
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-16 py-12">
-          <h2 className="text-[36px] font-bold leading-tight tracking-[-0.02em]">{title}</h2>
+          <h2 className="font-heading text-[36px] font-bold leading-tight tracking-[-0.02em]">{title}</h2>
           <p className="max-w-[338px] text-base leading-6 text-auth-hero-text">{tagline}</p>
 
           <ImageMosaic
@@ -79,7 +79,7 @@ export function AuthHeroPanel({
         </ImageMosaic>
 
         <div className="flex shrink-0 flex-col gap-2 text-center">
-          <h2 className="text-xl font-bold leading-tight tracking-[-0.02em] sm:text-2xl lg:text-[clamp(24px,3.4vh,30px)]">
+          <h2 className="font-heading text-xl font-bold leading-tight tracking-[-0.02em] sm:text-2xl lg:text-[clamp(24px,3.4vh,30px)]">
             {title}
           </h2>
           <p className="mx-auto line-clamp-3 max-w-[290px] text-sm leading-7 text-white/90 sm:text-base lg:leading-[clamp(22px,3vh,28px)] [@media(max-height:620px)]:hidden">

@@ -33,7 +33,7 @@ export function StockProductCard({ item, storeSlug, onAdd }: StockProductCardPro
         }
       />
       <div className="flex flex-1 flex-col p-4">
-        <Link href={routes.main.epicerieProduit(storeSlug, item.id)} className="font-semibold text-foreground-strong after:absolute after:inset-0">
+        <Link href={routes.main.epicerieProduit(storeSlug, item.id)} className="font-heading font-semibold text-foreground-strong after:absolute after:inset-0">
           {item.name}
         </Link>
         <p className="mt-0.5 text-xs text-ink-muted">{item.subtitle}</p>

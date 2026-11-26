@@ -11,7 +11,7 @@ import type { HeaderActionConfig, HeaderLocation, NavigationItemConfig } from ".
  * once the flag flips, not before.
  */
 export const DEFAULT_NAVIGATION_ITEMS: NavigationItemConfig[] = [
-  { label: "Maison", href: routes.main.home },
+  { label: "Maison", href: routes.main.home, leadingIcon: "home" },
   { label: "Bon plans", href: routes.main.bonsPlans, suffix: "fire" },
   ...(FEATURE_FLAGS.precommandesEnabled ? [{ label: "Précommandes", href: routes.main.preorders }] : []),
   { label: "Nouvel arrivage", href: routes.main.newArrivals, suffix: "new" },

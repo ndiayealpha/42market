@@ -11,7 +11,7 @@ export function ProposeRecipeCta() {
         <Chip tone="cream" size="sm" shape="pill" uppercase className="w-fit font-bold">
           <Icon name="user" size={12} /> Cuisinières &amp; Cuisiniers de Saint-Étienne
         </Chip>
-        <h2 className="mt-2 text-lg font-extrabold text-foreground-strong sm:text-xl">Vous avez une recette de famille secrète ?</h2>
+        <h2 className="mt-2 font-heading text-lg font-extrabold text-foreground-strong sm:text-xl">Vous avez une recette de famille secrète ?</h2>
         <p className="mt-1 max-w-xl text-sm text-ink-muted">
           Transmettez votre héritage culinaire aux habitants du bassin forézien. Si votre recette est sélectionnée, elle sera testée en atelier et reliée
           aux étals des épiceries partenaires avec votre nom d&apos;auteur.
