@@ -5,6 +5,7 @@ import type { Store } from "@/src/domain/store";
 import {
   DEFAULT_STORE_LISTING_FILTERS,
   filterStores,
+  filterStoresByCity,
   filterStoresByRadius,
   formatStoreCountLabel,
   getStoreNeighborhoods,
@@ -28,6 +29,7 @@ function makeStore(overrides: Partial<Store>): Store {
     description: "Description",
     pickupMinutes: 20,
     neighborhood: "Centre-Ville",
+    city: "Saint-Étienne",
     ...overrides,
   };
 }
@@ -151,6 +153,22 @@ describe("filterStoresByRadius", () => {
 
   it("a tight radius can exclude everything", () => {
     expect(filterStoresByRadius(stores, 0.5)).toHaveLength(0);
+  });
+});
+
+describe("filterStoresByCity", () => {
+  const stores = [
+    makeStore({ id: "a", city: "Saint-Étienne" }),
+    makeStore({ id: "b", city: "Saint-Chamond" }),
+    makeStore({ id: "c", city: "Saint-Étienne" }),
+  ];
+
+  it("keeps only stores in the chosen city", () => {
+    expect(filterStoresByCity(stores, "Saint-Étienne").map((s) => s.id)).toEqual(["a", "c"]);
+  });
+
+  it("a city with no stores yet honestly empties the list", () => {
+    expect(filterStoresByCity(stores, "Firminy")).toHaveLength(0);
   });
 });
 

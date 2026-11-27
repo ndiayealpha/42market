@@ -67,7 +67,7 @@ export function FooterMobile({ onSubscribe, year = new Date().getFullYear() }: F
           <NewsletterForm
             onSubscribe={onSubscribe}
             inputWrapperClassName="min-w-0 flex-1 rounded-xl bg-surface-subtle px-4 py-2"
-            buttonStyle={{ backgroundColor: "var(--color-foreground-strong)", borderRadius: 10, fontWeight: 700 }}
+            buttonStyle={{ backgroundColor: "var(--color-foreground-strong)", borderRadius: 0, fontWeight: 700 }}
           />
         </div>
       </div>

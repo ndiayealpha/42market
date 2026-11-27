@@ -41,9 +41,11 @@ export function OrderTrackingTemplate({ order, now }: OrderTrackingTemplateProps
       </div>
 
       <div className="space-y-3">
-        <ButtonLink variant="primary-lg" href={routes.main.home}>
-          Retourner à l&apos;accueil du marché
-        </ButtonLink>
+        <div className="mx-auto max-w-xs">
+          <ButtonLink variant="primary-lg" href={routes.main.home}>
+            Retourner à l&apos;accueil du marché
+          </ButtonLink>
+        </div>
         <SupportBar orderReference={order.reference} />
       </div>
     </div>

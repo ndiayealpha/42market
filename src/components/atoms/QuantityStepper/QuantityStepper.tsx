@@ -11,7 +11,7 @@ export interface QuantityStepperProps {
 /** The "− n +" control behind every product purchase box — min is always 1, max is injected (stock capped by the per-order ceiling). Nothing like it existed before (Phase 0 audit). */
 export function QuantityStepper({ value, max, onChange, disabled, className = "" }: QuantityStepperProps) {
   return (
-    <div className={`inline-flex items-center gap-4 rounded-full border border-border px-3 py-2 ${className}`}>
+    <div className={`inline-flex items-center gap-4 border border-border px-3 py-2 ${className}`}>
       <button
         type="button"
         aria-label="Diminuer la quantité"

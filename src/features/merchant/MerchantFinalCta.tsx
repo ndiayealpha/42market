@@ -10,9 +10,11 @@ export function MerchantFinalCta() {
         Faisons rayonner le savoir-faire de nos origines dans la diaspora.
       </h2>
       <p className="max-w-lg text-sm text-ink-muted">Prenez 2 minutes aujourd&apos;hui pour poser les bases de votre nouvelle vitrine digitale sans engagement.</p>
-      <ButtonLink href="#formulaire" variant="primary-lg" icon={<Icon name="arrow-right" size={16} decorative />}>
-        Ouvrir mon étal 42 Markets
-      </ButtonLink>
+      <div className="w-full max-w-xs">
+        <ButtonLink href="#formulaire" variant="primary-lg" icon={<Icon name="arrow-right" size={16} decorative />}>
+          Ouvrir mon étal 42 Markets
+        </ButtonLink>
+      </div>
     </div>
   );
 }

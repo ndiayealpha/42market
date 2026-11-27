@@ -33,6 +33,8 @@ export interface ProductGalleryProps {
   /** Precomputed by the view model (`computeDiscountPercent`) — the gallery never does its own price math. */
   discountPercent?: number;
   isOutOfStock?: boolean;
+  /** Shown on the same row as the thumbnails (cahier de recette: "Retrait en boutique" on the same line as the miniatures) — previously a separate bullet further down in `ProductPurchaseBox`. */
+  pickupLabel?: string;
 }
 
 type GallerySlide = Extract<
@@ -115,6 +117,7 @@ export function ProductGallery({
   bioCertificationCode,
   discountPercent,
   isOutOfStock = false,
+  pickupLabel,
 }: ProductGalleryProps) {
   const { favoriteIds } = useFavorites();
   const isFavorite = favoriteIds.has(productId);
@@ -389,13 +392,15 @@ export function ProductGallery({
           )}
         </div>
 
-        {thumbnails.length > 1 && (
-          <div
-            role="group"
-            aria-label="Autres vues du produit"
-            className="flex flex-row gap-2"
-          >
-            {visibleThumbnails.map((entry, position) => {
+        {(thumbnails.length > 1 || pickupLabel) && (
+          <div className="flex flex-row flex-nowrap items-center justify-between gap-2">
+            {thumbnails.length > 1 && (
+              <div
+                role="group"
+                aria-label="Autres vues du produit"
+                className="flex flex-row gap-2"
+              >
+                {visibleThumbnails.map((entry, position) => {
               const { item, index } = entry;
               const isOverflowSlot =
                 overflowCount > 0 && position === visibleThumbnails.length - 1;
@@ -476,7 +481,15 @@ export function ProductGallery({
                   )}
                 </button>
               );
-            })}
+                })}
+              </div>
+            )}
+            {pickupLabel && (
+              <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-right text-xs font-semibold text-success">
+                <Icon name="check-circle" size={14} className="shrink-0 text-success" decorative />
+                {pickupLabel}
+              </span>
+            )}
           </div>
         )}
       </div>

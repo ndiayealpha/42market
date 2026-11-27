@@ -17,12 +17,22 @@ export interface GetNotificationsParams {
   cursor: number;
 }
 
+export interface SendPickupReminderParams {
+  orderId: string;
+  storeName: string;
+  orderReference: string;
+  reminderAtIso: string;
+  href: string;
+}
+
 export interface NotificationsRepository {
   getNotifications(params: GetNotificationsParams): Promise<NotificationsPage>;
   getCounts(status: NotificationStatusFilter): Promise<NotificationCounts>;
   markAsRead(id: string): Promise<void>;
   markAllAsRead(): Promise<void>;
   getAverageNotificationsPerDay(): Promise<number>;
+  /** Mocked stand-in for the real scheduled e-mail (N5, cahier de recette 2026-11-26) — pushes a "pickup-reminder" notification once, idempotently keyed by `orderId`, so a re-render/remount never sends it twice. */
+  sendPickupReminder(params: SendPickupReminderParams): Promise<{ sent: boolean }>;
 }
 
 // Mutable, module-level — stands in for a real backend across calls within
@@ -68,5 +78,22 @@ export const mockNotificationsRepository: NotificationsRepository = {
 
   async getAverageNotificationsPerDay() {
     return NOTIFICATIONS_AVERAGE_PER_DAY;
+  },
+
+  async sendPickupReminder({ orderId, storeName, orderReference, reminderAtIso, href }) {
+    const id = `pickup-reminder-${orderId}`;
+    if (notificationsStore.some((notification) => notification.id === id)) return { sent: false };
+    notificationsStore.unshift({
+      id,
+      type: "pickup-reminder",
+      isRead: false,
+      createdAtIso: reminderAtIso,
+      title: "Rappel de retrait",
+      description: `Votre commande vous attend chez : ${storeName}.`,
+      storeName,
+      orderReference,
+      href,
+    });
+    return { sent: true };
   },
 };

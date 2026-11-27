@@ -114,6 +114,17 @@ export type Notification =
       description: string;
       storeName: string;
       href: string;
+    }
+  | {
+      id: string;
+      type: "pickup-reminder";
+      isRead: boolean;
+      createdAtIso: string;
+      title: string;
+      description: string;
+      storeName: string;
+      orderReference: string;
+      href: string;
     };
 
 export type NotificationType = Notification["type"];
@@ -139,6 +150,7 @@ export const NOTIFICATION_TYPE_CONFIG: Record<NotificationType, NotificationType
   "loyalty-voucher": { category: "avis-epiceries", icon: "tag", iconTone: "cream", accentTone: "default", unreadButtonVariant: "primary-md" },
   "store-welcome": { category: "avis-epiceries", icon: "store", iconTone: "neutral", accentTone: "default", unreadButtonVariant: "primary-md" },
   "review-published": { category: "avis-epiceries", icon: "star", iconTone: "success", accentTone: "default", unreadButtonVariant: "primary-md" },
+  "pickup-reminder": { category: "avis-epiceries", icon: "bell", iconTone: "success", accentTone: "default", unreadButtonVariant: "primary-md" },
 };
 
 /** Exhaustive over `NotificationType` (never-check) — builds the action + primary-button label for a notification's card. */
@@ -160,6 +172,8 @@ export function getNotificationAction(notification: Notification): NotificationA
       return { kind: "link", href: notification.href, label: "Visiter l'étal" };
     case "review-published":
       return { kind: "link", href: notification.href, label: "Consulter" };
+    case "pickup-reminder":
+      return { kind: "link", href: notification.href, label: "Voir ma commande" };
     default: {
       const exhaustive: never = notification;
       throw new Error(`Unhandled notification type: ${JSON.stringify(exhaustive)}`);
@@ -186,6 +200,8 @@ export function getNotificationContextLabel(notification: Notification): string 
       return `À ${(notification.distanceMeters / 1000).toFixed(1).replace(".", ",")} km de chez vous`;
     case "review-published":
       return "Avis vérifié DGCCRF";
+    case "pickup-reminder":
+      return `Commande ${notification.orderReference} • ${notification.storeName}`;
     default: {
       const exhaustive: never = notification;
       throw new Error(`Unhandled notification type: ${JSON.stringify(exhaustive)}`);
@@ -245,6 +261,8 @@ export function getNotificationBadge(notification: Notification, now: Date): Not
       return { text: `Jusqu'à ${formatFlashDeadline(notification.endsAtIso, now)}`, tone: "promo" };
     case "order-ready":
       return { text: "Retrait disponible", tone: "success" };
+    case "pickup-reminder":
+      return { text: "Retrait bientôt", tone: "success" };
     case "back-in-stock":
     case "recipe-inspiration":
     case "loyalty-voucher":

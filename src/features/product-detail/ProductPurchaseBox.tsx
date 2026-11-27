@@ -94,11 +94,8 @@ export function ProductPurchaseBox({
         />
       </div>
 
+      {/* "Retrait en boutique" moved next to the gallery's thumbnails (cahier de recette) — not duplicated here. */}
       <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-        <li className="flex items-center gap-1.5">
-          <Icon name="check-circle" size={14} className="text-success" decorative />
-          Retrait en boutique sans frais sous 2h
-        </li>
         <li className="flex items-center gap-1.5">
           <Icon name="shield" size={14} className="text-success" decorative />
           Paiement sécurisé en boutique, au retrait

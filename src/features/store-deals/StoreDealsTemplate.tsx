@@ -35,7 +35,7 @@ export function StoreDealsTemplate({ blocks, loyaltyCtaHref, isLoading, isError,
   const storesWithPromos = stores.filter((store) => store.products.length > 0);
 
   return (
-    <Container className="flex flex-col gap-8 py-6">
+    <Container className="flex flex-col gap-6 py-6">
       <ExclusiveOrderBanner />
 
       <AsyncSection isLoading={isLoading} isError={isError} onRetry={onRetry} skeleton={<StoreDealsSkeleton />}>

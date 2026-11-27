@@ -29,6 +29,7 @@ export const NEARBY_STORES: Store[] = [
     pickupMinutes: 10,
     promo: { label: "-10% sur les en-cas", icon: "🎫", tone: "danger" },
     neighborhood: "Bellevue",
+    city: "Saint-Étienne",
   },
   {
     id: "nimba-market",
@@ -43,6 +44,7 @@ export const NEARBY_STORES: Store[] = [
     pickupMinutes: 10,
     promo: { label: "-20% surgelés", icon: "🎫", tone: "gold" },
     neighborhood: "Centre-Ville",
+    city: "Saint-Étienne",
   },
   {
     id: "abidjan-market",
@@ -57,6 +59,7 @@ export const NEARBY_STORES: Store[] = [
     pickupMinutes: 15,
     promo: { label: "-50% les feuilles fraiches", icon: "🎫", tone: "danger" },
     neighborhood: "Montreynaud",
+    city: "Saint-Étienne",
   },
 ];
 
@@ -75,6 +78,7 @@ export const CITY_STORES: Store[] = [
     pickupMinutes: 20,
     promo: { label: "50 Articles en promo -20%", icon: "🔥", tone: "danger" },
     neighborhood: "Carnot",
+    city: "Saint-Étienne",
   },
   {
     id: "saveurs-dafrique",
@@ -89,6 +93,7 @@ export const CITY_STORES: Store[] = [
     pickupMinutes: 10,
     promo: { label: "Offre du jour", icon: "✨", tone: "cream" },
     neighborhood: "Carnot",
+    city: "Saint-Étienne",
   },
   {
     id: "elikya-market",
@@ -103,6 +108,7 @@ export const CITY_STORES: Store[] = [
     pickupMinutes: 15,
     promo: { label: "Livraison offerte", icon: "🚚", tone: "success" },
     neighborhood: "Terrasse",
+    city: "Saint-Étienne",
   },
   {
     id: "naija-markets",
@@ -117,6 +123,7 @@ export const CITY_STORES: Store[] = [
     pickupMinutes: 10,
     promo: { label: "Dernières heures", icon: "✨", tone: "orange" },
     neighborhood: "Châteaucreux",
+    city: "Saint-Étienne",
   },
   {
     id: "marche-gouro",
@@ -131,6 +138,7 @@ export const CITY_STORES: Store[] = [
     pickupMinutes: 15,
     promo: { label: "40 articles en promo", icon: "🎫", tone: "wine" },
     neighborhood: "Châteaucreux",
+    city: "Saint-Étienne",
   },
   {
     id: "epicerie-du-monde",
@@ -145,5 +153,6 @@ export const CITY_STORES: Store[] = [
     pickupMinutes: 20,
     promo: { label: "-20%", icon: "🔥", tone: "danger" },
     neighborhood: "Valbenoite",
+    city: "Saint-Étienne",
   },
 ];

@@ -22,7 +22,7 @@ export function RecipeListingCard({ recipe }: RecipeListingCardProps) {
   const ingredientCount = recipe.detail.ingredients.length;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl bg-surface shadow-card">
+    <div className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-surface shadow-card">
       <ProductImage
         src={recipe.image.src}
         alt={recipe.image.alt}
@@ -41,6 +41,7 @@ export function RecipeListingCard({ recipe }: RecipeListingCardProps) {
             label={isFavorite ? `Retirer ${recipe.title} des favoris` : `Ajouter ${recipe.title} aux favoris`}
             kind="recipe"
             tone="surface"
+            className="relative z-10"
           />
         }
         bottomRight={
@@ -52,7 +53,11 @@ export function RecipeListingCard({ recipe }: RecipeListingCardProps) {
       />
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="line-clamp-2 font-heading text-base font-bold text-foreground-strong">{recipe.title}</h3>
+        <h3 className="line-clamp-2 font-heading text-base font-bold text-foreground-strong">
+          <Link href={routes.main.recipeDetail(recipe.slug)} className="after:absolute after:inset-0">
+            {recipe.title}
+          </Link>
+        </h3>
         <p className="line-clamp-2 text-xs text-ink-muted">{recipe.description}</p>
 
         <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">

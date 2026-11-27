@@ -1,8 +1,8 @@
 "use client";
 
+import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { IconButton } from "@/src/components/atoms/IconButton/IconButton";
-import { TextLink } from "@/src/components/atoms/Link/Link";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { SectionHeader } from "@/src/components/molecules/SectionHeader/SectionHeader";
 
@@ -62,9 +62,9 @@ export function PromoSection({
         title={title}
         actions={
           <>
-            <TextLink href={seeAll.href} className="!text-sm !font-semibold">
+            <ButtonLink href={seeAll.href} variant="soft" icon={<Icon name="arrow-right" size={16} />}>
               {seeAll.label} ({totalCount})
-            </TextLink>
+            </ButtonLink>
             {hasOverflow && (
               <div className="hidden items-center gap-2 md:flex">
                 <IconButton

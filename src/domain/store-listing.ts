@@ -63,6 +63,17 @@ export function filterStoresByRadius(stores: Store[], radiusKm: number): Store[]
 }
 
 /**
+ * Driven by the header's city picker (same global, persisted state as
+ * `filterStoresByRadius`). Every mock store is "Saint-Étienne" today, so
+ * picking another real commune of the Métropole honestly empties the
+ * list (a real empty state, not a silently-ignored pick) rather than
+ * fabricating stores that don't exist there yet.
+ */
+export function filterStoresByCity(stores: Store[], city: string): Store[] {
+  return stores.filter((store) => store.city === city);
+}
+
+/**
  * Replaces each store's `distanceMeters` with a real haversine distance
  * from `userCoordinates`, when known — the home page's single "Épiceries
  * près de vous" list is sorted on this so it reflects the consumer's own

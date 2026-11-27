@@ -22,10 +22,10 @@ export function MerchantHero() {
       </div>
 
       <div className="flex flex-col items-stretch gap-3 sm:flex-row">
-        <ButtonLink href="#formulaire" variant="primary-lg">
+        <ButtonLink href="#formulaire" variant="primary-lg" className="sm:w-auto sm:px-8">
           Ouvrir ma boutique gratuitement
         </ButtonLink>
-        <ButtonLink href="#demo" variant="soft">
+        <ButtonLink href="#demo" variant="soft" className="w-full justify-center sm:w-auto">
           Découvrir la démo commerçant
         </ButtonLink>
       </div>

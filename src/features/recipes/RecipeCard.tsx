@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
@@ -27,7 +28,7 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
   const rating = getRecipeRating(recipe);
 
   return (
-    <article className="group flex h-full w-[80vw] max-w-[320px] shrink-0 flex-col overflow-hidden rounded-xl border border-catalog-line bg-surface shadow-card transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(0,0,0,0.1)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[240px] xl:w-[275px]">
+    <article className="group relative flex h-full w-[80vw] max-w-[320px] shrink-0 flex-col overflow-hidden rounded-xl border border-catalog-line bg-surface shadow-card transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(0,0,0,0.1)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[240px] xl:w-[275px]">
       <div className="relative h-[176px] w-full shrink-0 overflow-hidden">
         {imageFailed || !recipe.image.src ? (
           <div className="flex h-full w-full items-center justify-center bg-catalog-chip">
@@ -59,7 +60,11 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
 
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 truncate font-heading text-lg font-bold text-foreground-strong">{recipe.title}</h3>
+          <h3 className="min-w-0 truncate font-heading text-lg font-bold text-foreground-strong">
+            <Link href={routes.main.recipeDetail(recipe.slug)} className="after:absolute after:inset-0">
+              {recipe.title}
+            </Link>
+          </h3>
           {rating && <RatingBadge value={rating.average} size="sm" className="shrink-0" />}
         </div>
         <p className="mt-2 line-clamp-3 text-xs leading-4 text-catalog-text-secondary">{recipe.description}</p>
@@ -75,6 +80,7 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
           variant="primary-sm"
           icon={<Icon name="arrow-right" size={14} />}
           aria-label={`Voir la recette ${recipe.title}`}
+          className="relative z-10"
         >
           Voir la recette
         </ButtonLink>

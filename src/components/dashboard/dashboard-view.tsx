@@ -5,21 +5,32 @@ import { CountdownBar } from "@/src/components/organisms/CountdownBar/CountdownB
 import { PromoSection } from "@/src/components/organisms/PromoSection/PromoSection";
 import { PROMO_ITEMS, PROMO_SECTION_CONTENT } from "@/src/components/organisms/PromoSection/PromoSection.data";
 import { FEATURE_FLAGS } from "@/src/config/feature-flags";
-import { sortStores, withComputedDistance } from "@/src/domain/store-listing";
+import { DEFAULT_CITY } from "@/src/domain/user-location";
+import { filterStoresByCity, sortStores, withComputedDistance } from "@/src/domain/store-listing";
 import { StoreGridSection } from "@/src/features/stores/StoreGridSection";
 import { PreordersSection } from "@/src/features/preorders/PreordersSection";
 import { RecipesSection } from "@/src/features/recipes/RecipesSection";
 import { useAllStores } from "@/src/hooks/useAllStores";
 import { usePreorderCampaigns } from "@/src/hooks/usePreorderCampaigns";
 import { useUserGeolocation } from "@/src/hooks/useUserGeolocation";
+import { useUserLocationState } from "@/src/lib/location/location.store";
 
 export function DashboardView() {
   const { stores, isLoading: storesLoading } = useAllStores();
   const { coordinates, status: geolocationStatus } = useUserGeolocation();
+  const { city } = useUserLocationState();
   const preorders = usePreorderCampaigns();
 
-  const sortedStores = sortStores(withComputedDistance(stores, coordinates), "distance");
-  const usesFallbackDistance = geolocationStatus === "error" || geolocationStatus === "unsupported";
+  const sortedStores = sortStores(withComputedDistance(filterStoresByCity(stores, city), coordinates), "distance");
+  // Not just "error"/"unsupported": the server has no `navigator` at all, so it always
+  // renders as if geolocation were unsupported — matching that on the client's first
+  // render too (i.e. "loading" also counts as fallback) avoids a hydration mismatch
+  // (found live-testing the city picker, pre-existing, unrelated to it).
+  const usesFallbackDistance = geolocationStatus !== "success";
+  const emptyMessage =
+    city === DEFAULT_CITY
+      ? "Aucune épicerie à afficher pour l'instant."
+      : `Aucune épicerie 42 Markets à ${city} pour l'instant — le réseau n'est disponible qu'à ${DEFAULT_CITY} actuellement.`;
 
   return (
     <>
@@ -50,7 +61,7 @@ export function DashboardView() {
           }
           stores={sortedStores}
           isLoading={storesLoading}
-          emptyMessage="Aucune épicerie à afficher pour l'instant."
+          emptyMessage={emptyMessage}
         />
 
         <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />

@@ -12,6 +12,7 @@ import { StoreMap } from "@/src/components/molecules/StoreMap/StoreMap";
 import { ReassuranceBand } from "@/src/components/organisms/ReassuranceBand/ReassuranceBand";
 import {
   filterStores,
+  filterStoresByCity,
   filterStoresByRadius,
   formatStoreCountLabel,
   sortStores,
@@ -51,9 +52,9 @@ export function EpiceriesListingView({ neighborhoods, filters, sort, view }: Epi
   const router = useRouter();
   const { stores: allStores, isLoading, isError, refetch } = useAllStores();
   const reassurance = useCatalogReassuranceCards();
-  const { radiusKm } = useUserLocationState();
+  const { city, radiusKm } = useUserLocationState();
 
-  const visibleStores = sortStores(filterStoresByRadius(filterStores(allStores, filters), radiusKm), sort);
+  const visibleStores = sortStores(filterStoresByCity(filterStoresByRadius(filterStores(allStores, filters), radiusKm), city), sort);
 
   function navigate(nextFilters: StoreListingFiltersValue, nextSort: StoreListingSort, nextView: StoreListingViewMode) {
     const search = new URLSearchParams();

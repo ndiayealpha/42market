@@ -22,7 +22,7 @@ export interface NewsletterFormProps {
   buttonStyle?: CSSProperties;
 }
 
-const DEFAULT_BUTTON_STYLE: CSSProperties = { backgroundColor: "var(--color-foreground-strong)" };
+const DEFAULT_BUTTON_STYLE: CSSProperties = { backgroundColor: "var(--color-foreground-strong)", borderRadius: 0 };
 
 export function NewsletterForm({ onSubscribe, inputWrapperClassName, buttonStyle }: NewsletterFormProps) {
   const [email, setEmail] = useState("");
@@ -67,7 +67,7 @@ export function NewsletterForm({ onSubscribe, inputWrapperClassName, buttonStyle
       className="flex flex-col gap-2"
     >
       <div className="flex flex-col gap-2 sm:flex-row">
-        <div className={inputWrapperClassName ?? "min-w-0 flex-1 rounded-full border border-border bg-surface px-4 py-2"}>
+        <div className={inputWrapperClassName ?? "min-w-0 flex-1 rounded-xl border border-border bg-surface px-4 py-2"}>
           <Input
             variant="plain"
             type="email"

@@ -26,6 +26,8 @@ export interface Store {
   promo?: Promo;
   /** Saint-Étienne neighborhood — a coarse filter tag for the "Toutes les épiceries" listing, not a claimed postal address (see `StoreDetail.address`, which stays unset rather than invented). */
   neighborhood: string;
+  /** The real commune this épicerie operates in — every current store is "Saint-Étienne"; lets `filterStoresByCity` honestly empty the list when the header's city picker is set to another real commune with no store data yet, instead of silently ignoring the pick. */
+  city: string;
 }
 
 /** "Ouvert" / "Fermé (Ouvre à {opensAt})" / "Fermé". */

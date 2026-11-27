@@ -42,6 +42,7 @@ export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps)
             bioCertificationCode={product.bioCertificationCode}
             discountPercent={discountPercent}
             isOutOfStock={product.stockCount <= 0}
+            pickupLabel="Retrait en boutique sans frais sous 2h"
           />
           <ProductFactsStrip facts={facts} />
         </div>

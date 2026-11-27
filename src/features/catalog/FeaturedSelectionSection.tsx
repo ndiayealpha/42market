@@ -1,7 +1,8 @@
+import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
+import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { Section } from "@/src/components/layout/Section/Section";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
-import { TextLink } from "@/src/components/atoms/Link/Link";
 import type { FlashSale } from "@/src/domain/promotions";
 import type { PromoProduct } from "@/src/domain/promotions";
 import { formatNumber } from "@/src/lib/format";
@@ -48,7 +49,11 @@ export function FeaturedSelectionSection({
       id="selection-vedette"
       eyebrow={flashSale && <FlashSaleEyebrow flashSale={flashSale} now={now} />}
       title="Sélection en vedette"
-      action={<TextLink href="#selection-vedette">Voir toute la sélection ({formatNumber(totalCount)})</TextLink>}
+      action={
+        <ButtonLink href="#selection-vedette" variant="soft" icon={<Icon name="arrow-right" size={16} />}>
+          Voir toute la sélection ({formatNumber(totalCount)})
+        </ButtonLink>
+      }
     >
       <div className="mt-4">
         <AsyncSection isLoading={isLoading} isError={isError} isEmpty={products.length === 0} onRetry={onRetry} skeleton={<FeaturedSkeleton />}>

@@ -1,4 +1,5 @@
-import { TextLink } from "@/src/components/atoms/Link/Link";
+import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
+import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { PickupTimeChip } from "@/src/components/atoms/PickupTimeChip/PickupTimeChip";
 import { Section } from "@/src/components/layout/Section/Section";
 import { StoreAvatarGroup } from "@/src/components/molecules/StoreAvatarGroup/StoreAvatarGroup";
@@ -30,9 +31,14 @@ export function NewArrivalsSection({ section }: NewArrivalsSectionProps) {
       }
       subtitle={section.tagline}
       action={
-        <TextLink href={routes.main.epicerieDetail(primaryStore.slug)} variant="default" aria-label={`Voir tous les arrivages ${title}`}>
-          Voir les {formatNewArrivalCountLabel(section.products.length)} {title} →
-        </TextLink>
+        <ButtonLink
+          href={routes.main.epicerieDetail(primaryStore.slug)}
+          variant="soft"
+          icon={<Icon name="arrow-right" size={16} />}
+          aria-label={`Voir tous les arrivages ${title}`}
+        >
+          Voir les {formatNewArrivalCountLabel(section.products.length)} {title}
+        </ButtonLink>
       }
     >
       <NewArrivalsRail products={section.products} stores={section.stores} ariaLabel={`Nouveaux arrivages ${title}`} />
