@@ -87,6 +87,10 @@ function CarouselInner<T>(
   }
 
   return (
+    // `auto-cols-min`: without it, implicit "auto" columns stretch to fill any
+    // leftover container width once there are too few items to fill a row
+    // (e.g. a 2-item rail inside a 1280px section), spreading fixed-width
+    // cards far apart instead of keeping them packed on the left.
     <div
       ref={setRefs}
       role="list"
@@ -96,7 +100,7 @@ function CarouselInner<T>(
       onMouseMove={handleMouseMove}
       onMouseUp={endDrag}
       onMouseLeave={endDrag}
-      className="grid grid-flow-col grid-rows-1 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] motion-reduce:scroll-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground-strong active:cursor-grabbing [&::-webkit-scrollbar]:hidden md:gap-x-2 md:gap-y-3 md:[grid-template-rows:var(--carousel-rows)]"
+      className="grid auto-cols-min grid-flow-col grid-rows-1 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] motion-reduce:scroll-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground-strong active:cursor-grabbing [&::-webkit-scrollbar]:hidden md:gap-x-2 md:gap-y-3 md:[grid-template-rows:var(--carousel-rows)]"
       style={{ "--carousel-rows": getCarouselRowTemplate(rows, rowHeights) } as CSSProperties}
     >
       {items.map((item, index) => (

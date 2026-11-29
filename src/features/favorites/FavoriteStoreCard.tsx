@@ -28,7 +28,7 @@ export function FavoriteStoreCard({ store, now }: FavoriteStoreCardProps) {
   const deliveryLabel = getDeliveryBadgeLabel(store);
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-card sm:flex-row">
+    <div className="relative flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-card sm:flex-row">
       <div className="relative w-full shrink-0 sm:w-56">
         <ProductImage
           src={store.image.src}
