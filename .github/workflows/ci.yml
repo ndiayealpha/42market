@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # packages/db's `generate`/`typecheck`/`build` scripts all call `prisma
+  # generate`, which throws if DATABASE_URL is merely *unset* (it never
+  # actually connects) — and lint/typecheck/test/build all depend on
+  # packages/db#build transitively via turbo.json's `dependsOn: ["^build"]`.
+  # A well-formed but unreachable URL satisfies that everywhere except `db`
+  # (below), which overrides both with its real, live service containers.
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+  REDIS_URL: redis://localhost:6379
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # Only apps/web's browser-mode Storybook/axe tests need this.
+      - run: pnpm --filter @42markets/web exec playwright install --with-deps chromium
+      - run: pnpm test
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+
+  # Proves the migrations (and the seed) apply cleanly to a brand-new database —
+  # distinct from `test`, which never spins up real Postgres/Redis (apps/api's
+  # own e2e test tolerates either outcome; see apps/api/test/health.e2e-spec.ts).
+  db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: 42markets
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/42markets
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @42markets/db run migrate
+      - run: pnpm --filter @42markets/db run generate
+      - run: pnpm db:seed
+
+  # Only proves the api/worker image builds — not pushed anywhere.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/api/Dockerfile
+          push: false
+          tags: 42markets/api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
