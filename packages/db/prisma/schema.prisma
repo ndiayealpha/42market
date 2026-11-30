@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CUSTOMER
+  MERCHANT
+  ADMIN
+
+  @@map("user_role")
+}
+
+/// Minimal socle model — just enough to validate the chain end-to-end.
+/// The full domain model comes later, from an analysis of apps/web's mocks.
+model User {
+  id        String   @id
+  email     String   @unique
+  role      UserRole @default(CUSTOMER)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  shops Shop[]
+
+  @@map("users")
+}
+
+model Shop {
+  id      String @id
+  ownerId String @map("owner_id")
+  owner   User   @relation(fields: [ownerId], references: [id])
+  name    String
+  slug    String @unique
+
+  /// PostGIS geography point — Prisma has no native column type for it, so it's
+  /// declared `Unsupported` (invisible to the generated Client; read/written only
+  /// via `$queryRaw`/`$executeRaw`) and nullable, since the generated `create()`
+  /// input can't populate it. See packages/db/README section "PostGIS" for the
+  /// GIST index and the seed's two-step write pattern.
+  location  Unsupported("geography(Point, 4326)")?
+  createdAt DateTime                               @default(now()) @map("created_at")
+
+  @@map("shops")
+}
