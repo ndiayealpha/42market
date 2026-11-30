@@ -9,5 +9,5 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["src/**/*.ts", "generated/**/*.ts", "prisma7.config.ts"]
+  "include": ["src/**/*.ts", "generated/**/*.ts", "prisma7.config.ts", "prisma/seed.ts"]
 }
