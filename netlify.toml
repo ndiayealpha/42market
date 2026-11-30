@@ -1,4 +1,15 @@
+[build]
+  # Netlify's monorepo support: installs from the repo root (it detects the
+  # root pnpm-lock.yaml + pnpm-workspace.yaml) and then runs `command` with
+  # this as the working directory.
+  base = "apps/web"
+  # `turbo` walks up from cwd to find the monorepo root on its own (same way
+  # git finds .git), so this still resolves/caches correctly even though
+  # `base` above puts us in apps/web, not the repo root.
+  command = "pnpm exec turbo run build --filter=@42markets/web"
+
 [build.environment]
+  NODE_VERSION = "22"
   # Turbopack's persistent build cache records env var values for cache
   # invalidation. It is never served, so exclude it from secrets scanning.
   SECRETS_SCAN_OMIT_PATHS = ".netlify/.next/cache,.next/cache"
