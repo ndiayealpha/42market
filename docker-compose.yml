@@ -1,0 +1,159 @@
+name: 42markets
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.55
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      MEILI_NO_ANALYTICS: "true"
+    ports:
+      - "${MEILI_PORT}:7700"
+    volumes:
+      - meilisearch_data:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible object storage — dev replacement for MinIO, whose community
+  # edition/images are no longer freely distributable (see README). Env-var
+  # driven single-node bootstrap (Garage v2.3+): `--default-bucket` creates
+  # the bucket and access key below with zero manual CLI steps.
+  #
+  # No healthcheck: the image is FROM scratch (no shell, no curl/wget), so a
+  # standard exec-based probe isn't possible — depends_on below can only use
+  # service_started for this one, not service_healthy.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET}
+    ports:
+      - "${S3_PORT}:3900"
+      - "${S3_ADMIN_PORT}:3903"
+    volumes:
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    restart: unless-stopped
+    ports:
+      - "${SMTP_PORT}:1025"
+      - "${MAILPIT_UI_PORT}:8025"
+    volumes:
+      - mailpit_data:/data
+    environment:
+      MP_DATA_FILE: /data/mailpit.db
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    command: ["node", "apps/api/dist/main.js"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_PORT: ${API_PORT}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      MEILISEARCH_URL: http://meilisearch:7700
+      S3_ENDPOINT: http://garage:3900
+      SMTP_HOST: mailpit
+    ports:
+      - "${API_PORT}:${API_PORT}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    command: ["node", "apps/worker/dist/main.js"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      MEILISEARCH_URL: http://meilisearch:7700
+      S3_ENDPOINT: http://garage:3900
+      SMTP_HOST: mailpit
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Dev convenience only, off by default — `docker compose --profile web up`.
+  # Not the production image (that's verified separately in CI, see
+  # .github/workflows/ci.yml's `docker` job): just `next dev` against a bind
+  # mount, for anyone who prefers running the whole stack in containers over
+  # the usual `pnpm --filter @42markets/web dev` on the host.
+  web:
+    image: node:22-alpine
+    profiles: ["web"]
+    working_dir: /repo
+    command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile && pnpm --filter @42markets/web dev"]
+    env_file: apps/web/.env.local
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/repo
+      - web_node_modules:/repo/node_modules
+      - web_app_node_modules:/repo/apps/web/node_modules
+
+volumes:
+  postgres_data:
+  redis_data:
+  meilisearch_data:
+  garage_meta:
+  garage_data:
+  mailpit_data:
+  web_node_modules:
+  web_app_node_modules:
