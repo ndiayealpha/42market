@@ -1,0 +1,17 @@
+{
+  "name": "@42markets/config",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/nestjs.json": "./tsconfig/nestjs.json",
+    "./eslint/base": "./eslint/base.mjs",
+    "./prettier": "./prettier.config.mjs"
+  },
+  "dependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "typescript-eslint": "^8.74.0"
+  }
+}
