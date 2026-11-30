@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    // apps/worker imports AppModule from this package (workspace dep), so
+    // (unlike a typical standalone app) this one needs real .d.ts output.
+    "declaration": true
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "test", "dist", "**/*.e2e-spec.ts"]
+}
