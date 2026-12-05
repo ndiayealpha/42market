@@ -7,8 +7,8 @@ import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import type { Article } from "@/src/domain/article";
 import { formatReadingTime } from "@/src/domain/article";
-import { getAllIngredientIds, getRecipeBasketTotal, getPrimaryStoreOption, type Recipe } from "@/src/domain/recipe";
-import { formatLongDate, formatPrice } from "@/src/lib/format";
+import { getAvailableIngredientProducts, type Recipe } from "@/src/domain/recipe";
+import { formatLongDate } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface FeaturedArticleCardProps {
@@ -17,7 +17,7 @@ export interface FeaturedArticleCardProps {
 }
 
 export function FeaturedArticleCard({ article, linkedRecipe }: FeaturedArticleCardProps) {
-  const basketTotal = linkedRecipe ? getRecipeBasketTotal(linkedRecipe, getPrimaryStoreOption(linkedRecipe).storeSlug, getAllIngredientIds(linkedRecipe)) : null;
+  const inStockCount = linkedRecipe ? getAvailableIngredientProducts(linkedRecipe).length : 0;
 
   return (
     <div className="grid grid-cols-1 gap-6 overflow-hidden rounded-2xl bg-surface p-5 shadow-card lg:grid-cols-[1.1fr_1fr]">
@@ -48,14 +48,16 @@ export function FeaturedArticleCard({ article, linkedRecipe }: FeaturedArticleCa
           Lire le dossier complet
         </ButtonLink>
 
-        {linkedRecipe && basketTotal !== null && (
+        {linkedRecipe && (
           <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-catalog-badge-cream/50 p-3">
             <div>
-              <p className="font-heading text-xs font-bold text-foreground-strong">Panier Thieb Express</p>
-              <p className="text-xs text-muted-foreground">{linkedRecipe.detail.ingredients.length} ingrédients locaux certifiés en stock</p>
+              <p className="font-heading text-xs font-bold text-foreground-strong">{linkedRecipe.title}</p>
+              <p className="text-xs text-muted-foreground">
+                {linkedRecipe.detail.ingredients.length} ingrédients{inStockCount > 0 ? ` · ${inStockCount} en rayon` : ""}
+              </p>
             </div>
             <ButtonLink href={routes.main.recipeDetail(linkedRecipe.slug)} variant="accent" className="shrink-0">
-              Ajouter ({formatPrice(basketTotal)})
+              Voir les ingrédients
             </ButtonLink>
           </div>
         )}

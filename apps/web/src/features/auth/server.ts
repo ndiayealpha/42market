@@ -5,5 +5,6 @@
  * pull in `next/headers` by importing the feature's barrel.
  */
 export { defaultAuthClient } from "./api/auth-client";
-export { getCurrentUser, verifyMerchantSession, verifySession } from "./api/dal";
+export { forgotPasswordAction, resetPasswordAction } from "./api/auth.actions";
+export { getCurrentUser, verifyAdminSession, verifyMerchantSession, verifySession } from "./api/dal";
 export { getSession } from "./api/session";

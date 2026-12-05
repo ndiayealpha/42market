@@ -25,3 +25,9 @@ export function getDistanceMeters(a: Coordinates, b: Coordinates): number {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(h));
 }
+
+/** Meters from the visitor to a store, or `null` when either position is unknown — never a guessed figure. */
+export function distanceFromUser(user: Coordinates | null | undefined, store: Coordinates | null | undefined): number | null {
+  if (!user || !store) return null;
+  return Math.round(getDistanceMeters(user, store));
+}

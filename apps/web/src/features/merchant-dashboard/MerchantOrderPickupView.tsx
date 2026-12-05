@@ -1,11 +1,12 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notFound, useRouter } from "next/navigation";
 
 import { useMerchantOrder } from "@/src/hooks/useMerchantOrders";
-import { useUpdateMerchantOrder } from "@/src/hooks/useUpdateMerchantOrder";
 import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
+import { merchantOrderRepository } from "@/src/services/merchant-orders.repository";
 
 import { MerchantOrderPickupTemplate } from "./MerchantOrderPickupTemplate";
 
@@ -15,26 +16,27 @@ export interface MerchantOrderPickupViewProps {
 
 export function MerchantOrderPickupView({ orderId }: MerchantOrderPickupViewProps) {
   const { order, isLoading } = useMerchantOrder(orderId);
-  const updateOrder = useUpdateMerchantOrder();
+  const queryClient = useQueryClient();
   const toast = useToast();
   const router = useRouter();
+  const completePickup = useMutation({
+    mutationFn: (pin: string) => merchantOrderRepository.completePickup(orderId, pin),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["merchant-orders"] });
+      toast.show("Retrait validé.", "success");
+      router.push(routes.commercant.orders);
+    },
+  });
 
   if (!isLoading && order === null) notFound();
   if (!order) return null;
 
-  const currentOrder = order;
-
-  function handleValidate() {
-    updateOrder.mutate(
-      { id: currentOrder.id, patch: { status: "termine" } },
-      {
-        onSuccess: () => {
-          toast.show("Retrait validé.", "success");
-          router.push(routes.commercant.orders);
-        },
-      }
-    );
-  }
-
-  return <MerchantOrderPickupTemplate order={currentOrder} onValidate={handleValidate} isSaving={updateOrder.isPending} />;
+  return (
+    <MerchantOrderPickupTemplate
+      order={order}
+      onValidate={(pin) => completePickup.mutate(pin)}
+      isSaving={completePickup.isPending}
+      error={completePickup.error?.message}
+    />
+  );
 }

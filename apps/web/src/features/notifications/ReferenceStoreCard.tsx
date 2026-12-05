@@ -7,6 +7,7 @@ import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import type { ReferenceStore } from "@/src/domain/reference-store";
 import { formatPickupWindow } from "@/src/lib/format";
+import { EXPRESS_LABEL } from "@/src/domain/pickup-promise";
 
 export interface ReferenceStoreCardProps {
   store: ReferenceStore | null;
@@ -37,7 +38,7 @@ export function ReferenceStoreCard({ store, now, changeStoreHref }: ReferenceSto
     <Card variant="elevated" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Mon épicerie référente</p>
-        <PickupTimeChip label="Retrait en 2h" />
+        <PickupTimeChip label={EXPRESS_LABEL} />
       </div>
 
       <div className="flex items-center gap-3">

@@ -1,80 +1,85 @@
-import { buildStaticStoreDetail, type StoreDetail } from "@/src/domain/store-detail";
-import type { BestSeller, Category, LimitedStockItem, Offer, PromoBannerContent, SponsoredParcel } from "@/src/domain/store-merchandising";
-import {
-  BEST_SELLERS,
-  CATEGORIES,
-  LIMITED_STOCK_ITEMS,
-  OFFERS,
-  OFFERS_STOCKED_STORE_COUNT,
-  OFFERS_TOTAL_COUNT,
-  OFFERS_UPDATED_AT_ISO,
-  PROMO_BANNER,
-  SPONSORED_PARCEL,
-  STORE_DETAIL,
-} from "@/src/data/store-detail.mock";
-import { CITY_STORES, NEARBY_STORES } from "@/src/data/stores.mock";
+import type { StoreDetail } from "@/src/domain/store-detail";
+import type { BestSeller, Category, LimitedStockItem, Offer } from "@/src/domain/store-merchandising";
+import { type ProductDto, productsApi, shopsApi } from "@/src/services/shops.api";
+
+const OFFERS_RAIL_SIZE = 12;
+const LIMITED_STOCK_RAIL_SIZE = 8;
+const BEST_SELLERS_RAIL_SIZE = 4;
+
+function toOffer(product: ProductDto): Offer {
+  const percent = product.compareAtPrice ? Math.round((1 - product.price / product.compareAtPrice) * 100) : 0;
+  return {
+    kind: "product",
+    id: product.slug,
+    productId: product.id,
+    packagingLabel: product.packagingLabel,
+    storeName: product.storeName,
+    title: `${product.name} (${product.packagingLabel})`,
+    badge: percent > 0 ? `-${percent}%` : "Prix doux",
+    price: { amount: product.price, compareAt: product.compareAtPrice ?? undefined },
+    image: { src: product.imageUrl ?? undefined, alt: product.name },
+  };
+}
 
 export interface OffersSummary {
   offers: Offer[];
   totalCount: number;
-  updatedAtIso: string;
-  stockedStoreCount: number;
 }
 
-/** One method per resource — swapping the mock for a real API later only touches this file. */
+/** One method per resource — swapping a fixture for the real API only touches this file. */
 export interface StoreDetailRepository {
   getStore(slug: string): Promise<StoreDetail | null>;
   getCategories(slug: string): Promise<Category[]>;
   getOffers(slug: string): Promise<OffersSummary>;
   getLimitedStock(slug: string): Promise<LimitedStockItem[]>;
   getBestSellers(slug: string): Promise<BestSeller[]>;
-  getSponsoredParcel(slug: string): Promise<SponsoredParcel | null>;
-  getPromoBanner(slug: string): Promise<PromoBannerContent | null>;
 }
 
-/** Every store shown anywhere on the home page's "Épiceries" grids — the directory `getStore` falls back to for a slug with no real merchandising fixture. */
-const OTHER_KNOWN_STORES = [...NEARBY_STORES, ...CITY_STORES].filter((store) => store.id !== STORE_DETAIL.id);
-
 /**
- * Only "loirivoire" has real merchandising content (categories, offers,
- * best-sellers, ...) — a product decision not to fabricate that for the
- * other catalog stores. `getStore` itself, though, resolves ANY store
- * that appears on the home page's grids via `buildStaticStoreDetail`, so
- * every store card's link to the fiche boutique works; `StorePageView`'s
- * other sections render their own empty states for these stores rather
- * than showing fake content. A slug that isn't a real store at all still
- * returns `null` → the page's `notFound()`.
+ * The store, its aisles and the three product rails (offers, limited stock,
+ * best-sellers) all come from the database — an unknown or not-yet-
+ * activated slug resolves to `null` → the page's `notFound()`. Nothing
+ * here is a fixture (the former sponsored-parcel and promo-banner blocks
+ * were fixtures with dead links, and are gone).
  */
-export const mockStoreDetailRepository: StoreDetailRepository = {
-  async getStore(slug) {
-    if (slug === STORE_DETAIL.id) return STORE_DETAIL;
-    const fallback = OTHER_KNOWN_STORES.find((store) => store.id === slug);
-    return fallback ? buildStaticStoreDetail(fallback) : null;
-  },
-  async getCategories(slug) {
-    return slug === STORE_DETAIL.id ? CATEGORIES : [];
-  },
+export const storeDetailRepository: StoreDetailRepository = {
+  getStore: (slug) => shopsApi.get(slug),
+  getCategories: (slug) => shopsApi.getCategories(slug),
+  /** The shop's running promotions (`compareAtPrice` above the price, inside its window). */
   async getOffers(slug) {
-    if (slug !== STORE_DETAIL.id) {
-      return { offers: [], totalCount: 0, updatedAtIso: OFFERS_UPDATED_AT_ISO, stockedStoreCount: 0 };
-    }
+    const page = await productsApi.listShopProducts(slug, { filter: "promo", pageSize: OFFERS_RAIL_SIZE });
     return {
-      offers: OFFERS,
-      totalCount: OFFERS_TOTAL_COUNT,
-      updatedAtIso: OFFERS_UPDATED_AT_ISO,
-      stockedStoreCount: OFFERS_STOCKED_STORE_COUNT,
+      offers: page.products.map(toOffer),
+      totalCount: page.totalCount,
     };
   },
+  /** In stock but at/under the shop's own alert threshold. */
   async getLimitedStock(slug) {
-    return slug === STORE_DETAIL.id ? LIMITED_STOCK_ITEMS : [];
+    const page = await productsApi.listShopProducts(slug, { filter: "low-stock", pageSize: LIMITED_STOCK_RAIL_SIZE });
+    return page.products.map((product) => ({
+      id: product.slug,
+      productId: product.id,
+      storeName: product.storeName,
+      name: product.name,
+      subtitle: product.packagingLabel,
+      price: product.price,
+      status: "in-stock" as const,
+      remaining: product.stockQuantity,
+      image: { src: product.imageUrl ?? undefined, alt: product.name },
+    }));
   },
+  /** Ranked by units really ordered (refused orders excluded) — see apps/api CatalogService. */
   async getBestSellers(slug) {
-    return slug === STORE_DETAIL.id ? BEST_SELLERS : [];
-  },
-  async getSponsoredParcel(slug) {
-    return slug === STORE_DETAIL.id ? SPONSORED_PARCEL : null;
-  },
-  async getPromoBanner(slug) {
-    return slug === STORE_DETAIL.id ? PROMO_BANNER : null;
+    const ranked = await productsApi.getBestSellers(slug, BEST_SELLERS_RAIL_SIZE);
+    return ranked.map(({ rank, product }) => ({
+      id: product.slug,
+      productId: product.id,
+      storeName: product.storeName,
+      rank,
+      name: product.name,
+      price: product.price,
+      unitLabel: product.packagingLabel,
+      image: { src: product.imageUrl ?? undefined, alt: product.name },
+    }));
   },
 };

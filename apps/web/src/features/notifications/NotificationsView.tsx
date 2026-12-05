@@ -4,7 +4,6 @@ import type { NotificationCategory, NotificationStatusFilter } from "@/src/domai
 import { useAccountSettings } from "@/src/hooks/useAccountSettings";
 import { useMarkAllNotificationsRead } from "@/src/hooks/useMarkNotificationRead";
 import { useNotificationCounts } from "@/src/hooks/useNotificationCounts";
-import { useNotificationsAverage } from "@/src/hooks/useNotificationsAverage";
 import { useNotificationsFeed } from "@/src/hooks/useNotificationsFeed";
 import { useReferenceStore } from "@/src/hooks/useReferenceStore";
 import { routes } from "@/src/lib/routing/routes";
@@ -26,7 +25,6 @@ export function NotificationsView({ userId, now, statusFilter, categoryFilter }:
   const markAllAsRead = useMarkAllNotificationsRead();
   const referenceStoreQuery = useReferenceStore(userId);
   const { settings } = useAccountSettings(userId);
-  const averagePerDay = useNotificationsAverage();
 
   function buildHref(overrides: { status?: NotificationStatusFilter; category?: NotificationCategory | "all" }): string {
     const nextStatus = overrides.status ?? statusFilter;
@@ -62,7 +60,7 @@ export function NotificationsView({ userId, now, statusFilter, categoryFilter }:
       referenceStore={referenceStoreQuery.store}
       isReferenceStoreLoading={referenceStoreQuery.isLoading}
       isPhoneVerified={settings?.isPhoneVerified ?? false}
-      averageNotificationsPerDay={averagePerDay}
+      averageNotificationsPerDay={globalCounts.averagePerDay}
     />
   );
 }

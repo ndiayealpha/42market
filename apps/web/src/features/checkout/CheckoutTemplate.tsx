@@ -29,6 +29,8 @@ export interface CheckoutTemplateProps {
   selectedSlotLabel: string | undefined;
   onSelectSlot: (slotId: string | undefined) => void;
   paymentMethod: PaymentMethodId;
+  /** From `GET /payments/config`: false → the card option is greyed out ("Bientôt disponible"). */
+  cardPaymentEnabled?: boolean;
   onChangePaymentMethod: (id: PaymentMethodId) => void;
   hasExpressPromiseToday: boolean;
   confirmOrder: ConfirmOrderSlice;
@@ -52,6 +54,7 @@ export function CheckoutTemplate({
   selectedSlotLabel,
   onSelectSlot,
   paymentMethod,
+  cardPaymentEnabled = false,
   onChangePaymentMethod,
   hasExpressPromiseToday,
   confirmOrder,
@@ -70,7 +73,7 @@ export function CheckoutTemplate({
 
         <div className="flex flex-col gap-6 lg:col-span-5">
           <OrderRecapSection lines={cartLines}>
-            <PaymentMethodSelector storeName={store.name} value={paymentMethod} onChange={onChangePaymentMethod} />
+            <PaymentMethodSelector storeName={store.name} cardPaymentEnabled={cardPaymentEnabled} value={paymentMethod} onChange={onChangePaymentMethod} />
             <ConfirmOrderButton {...confirmOrder} />
           </OrderRecapSection>
         </div>

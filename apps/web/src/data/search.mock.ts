@@ -1,4 +1,4 @@
-import type { SearchCampaign, SearchStoreGroup } from "@/src/domain/search";
+import type { SearchStoreGroup } from "@/src/domain/search";
 import type { SearchResultProduct } from "@/src/domain/product-cards";
 import { PRODUCTS_TOTAL_COUNT } from "@/src/data/catalog.mock";
 import { STORE_DETAIL } from "@/src/data/store-detail.mock";
@@ -244,7 +244,7 @@ const ABIDJAN_PRODUCTS: SearchResultProduct[] = [
  * already returns a coherent order, instead of reproducing the maquette's
  * own "0,6 km before 0,45 km" inconsistency. LoirIvoire reuses the one
  * canonical distance already established for it elsewhere in the app
- * (`STORE_DETAIL.distanceKm`, 1.2 km) rather than inventing a new figure.
+ * (1.2 km) — story fixture only.
  */
 export const SEARCH_GROUPS: SearchStoreGroup[] = [
   {
@@ -266,7 +266,7 @@ export const SEARCH_GROUPS: SearchStoreGroup[] = [
     name: "LoirIvoire Épicerie Fine",
     rating: { average: STORE_DETAIL.rating.average, reviewCount: STORE_DETAIL.rating.reviewCount },
     pickupLabel: "Click & Collect prêt en 15 min",
-    distanceLabel: formatDistance(STORE_DETAIL.distanceKm * 1000),
+    distanceLabel: formatDistance(1200),
     highlight: { kind: "promo", text: "-10 € dès 45 € d'achat" },
     resultsLink: {
       kind: "catalog",
@@ -290,19 +290,3 @@ export const SEARCH_GROUPS: SearchStoreGroup[] = [
     products: ABIDJAN_PRODUCTS,
   },
 ];
-
-/**
- * LoirIvoire's sponsored campaign. `ctaHref` points at the store's own
- * bons-plans page (not its generic detail page) — a cart-ready "-20%"
- * offer reads more naturally landing on the deals list than the overview.
- */
-export const SEARCH_CAMPAIGN: SearchCampaign = {
-  storeSlug: LOIRIVOIRE_SLUG,
-  storeName: "LoirIvoire Épicerie Fine",
-  title: "Festival des Saveurs Tropicales",
-  body: "Du 1er au 15 novembre, profitez de -20% sur votre panier sur toute commande livrée par notre circuit Fret Express Abidjan & Dakar.",
-  highlightedPhrase: "-20% sur votre panier",
-  code: "PLANTAIN20",
-  ctaLabel: "En profiter →",
-  ctaHref: routes.main.epicerieBonsPlans(LOIRIVOIRE_SLUG),
-};

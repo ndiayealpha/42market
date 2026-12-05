@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { FavoriteKind } from "@/src/domain/favorites";
-import { mockFavoritesRepository } from "@/src/services/favorites.repository";
+import { favoritesRepository } from "@/src/services/favorites.repository";
 import { useToast } from "@/src/providers/toast-provider";
 
 import { favoritesKey } from "./useFavorites";
@@ -16,7 +16,7 @@ export function useToggleFavorite(kind: FavoriteKind = "product") {
 
   return useMutation({
     mutationFn: ({ itemId, isFavorite }: { itemId: string; isFavorite: boolean }) =>
-      mockFavoritesRepository.setFavorite(itemId, isFavorite, kind),
+      favoritesRepository.setFavorite(itemId, isFavorite, kind),
     onMutate: async ({ itemId, isFavorite }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<Set<string>>(key);

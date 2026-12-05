@@ -73,9 +73,11 @@ export function PortraitArticleBody({ store, linkedProducts, now }: PortraitArti
               <Icon name="check-circle" size={14} /> Partenaire certifié 42 Markets
             </p>
             <p className="mt-1 font-heading text-lg font-extrabold text-foreground-strong">{store.name}</p>
-            <p className="flex items-center gap-1 text-sm text-muted-foreground">
-              <RatingBadge value={store.rating.average} size="sm" /> ({formatNumber(store.rating.reviewCount)} avis)
-            </p>
+            {store.rating.reviewCount > 0 && (
+              <p className="flex items-center gap-1 text-sm text-muted-foreground">
+                <RatingBadge value={store.rating.average} size="sm" /> ({formatNumber(store.rating.reviewCount)} avis)
+              </p>
+            )}
             <p className="mt-2 text-sm text-ink-muted">{store.address}</p>
             {openingStatus && (
               <p className={`mt-1 text-sm font-semibold ${openingStatus.isOpen ? "text-success" : "text-danger"}`}>{openingStatus.label}</p>

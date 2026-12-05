@@ -20,6 +20,8 @@ export interface FeaturedSelectionSectionProps {
   onRetry: () => void;
   /** False once the périmètre selector is down to one store — its name on every card would be redundant (rule 9: "UneSeuleBoutique"). */
   showStoreName?: boolean;
+  /** A real page listing the whole selection — the "Voir toute la sélection" button is hidden without one. */
+  allHref?: string;
 }
 
 function FeaturedSkeleton() {
@@ -42,17 +44,19 @@ export function FeaturedSelectionSection({
   isError,
   onRetry,
   showStoreName = true,
+  allHref,
 }: FeaturedSelectionSectionProps) {
-  // TODO: no "full selection" listing route exists yet — the action link below is a same-page anchor.
   return (
     <Section
       id="selection-vedette"
       eyebrow={flashSale && <FlashSaleEyebrow flashSale={flashSale} now={now} />}
       title="Sélection en vedette"
       action={
-        <ButtonLink href="#selection-vedette" variant="soft" icon={<Icon name="arrow-right" size={16} />}>
-          Voir toute la sélection ({formatNumber(totalCount)})
-        </ButtonLink>
+        allHref ? (
+          <ButtonLink href={allHref} variant="soft" icon={<Icon name="arrow-right" size={16} />}>
+            Voir toute la sélection ({formatNumber(totalCount)})
+          </ButtonLink>
+        ) : undefined
       }
     >
       <div className="mt-4">

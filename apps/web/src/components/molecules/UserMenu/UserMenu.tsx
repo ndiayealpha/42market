@@ -8,6 +8,7 @@ import { Divider } from "@/src/components/atoms/Divider/Divider";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { routes } from "@/src/lib/routing/routes";
 import { useSession } from "@/src/features/auth";
+import { useMyShops } from "@/src/features/merchant-space/useMyShops";
 
 export interface UserMenuProps {
   name: string;
@@ -24,6 +25,8 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const session = useSession();
+  // Offered only to members of at least one shop — same account, no second login.
+  const { shops } = useMyShops();
 
   useEffect(() => {
     if (!open) return;
@@ -75,16 +78,44 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
             onClick={() => setOpen(false)}
             className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-background"
           >
-            Profile
+            Mon profil
           </Link>
           <Link
-            href={routes.main.settings}
+            href={routes.main.security}
             role="menuitem"
             onClick={() => setOpen(false)}
             className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-background"
           >
-            Settings
+            Sécurité et données
           </Link>
+          {shops.length > 0 && (
+            <>
+              <Divider className="my-1" />
+              <Link
+                href={routes.commercant.root}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground-strong hover:bg-background"
+              >
+                <Icon name="store" size={16} decorative />
+                Espace épicier
+              </Link>
+            </>
+          )}
+          {session.user?.role === "admin" && (
+            <>
+              <Divider className="my-1" />
+              <Link
+                href={routes.admin.root}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground-strong hover:bg-background"
+              >
+                <Icon name="shield" size={16} decorative />
+                Administration
+              </Link>
+            </>
+          )}
           <Divider className="my-1" />
           <button
             type="button"
@@ -95,7 +126,7 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
             }}
             className="block w-full rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-background"
           >
-            Log out
+            Déconnexion
           </button>
         </div>
       )}

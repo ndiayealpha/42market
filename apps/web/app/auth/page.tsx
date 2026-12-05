@@ -7,14 +7,14 @@ import { resolveCallbackUrl } from "@/src/lib/routing/routes";
 export default async function AuthPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; compte?: string }>;
 }) {
   const user = await getCurrentUser();
-  const { callbackUrl } = await searchParams;
+  const { callbackUrl, compte } = await searchParams;
 
   if (user) {
     redirect(resolveCallbackUrl(callbackUrl));
   }
 
-  return <LoginPage />;
+  return <LoginPage notice={compte === "supprime" ? "Votre compte a été supprimé. Un e-mail de confirmation vous a été envoyé." : undefined} />;
 }

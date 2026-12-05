@@ -7,6 +7,44 @@ import {
   resolveCallbackUrl,
 } from "@/src/lib/routing/routes";
 import { getSession } from "@/src/features/auth/server";
+import {
+  ACCESS_TOKEN_COOKIE,
+  cookieOptions,
+  isAccessTokenUsable,
+  mintTokens,
+  PAGE_REFRESH_MARGIN_SECONDS,
+  REFRESH_TOKEN_COOKIE,
+  refreshTokenCookieOptions,
+  type MintedTokens,
+} from "@/src/lib/backend/backend-tokens";
+
+/**
+ * Renews the backend access token (`42m_at`, ~15 min) before a page
+ * renders when it's missing or about to lapse. A Server Component calling
+ * the API (order page, checkout, merchant layout…) can't set cookies, so
+ * it must find a fresh token already there: the new values go both on the
+ * request (what this render reads) and on the response (what the browser
+ * keeps). `null` when nothing needed renewing or the refresh failed.
+ */
+async function renewBackendTokens(request: NextRequest): Promise<MintedTokens | null> {
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
+  if (!refreshToken) return null;
+  if (isAccessTokenUsable(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value, PAGE_REFRESH_MARGIN_SECONDS)) return null;
+
+  const minted = await mintTokens(refreshToken);
+  if (!minted) return null;
+  request.cookies.set(REFRESH_TOKEN_COOKIE, minted.refreshToken);
+  request.cookies.set(ACCESS_TOKEN_COOKIE, minted.accessToken);
+  return minted;
+}
+
+function withTokens(response: NextResponse, tokens: MintedTokens | null): NextResponse {
+  if (tokens) {
+    response.cookies.set(REFRESH_TOKEN_COOKIE, tokens.refreshToken, refreshTokenCookieOptions());
+    response.cookies.set(ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieOptions(tokens.expiresIn));
+  }
+  return response;
+}
 
 /**
  * Optimistic, cookie-only auth check that runs before every route.
@@ -27,11 +65,12 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(resolveCallbackUrl(null), request.url));
   }
 
-  return NextResponse.next();
+  const tokens = user ? await renewBackendTokens(request) : null;
+  return withTokens(NextResponse.next({ request: { headers: request.headers } }), tokens);
 }
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico)$).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:png|jpg|jpeg|svg|ico)$).*)",
   ],
 };

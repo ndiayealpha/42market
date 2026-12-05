@@ -1,8 +1,6 @@
 import type { Category } from "@/src/domain/store-merchandising";
 import type { CatalogScope, CatalogSortOption, Product } from "@/src/domain/catalog";
-import type { RecipeKit } from "@/src/domain/recipe-kit";
-import { CATEGORIES } from "@/src/data/store-detail.mock";
-import { PRODUCTS, PRODUCTS_PAGE_SIZE, PRODUCTS_TOTAL_COUNT, RECIPE_KIT } from "@/src/data/catalog.mock";
+import { productsApi, shopsApi, toCatalogProduct } from "@/src/services/shops.api";
 
 export interface ProductsPage {
   products: Product[];
@@ -12,45 +10,36 @@ export interface ProductsPage {
 }
 
 /**
- * A single store's own aisles/products/recipe-kit — distinct from the
- * pre-existing `catalog.repository.ts` (home-page's store listing +
- * preorders; same word, different concept, kept apart on purpose).
+ * A single store's own aisles/products — distinct from
+ * `catalog.repository.ts` (the store listing + preorders).
  */
 export interface StoreCatalogRepository {
   getAisles(storeSlug: string): Promise<Category[]>;
   getProducts(storeSlug: string, scope: CatalogScope, sort: CatalogSortOption, page: number): Promise<ProductsPage>;
-  getRecipeKit(storeSlug: string): Promise<RecipeKit | null>;
 }
 
-function scopedProducts(scope: CatalogScope): Product[] {
-  return scope.type === "all" ? PRODUCTS : PRODUCTS.filter((product) => product.aisleSlug === scope.slug);
-}
+export const PRODUCTS_PAGE_SIZE = 24;
 
 /**
- * Only 24 real product fixtures exist — the maquette's 240 "all scope"
- * total is simulated by repeating that same page across up to 10 pages
- * (24 × 10 = 240, matching the reference count exactly), each with a
- * page-suffixed id so list keys stay unique. A filtered rayon's total is
- * just that subset's real length (no repeat needed, nothing to simulate).
+ * Aisles and products come from the database (`GET /shops/:slug/categories`,
+ * `GET /shops/:slug/products`) with real counts and real paging — the
+ * former fixture announced 240 products by repeating the same 24.
+ *
+ * The recipe kit is editorial content (recipes aren't a database model):
+ * still a fixture, shown for "loirivoire" only.
  */
-export const mockStoreCatalogRepository: StoreCatalogRepository = {
+export const storeCatalogRepository: StoreCatalogRepository = {
   async getAisles(storeSlug) {
-    return storeSlug === "loirivoire" ? CATEGORIES : [];
+    return shopsApi.getCategories(storeSlug);
   },
-  async getProducts(storeSlug, scope, _sort, page) {
-    if (storeSlug !== "loirivoire") {
-      return { products: [], page, pageSize: PRODUCTS_PAGE_SIZE, totalCount: 0 };
-    }
 
-    const base = scopedProducts(scope);
-    if (scope.type === "rayon") {
-      return { products: base, page: 1, pageSize: base.length, totalCount: base.length };
-    }
-
-    const products = page === 1 ? base : base.map((product) => ({ ...product, id: `${product.id}-p${page}` }));
-    return { products, page, pageSize: PRODUCTS_PAGE_SIZE, totalCount: PRODUCTS_TOTAL_COUNT };
-  },
-  async getRecipeKit(storeSlug) {
-    return storeSlug === "loirivoire" ? RECIPE_KIT : null;
+  async getProducts(storeSlug, scope, sort, page) {
+    const result = await productsApi.listShopProducts(storeSlug, {
+      rayon: scope.type === "rayon" ? scope.slug : undefined,
+      sort,
+      page,
+      pageSize: PRODUCTS_PAGE_SIZE,
+    });
+    return { products: result.products.map(toCatalogProduct), page: result.page, pageSize: result.pageSize, totalCount: result.totalCount };
   },
 };

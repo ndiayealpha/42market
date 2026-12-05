@@ -13,8 +13,10 @@ export interface RatingBadgeProps {
   className?: string;
 }
 
-/** Star + rating, read by AT as a single "Note : X,X sur 5" (French-comma) — the visible dot-formatted digit is otherwise hidden from it. */
+/** Renders nothing when there is no rating (`value` ≤ 0). Star + rating, read by AT as a single "Note : X,X sur 5" (French-comma) — the visible dot-formatted digit is otherwise hidden from it. */
 export function RatingBadge({ value, size = "md", className = "" }: RatingBadgeProps) {
+  // No rating yet (no review published): show nothing rather than a "0.0 ★".
+  if (!(value > 0)) return null;
   const formatted = formatRating(value);
   const { wrapper, icon } = SIZE_CLASSES[size];
 

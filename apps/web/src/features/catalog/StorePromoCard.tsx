@@ -51,9 +51,11 @@ export function StorePromoCard({ store, bottomLeft }: StorePromoCardProps) {
               {store.name}
             </Link>
           </p>
-          <span className="flex shrink-0 items-center gap-1 text-xs text-ink-muted">
-            <RatingBadge value={store.rating.average} size="sm" className="relative z-10" />({formatNumber(store.rating.reviewCount)})
-          </span>
+          {store.rating.reviewCount > 0 && (
+            <span className="flex shrink-0 items-center gap-1 text-xs text-ink-muted">
+              <RatingBadge value={store.rating.average} size="sm" className="relative z-10" />({formatNumber(store.rating.reviewCount)})
+            </span>
+          )}
         </div>
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
           {store.address} · {store.storeKindLabel}

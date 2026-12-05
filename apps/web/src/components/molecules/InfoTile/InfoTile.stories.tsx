@@ -15,4 +15,4 @@ type Story = StoryObj<typeof meta>;
 
 export const Card: Story = {};
 export const Tile: Story = { args: { layout: "tile" } };
-export const CardStacked: Story = { args: { layout: "card-stacked", title: "Click & Collect Garanti 2h", subtitle: "Préparé avec soin par votre commerçant" } };
+export const CardStacked: Story = { args: { layout: "card-stacked", title: "Click & Collect gratuit", subtitle: "Préparé avec soin par votre commerçant" } };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getNotificationAction, getNotificationBadge, getNotificationContextLabel, groupNotificationsByDay, type Notification } from "./notifications";
+import { getNotificationAction, getNotificationBadge, getNotificationContextLabel, groupNotificationsByDay, NOTIFICATION_TYPE_CONFIG, type Notification } from "./notifications";
 
 const NOW = new Date("2026-11-10T12:15:00Z");
 
@@ -88,5 +88,26 @@ describe("groupNotificationsByDay", () => {
     const groups = groupNotificationsByDay([NEW_ARRIVAL], NOW);
     expect(groups).toHaveLength(1);
     expect(groups[0].key).toBe("today");
+  });
+});
+
+describe("order-cancelled (refused by the shop, or expired uncollected)", () => {
+  const cancelled: Notification = {
+    id: "n-cancelled",
+    type: "order-cancelled",
+    isRead: false,
+    createdAtIso: "2026-12-04T10:00:00.000Z",
+    title: "Votre commande CMD-ABC123 a expiré",
+    description: "Elle n'a pas été retirée.",
+    storeName: "LoirIvoire",
+    orderReference: "CMD-ABC123",
+    href: "/main/commandes/o1",
+  };
+
+  it("links to the order, says it is cancelled, and files under the orders chip", () => {
+    expect(getNotificationAction(cancelled)).toEqual({ kind: "link", href: "/main/commandes/o1", label: "Voir ma commande" });
+    expect(getNotificationBadge(cancelled, new Date())).toEqual({ text: "Annulée", tone: "promo" });
+    expect(getNotificationContextLabel(cancelled)).toBe("Commande CMD-ABC123 • LoirIvoire");
+    expect(NOTIFICATION_TYPE_CONFIG["order-cancelled"].category).toBe("avis-epiceries");
   });
 });

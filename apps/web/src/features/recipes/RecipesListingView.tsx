@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 
 import {
-  filterRecipesByRegion,
-  getRecipeRegionCounts,
-  paginateRecipes,
-  sortRecipes,
+  getRecipeTotalPages,
+  RECIPE_PAGE_SIZE,
   type RecipeSortOption,
 } from "@/src/domain/recipe";
 import type { TerroirRegionSlug } from "@/src/domain/terroir";
@@ -21,35 +19,44 @@ export interface RecipesListingViewProps {
   page: number;
 }
 
-export function RecipesListingView({ region, sort, page }: RecipesListingViewProps) {
+/** One page of recipes at a time — apps/api filters by region, sorts and pages; the region chips' counts come with it. */
+export function RecipesListingView({
+  region,
+  sort,
+  page,
+}: RecipesListingViewProps) {
   const router = useRouter();
-  const { recipes, recentOrder, isLoading, isError, refetch } = useRecipes();
+  const { recipes, totalCount, regionCounts, isLoading, isError, refetch } =
+    useRecipes({ region, sort, page });
+  const totalPages = getRecipeTotalPages(totalCount);
+  const allRegionsCount =
+    regionCounts.find((entry) => entry.region === "all")?.count ?? 0;
 
-  const filtered = filterRecipesByRegion(recipes, region);
-  const sorted = sortRecipes(filtered, sort, recentOrder);
-  const { items: pageItems, totalPages } = paginateRecipes(sorted, page);
-  const regionCounts = getRecipeRegionCounts(recipes);
-
-  function buildHref(overrides: { region?: TerroirRegionSlug | "all"; sort?: RecipeSortOption; page?: number }): string {
+  function buildHref(overrides: {
+    region?: TerroirRegionSlug | "all";
+    sort?: RecipeSortOption;
+    page?: number;
+  }): string {
     const nextRegion = overrides.region ?? region;
     const nextSort = overrides.sort ?? sort;
-    const nextPage = overrides.page ?? (overrides.region || overrides.sort ? 1 : page);
+    const nextPage =
+      overrides.page ?? (overrides.region || overrides.sort ? 1 : page);
     const params = new URLSearchParams();
     if (nextRegion !== "all") params.set("region", nextRegion);
-    if (nextSort !== "popular") params.set("tri", nextSort);
+    if (nextSort !== "recent") params.set("tri", nextSort);
     if (nextPage !== 1) params.set("page", String(nextPage));
     const query = params.toString();
     return query ? `${routes.main.recipes}?${query}` : routes.main.recipes;
   }
 
-  const from = pageItems.length === 0 ? 0 : (page - 1) * 12 + 1;
-  const to = pageItems.length === 0 ? 0 : from + pageItems.length - 1;
+  const from = recipes.length === 0 ? 0 : (page - 1) * RECIPE_PAGE_SIZE + 1;
+  const to = recipes.length === 0 ? 0 : from + recipes.length - 1;
 
   return (
     <RecipesListingTemplate
-      allRecipes={recipes}
-      pageItems={pageItems}
-      filteredCount={filtered.length}
+      totalRecipeCount={allRegionsCount}
+      pageItems={recipes}
+      filteredCount={totalCount}
       from={from}
       to={to}
       sort={sort}

@@ -8,8 +8,7 @@ import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import type { FavoriteRecipe } from "@/src/domain/favorites";
 import { RECIPE_DIFFICULTY_CONFIG } from "@/src/domain/recipe";
 import { useFavorites } from "@/src/hooks/useFavorites";
-import { formatDuration, formatPrice } from "@/src/lib/format";
-import { routes } from "@/src/lib/routing/routes";
+import { formatDuration } from "@/src/lib/format";
 
 export interface FavoriteRecipeCardProps {
   recipe: FavoriteRecipe;
@@ -46,12 +45,10 @@ export function FavoriteRecipeCard({ recipe }: FavoriteRecipeCardProps) {
         </p>
 
         <div className="flex items-center gap-2">
-          <Link href={routes.main.epicerieDetail(recipe.storeSlug)} className="relative z-10">
-            <Chip tone="cream" size="xs">
-              {recipe.storeName}
-            </Chip>
-          </Link>
-          <span className="text-xs font-bold text-foreground-strong">Dès {formatPrice(recipe.totalPrice)}</span>
+          <Chip tone="cream" size="xs">
+            {recipe.ingredientCount} ingrédient{recipe.ingredientCount > 1 ? "s" : ""}
+          </Chip>
+          {recipe.inStockCount > 0 && <span className="text-xs font-bold text-foreground-strong">{recipe.inStockCount} en rayon</span>}
         </div>
 
         <div className="flex items-center gap-3 text-xs text-muted-foreground">

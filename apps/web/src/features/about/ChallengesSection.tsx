@@ -14,14 +14,14 @@ const CHALLENGES: Challenge[] = [
     title: "Parcourir des kilomètres",
     description:
       "Prendre deux métros, un RER et un bus un samedi pluvieux, sans aucune garantie que l'épicerie ait reçu le bissap frais, le piment végétarien ou l'igname souhaitée.",
-    tag: "Jusqu'à 3h perdues par semaine",
+    tag: "Du temps perdu chaque semaine",
   },
   {
     icon: "tag",
     title: "Des prix exorbitants",
     description:
       "Subir les marges démesurées de revendeurs en ligne ou de plateformes sans scrupule, qui profitent de la rareté apparente pour doubler les tarifs réels.",
-    tag: "+60% de surcoût moyen en ligne",
+    tag: "Des surcoûts sur les produits rares",
   },
   {
     icon: "store",

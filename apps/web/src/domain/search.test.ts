@@ -17,17 +17,20 @@ describe("normalizeSearchQuery", () => {
 
 describe("parseSearchFilters", () => {
   it("falls back to defaults for unknown or missing params, never crashing", () => {
-    expect(parseSearchFilters({})).toEqual({ pickupWithin2h: false, promoOnly: false, bulkOnly: false, storeSlug: "all", sort: "distance" });
+    expect(parseSearchFilters({})).toEqual({ promoOnly: false, storeSlug: "all", sort: "distance" });
   });
 
   it("reads every known param from the URL", () => {
-    expect(parseSearchFilters({ retrait: "2h", promo: "1", gros: "1", epicerie: "loirivoire", tri: "rating" })).toEqual({
-      pickupWithin2h: true,
+    expect(parseSearchFilters({ promo: "1", epicerie: "loirivoire", tri: "price-asc" })).toEqual({
       promoOnly: true,
-      bulkOnly: true,
       storeSlug: "loirivoire",
-      sort: "rating",
+      sort: "price-asc",
     });
+  });
+
+  it("falls back to distance for sorts the data can't back (old URLs)", () => {
+    expect(parseSearchFilters({ tri: "rating" }).sort).toBe("distance");
+    expect(parseSearchFilters({ tri: "pickup" }).sort).toBe("distance");
   });
 });
 
@@ -61,10 +64,10 @@ describe("filterSearchGroups", () => {
   ];
 
   it("keeps only the matching store when filtered by storeSlug", () => {
-    expect(filterSearchGroups(GROUPS, { pickupWithin2h: false, promoOnly: false, bulkOnly: false, storeSlug: "nimba-market", sort: "distance" }).map((g) => g.slug)).toEqual(["nimba-market"]);
+    expect(filterSearchGroups(GROUPS, { promoOnly: false, storeSlug: "nimba-market", sort: "distance" }).map((g) => g.slug)).toEqual(["nimba-market"]);
   });
 
   it("drops a group with no promo product left when promoOnly is on", () => {
-    expect(filterSearchGroups(GROUPS, { pickupWithin2h: false, promoOnly: true, bulkOnly: false, storeSlug: "all", sort: "distance" }).map((g) => g.slug)).toEqual(["loirivoire"]);
+    expect(filterSearchGroups(GROUPS, { promoOnly: true, storeSlug: "all", sort: "distance" }).map((g) => g.slug)).toEqual(["loirivoire"]);
   });
 });

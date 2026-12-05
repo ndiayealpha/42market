@@ -1,6 +1,9 @@
+import type { MerchantApplicationRequest } from "@42markets/contracts";
+
 import { isValidEmail, isValidFrenchPhone } from "@/src/lib/validators";
 
-export type MerchantSpecialty = "afrique-ouest" | "afrique-centrale" | "maghreb-epices" | "antilles-caraibes" | "ocean-indien" | "asie-exotique";
+/** Vocabularies below come from `merchantApplicationRequestSchema` (@42markets/contracts) — the API validates against the same lists. */
+export type MerchantSpecialty = MerchantApplicationRequest["specialties"][number];
 
 export const MERCHANT_SPECIALTY_LABELS: Record<MerchantSpecialty, string> = {
   "afrique-ouest": "Afrique de l'Ouest",
@@ -11,7 +14,7 @@ export const MERCHANT_SPECIALTY_LABELS: Record<MerchantSpecialty, string> = {
   "asie-exotique": "Asie & Exotique",
 };
 
-export type MerchantService = "transfert-argent" | "point-relais-colis" | "boucherie-halal" | "cosmetiques";
+export type MerchantService = MerchantApplicationRequest["services"][number];
 
 export const MERCHANT_SERVICE_LABELS: Record<MerchantService, string> = {
   "transfert-argent": "Transfert d'argent (Ria / Western Union)",
@@ -21,7 +24,7 @@ export const MERCHANT_SERVICE_LABELS: Record<MerchantService, string> = {
 };
 
 /** F7 (2026-11-17 UAT): the pricing section (plan picker, tiers, billing toggle) is gone — every application submits this one remaining plan. */
-export type MerchantPlan = "decouverte" | "pro" | "business";
+export type MerchantPlan = MerchantApplicationRequest["plan"];
 
 export interface MerchantApplicationInput {
   managerName: string;
@@ -36,12 +39,16 @@ export interface MerchantApplicationInput {
   services: MerchantService[];
   estimatedReferenceCount: number;
   plan: MerchantPlan;
-  /** File metadata only — no upload endpoint exists in this mock app, same scope as every other mock mutation. */
+  /** As picked by the applicant (shown to the team). */
   kbisFileName: string;
+  /** The uploaded file's private key (`POST /uploads/kbis`), set just before submitting. */
+  kbisStorageKey?: string;
 }
 
 export interface MerchantApplication extends MerchantApplicationInput {
   id: string;
+  /** The PENDING épicerie the application created (`shops.slug`). */
+  shopSlug: string;
   createdAtIso: string;
 }
 

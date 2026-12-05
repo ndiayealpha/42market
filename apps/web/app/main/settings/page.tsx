@@ -1,8 +1,8 @@
-import { verifySession } from "@/src/features/auth/server";
-import { routes } from "@/src/lib/routing/routes";
-import { SettingsView } from "@/src/components/settings/settings-view";
+import { redirect } from "next/navigation";
 
-export default async function SettingsPage() {
-  const user = await verifySession(routes.main.settings);
-  return <SettingsView user={user} />;
+import { routes } from "@/src/lib/routing/routes";
+
+/** The account settings live on the profile page (and its Informations / Sécurité sub-pages). */
+export default function SettingsPage() {
+  redirect(routes.main.profile);
 }

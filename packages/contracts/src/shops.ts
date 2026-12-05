@@ -1,0 +1,121 @@
+import { z } from "zod";
+
+import { isoTimestampSchema } from "./common.js";
+
+export const weekdaySchema = z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+export type WeekdayDto = z.infer<typeof weekdaySchema>;
+
+const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** Shape of the `shops.opening_hours` JSON column — a missing day means closed. */
+export const openingHoursSchema = z.object({
+  mon: z.object({ open: timeOfDaySchema, close: timeOfDaySchema }).optional(),
+  tue: z.object({ open: timeOfDaySchema, close: timeOfDaySchema }).optional(),
+  wed: z.object({ open: timeOfDaySchema, close: timeOfDaySchema }).optional(),
+  thu: z.object({ open: timeOfDaySchema, close: timeOfDaySchema }).optional(),
+  fri: z.object({ open: timeOfDaySchema, close: timeOfDaySchema }).optional(),
+  sat: z.object({ open: timeOfDaySchema, close: timeOfDaySchema }).optional(),
+  sun: z.object({ open: timeOfDaySchema, close: timeOfDaySchema }).optional(),
+});
+export type OpeningHoursDto = z.infer<typeof openingHoursSchema>;
+
+export const badgeToneSchema = z.enum(["pink", "gold", "cream", "orange", "wine", "danger", "success"]);
+export type BadgeToneDto = z.infer<typeof badgeToneSchema>;
+
+/** One card of the "Toutes les épiceries" listing. */
+export const shopSummarySchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  image: z.object({ url: z.string().nullable(), fit: z.enum(["cover", "contain"]) }),
+  /** Average of PUBLISHED reviews (1 decimal); 0 with reviewCount 0 = no review yet. */
+  rating: z.number(),
+  reviewCount: z.number().int(),
+  /** Express pickup: ready this many minutes after ordering, while the shop is open (PICKUP_RULES.expressReadyMinutes). */
+  pickupMinutes: z.number().int(),
+  city: z.string(),
+  neighborhood: z.string().nullable(),
+  coordinates: z.object({ latitude: z.number(), longitude: z.number() }),
+  /** Straight-line distance from Saint-Étienne's city center — for sorting/filtering only; never shown as "de chez vous" (the web computes that from the visitor's own position). */
+  distanceMeters: z.number().int(),
+  openingHours: openingHoursSchema,
+  promo: z.object({ label: z.string(), icon: z.string().nullable(), tone: badgeToneSchema }).nullable(),
+});
+export type ShopSummaryDto = z.infer<typeof shopSummarySchema>;
+
+/** The fiche boutique — summary plus the public contact block. */
+export const shopDetailSchema = shopSummarySchema.extend({
+  isIndependent: z.boolean(),
+  phone: z.string().nullable(),
+  address: z.object({ street: z.string(), postalCode: z.string().nullable(), city: z.string() }).nullable(),
+});
+export type ShopDetailDto = z.infer<typeof shopDetailSchema>;
+
+export const shopCategorySchema = z.object({
+  slug: z.string(),
+  label: z.string(),
+  hint: z.string(),
+  promoSectionTitle: z.string().nullable(),
+  variant: z.enum(["default", "deals"]),
+  imageUrl: z.string().nullable(),
+});
+export type ShopCategoryDto = z.infer<typeof shopCategorySchema>;
+
+export const merchantSpecialtySchema = z.enum([
+  "afrique-ouest",
+  "afrique-centrale",
+  "maghreb-epices",
+  "antilles-caraibes",
+  "ocean-indien",
+  "asie-exotique",
+]);
+export const merchantServiceSchema = z.enum(["transfert-argent", "point-relais-colis", "boucherie-halal", "cosmetiques"]);
+
+/** The "Ouvrir ma boutique" form — same rules as apps/web's `validateMerchantApplication`. */
+export const merchantApplicationRequestSchema = z.object({
+  managerName: z.string().trim().min(2),
+  storeName: z.string().trim().min(2).max(80),
+  siret: z.string().trim().regex(/^\d{14}$/),
+  address: z.string().trim().min(5),
+  city: z.string().trim().min(2),
+  postalCode: z.string().trim().regex(/^\d{5}$/),
+  phone: z.string().trim().min(10).max(20),
+  email: z.email(),
+  specialties: z.array(merchantSpecialtySchema).max(6),
+  services: z.array(merchantServiceSchema).max(4),
+  estimatedReferenceCount: z.number().int().min(0).max(100_000),
+  plan: z.enum(["decouverte", "pro", "business"]),
+  kbisFileName: z.string().trim().min(1).max(255),
+  /** From `POST /uploads/kbis` — the uploaded file itself (optional only for older clients). */
+  kbisStorageKey: z.string().max(300).optional(),
+});
+export type MerchantApplicationRequest = z.infer<typeof merchantApplicationRequestSchema>;
+
+export const merchantApplicationResponseSchema = z.object({
+  id: z.string(),
+  shopSlug: z.string(),
+  createdAtIso: isoTimestampSchema,
+});
+export type MerchantApplicationResponse = z.infer<typeof merchantApplicationResponseSchema>;
+
+/**
+ * The aisles every shop starts with — created with a new shop (merchant
+ * application) and by the database seed, so a fresh shop can list products
+ * right away. Variant/titles mirror the store page's category rail.
+ */
+export const STANDARD_AISLES: ReadonlyArray<{
+  slug: string;
+  label: string;
+  hint: string;
+  variant?: "DEALS";
+  promoSectionTitle?: string;
+}> = [
+  { slug: "bons-plans", label: "Bons plans", hint: "Deals de l'épicerie", variant: "DEALS" },
+  { slug: "fruits", label: "Fruits", hint: "Mangues, pêches...", promoSectionTitle: "Fruits & tubercules" },
+  { slug: "epices", label: "Épices", hint: "Mélanges & Poivres", promoSectionTitle: "Épices & condiments" },
+  { slug: "feculents", label: "Féculents", hint: "Plantains, ignames...", promoSectionTitle: "Féculents & Céréales" },
+  { slug: "viandes", label: "Viandes", hint: "Bœuf, volaille halal" },
+  { slug: "epicerie-fine", label: "Épicerie fine", hint: "Miels & Sauces" },
+  { slug: "boissons", label: "Boissons", hint: "Bissap, gingembre", promoSectionTitle: "Boissons et jus" },
+  { slug: "legumes", label: "Légumes", hint: "Gombos, carottes" },
+];

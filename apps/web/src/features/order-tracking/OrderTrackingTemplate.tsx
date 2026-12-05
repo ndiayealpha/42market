@@ -1,10 +1,13 @@
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import type { FullOrder } from "@/src/domain/orders";
 import { routes } from "@/src/lib/routing/routes";
+import { OrderReviewCard } from "@/src/features/reviews/OrderReviewCard";
 
+import { CancelOrderCard } from "./CancelOrderCard";
 import { OrderStatusHero } from "./OrderStatusHero";
 import { OrderTrackingTimeline } from "./OrderTrackingTimeline";
 import { OrderUtilityBar } from "./OrderUtilityBar";
+import { PaymentPendingCard } from "./PaymentPendingCard";
 import { PickupPassCard } from "./PickupPassCard";
 import { ReservedItemsCard } from "./ReservedItemsCard";
 import { SupportBar } from "./SupportBar";
@@ -26,7 +29,10 @@ export function OrderTrackingTemplate({ order, now }: OrderTrackingTemplateProps
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <OrderUtilityBar order={order} />
       <OrderStatusHero order={order} now={now} />
+      <PaymentPendingCard order={order} />
+      <CancelOrderCard order={order} />
       <PickupPassCard order={order} now={now} />
+      <OrderReviewCard orderId={order.id} isCollected={order.status === "COMPLETED"} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6 lg:col-start-1 lg:row-start-1">

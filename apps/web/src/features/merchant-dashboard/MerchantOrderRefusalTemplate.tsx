@@ -50,21 +50,9 @@ export function MerchantOrderRefusalTemplate({
           </span>
           <h2 className="font-heading text-xl font-extrabold text-foreground-strong">Refus confirmé</h2>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Le refus de la commande #{order.number} est confirmé dans ce prototype. Aucun message ni remboursement réel n&apos;a été déclenché.
+            La commande #{order.number} est annulée. Le client a été prévenu par notification et par e-mail, avec le motif ; les produits réservés ont été remis en stock. Rien n&apos;avait été payé : le règlement se fait au retrait.
           </p>
         </div>
-
-        <Card variant="outlined" className="flex flex-col gap-2">
-          <p className="text-xs font-bold text-foreground-strong">Étape suivante</p>
-          <p className="flex items-center gap-2 text-sm text-foreground-strong">
-            <Icon name="archive" size={16} decorative />
-            Revenir à la liste des commandes
-          </p>
-          <p className="flex items-center gap-2 text-sm text-foreground-strong">
-            <Icon name="archive" size={16} decorative />
-            Traiter la prochaine commande
-          </p>
-        </Card>
 
         <div className="flex flex-col gap-2">
           <ButtonLink href={routes.commercant.root} variant="primary-lg">

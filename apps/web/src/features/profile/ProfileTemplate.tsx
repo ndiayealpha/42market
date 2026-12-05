@@ -98,14 +98,14 @@ export function ProfileTemplate({
 
           <PreferencesSecuritySection
             userId={userId}
-            security={settings?.security ?? null}
+            security={settings}
             isSecurityLoading={isSettingsLoading}
             isSecurityError={isSettingsError}
           />
 
           <JoinNetworkBanner />
 
-          <SignOutFooter userId={userId} />
+          <SignOutFooter />
         </div>
       </div>
     </Container>

@@ -4,16 +4,20 @@ import { Button } from "@/src/components/atoms/Button/Button";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { FormField } from "@/src/components/molecules/FormField/FormField";
+import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
 import type { MerchantStoreProfile } from "@/src/domain/merchant-profile";
 
 export interface MerchantProfileTemplateProps {
   draft: MerchantStoreProfile;
   onChange: (patch: Partial<MerchantStoreProfile>) => void;
-  onChangeCoverPhoto: () => void;
-  onAddGalleryPhoto: () => void;
+  /** Receives the picked file; the view uploads it. */
+  onChangeCoverPhoto: (file: File) => void;
+  onAddGalleryPhoto: (file: File) => void;
   onRemoveGalleryPhoto: (index: number) => void;
   onSubmit: () => void;
   isSaving: boolean;
+  /** A photo is being uploaded — saving waits for it. */
+  isUploading?: boolean;
 }
 
 /** Store profile form — editable fields patch the local `draft` via `onChange`, saved as one request on submit (same deferred-save pattern as the anti-gaspi screen). */
@@ -25,6 +29,7 @@ export function MerchantProfileTemplate({
   onRemoveGalleryPhoto,
   onSubmit,
   isSaving,
+  isUploading = false,
 }: MerchantProfileTemplateProps) {
   return (
     <div className="flex flex-col gap-5 pb-28 md:pb-12">
@@ -32,14 +37,14 @@ export function MerchantProfileTemplate({
         <h2 className="mb-2 text-sm font-bold text-foreground-strong">Photos</h2>
         <div className="relative">
           <ProductImage src={draft.coverPhoto.src} alt={draft.coverPhoto.alt} aspectRatio="16/9" sizes="(min-width: 768px) 672px, 100vw" className="rounded-xl" />
-          <button
-            type="button"
-            onClick={onChangeCoverPhoto}
+          <PhotoPickButton
+            onPick={onChangeCoverPhoto}
+            disabled={isUploading}
             className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-foreground-strong/80 px-3 py-1.5 text-xs font-semibold text-white"
           >
             <Icon name="zoom-in" size={14} decorative />
-            Photo de couverture
-          </button>
+            {isUploading ? "Envoi…" : "Changer la photo de couverture"}
+          </PhotoPickButton>
         </div>
 
         <div className="mt-2 grid grid-cols-3 gap-2">
@@ -56,14 +61,14 @@ export function MerchantProfileTemplate({
               </button>
             </div>
           ))}
-          <button
-            type="button"
-            onClick={onAddGalleryPhoto}
+          <PhotoPickButton
+            onPick={onAddGalleryPhoto}
+            disabled={isUploading}
             className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground"
           >
             <Icon name="plus" size={18} decorative />
-            <span className="text-xs font-medium">Ajouter</span>
-          </button>
+            <span className="text-xs font-medium">{isUploading ? "Envoi…" : "Ajouter"}</span>
+          </PhotoPickButton>
         </div>
       </section>
 
@@ -101,20 +106,20 @@ export function MerchantProfileTemplate({
           <FormField
             label="Ouverture"
             type="time"
-            value={draft.openingHours.opensAt}
-            onChange={(event) => onChange({ openingHours: { ...draft.openingHours, opensAt: event.target.value } })}
+            value={draft.openingHours?.opensAt ?? ""}
+            onChange={(event) => onChange({ openingHours: { closesAt: draft.openingHours?.closesAt ?? "", opensAt: event.target.value } })}
           />
           <FormField
             label="Fermeture"
             type="time"
-            value={draft.openingHours.closesAt}
-            onChange={(event) => onChange({ openingHours: { ...draft.openingHours, closesAt: event.target.value } })}
+            value={draft.openingHours?.closesAt ?? ""}
+            onChange={(event) => onChange({ openingHours: { opensAt: draft.openingHours?.opensAt ?? "", closesAt: event.target.value } })}
           />
         </div>
       </section>
 
       <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 px-4 md:static md:px-0">
-        <Button variant="primary-lg" onClick={onSubmit} disabled={isSaving}>
+        <Button variant="primary-lg" onClick={onSubmit} disabled={isSaving || isUploading}>
           {isSaving ? "Enregistrement…" : "Enregistrer le profil"}
         </Button>
       </div>

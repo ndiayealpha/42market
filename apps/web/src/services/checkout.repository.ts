@@ -1,5 +1,12 @@
+import type { PlaceOrderRequest, PlaceOrderResponse } from "@42markets/contracts";
+
 import type { CartLine } from "@/src/domain/cart";
-import type { PaymentMethodId, PickupSlot, PlaceOrderResult } from "@/src/domain/checkout";
+import type {
+  PaymentMethodId,
+  PickupSlot,
+  PlaceOrderError,
+  PlaceOrderResult,
+} from "@/src/domain/checkout";
 
 export interface PlaceOrderInput {
   storeSlug: string;
@@ -14,43 +21,63 @@ export interface CheckoutRepository {
 }
 
 /**
- * Mock implementation — the interactive browser flow always succeeds (the
- * demo path has to work end-to-end), and the fixed id "cmd-4289" is
- * load-bearing: Page S (order tracking) is keyed to this exact id, not a
- * server-generated one.
- *
- * `placeOrder`/`usePlaceOrder` run entirely client-side (a React Query
- * mutation, no network call of its own), so reassigning that one demo
- * order's ownership can't be done by calling
- * `order-tracking.repository.ts` directly from here — that would only
- * mutate the browser's own copy of its in-memory store, never the
- * server's, which is the one `app/main/commandes/[id]/page.tsx` (a Server
- * Component) reads from. `/api/checkout/claim-order` is a real round trip
- * to the server for exactly that reassignment, reading the current user
- * from the session rather than trusting a client-supplied id.
- *
- * A real backend could reject with any `PlaceOrderError` branch; nothing
- * here simulates that automatically — `ConfirmOrderButton`'s Storybook
- * "ErreurÀLaConfirmation" story exercises that state directly via props,
- * not through this repository (rule: no MSW for this pass).
+ * apps/api's messages are written for the customer ("Ce créneau est en
+ * dehors des horaires…", "Stock insuffisant pour « Mangue »") — shown as is.
+ * Card payment happens after this call, on the Stripe page (`checkoutUrl`).
  */
-export const mockCheckoutRepository: CheckoutRepository = {
-  async placeOrder({ slot }): Promise<PlaceOrderResult> {
-    const orderId = "cmd-4289";
-    const response = await fetch("/api/checkout/claim-order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // M3: the server re-validates the slot itself (never trusts a
-      // client clock) — only the fields it needs to do that, not the
-      // whole cart.
-      body: JSON.stringify({ orderId, slot: slot.kind === "window" ? { kind: slot.kind, startIso: slot.startIso, endIso: slot.endIso } : { kind: slot.kind } }),
-    });
-    if (response.status === 409) {
-      return { ok: false, error: { kind: "slot-unavailable" } };
+function toError(
+  code: string | undefined,
+  message: string | undefined,
+): PlaceOrderError {
+  if (code === "EMPTY_CART") return { kind: "empty-cart" };
+  if (message) return { kind: "rejected", message };
+  if (code === "SLOT_UNAVAILABLE") return { kind: "slot-unavailable" };
+  return { kind: "unknown" };
+}
+
+/**
+ * Real implementation — `POST /api/orders` (a thin Next.js route proxying
+ * apps/api, see `src/lib/backend/authenticated-fetch.ts`), which creates a
+ * real `Order` row owned by the authenticated user and clears their
+ * persisted cart server-side.
+ */
+export const checkoutRepository: CheckoutRepository = {
+  async placeOrder({
+    storeSlug,
+    storeName,
+    lines,
+    slot,
+    paymentMethod,
+  }): Promise<PlaceOrderResult> {
+    let response: Response;
+    try {
+      response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeSlug,
+          storeName,
+          lines,
+          slot:
+            slot.kind === "window"
+              ? { kind: "window", startIso: slot.startIso, endIso: slot.endIso }
+              : { kind: "express" },
+          paymentMethod,
+        } satisfies PlaceOrderRequest),
+      });
+    } catch {
+      return { ok: false, error: { kind: "unknown" } };
     }
+
+    const json: { data?: Partial<PlaceOrderResponse>; code?: string; message?: string } =
+      await response.json().catch(() => ({}));
+
     if (!response.ok) {
-      return { ok: false, error: { kind: "payment-declined" } };
+      return { ok: false, error: toError(json.code, json.message) };
     }
-    return { ok: true, orderId };
+    if (!json.data?.id) {
+      return { ok: false, error: { kind: "unknown" } };
+    }
+    return { ok: true, orderId: json.data.id, checkoutUrl: json.data.checkoutUrl ?? null };
   },
 };

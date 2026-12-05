@@ -15,7 +15,6 @@ import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
 import { IconButton } from "@/src/components/atoms/IconButton/IconButton";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
-import { Dialog } from "@/src/components/molecules/Dialog/Dialog";
 import type { ProductMedia } from "@/src/domain/product-detail";
 import { useFavorites } from "@/src/hooks/useFavorites";
 
@@ -131,7 +130,6 @@ export function ProductGallery({
   const [initialIndex] = useState(activeIndex);
   const [isFading, setIsFading] = useState(false);
   const [isPhotoLoading, setIsPhotoLoading] = useState(true);
-  const [dialogMedia, setDialogMedia] = useState<AuxMedia | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -190,7 +188,8 @@ export function ProductGallery({
     if (isGallerySlide(entry.item)) {
       changeActiveIndex(entry.index);
     } else {
-      setDialogMedia(entry.item);
+      // A document/guide opens its real file — never an "à venir" placeholder.
+      window.open(entry.item.href, "_blank", "noopener,noreferrer");
     }
   }
 
@@ -493,17 +492,6 @@ export function ProductGallery({
           </div>
         )}
       </div>
-
-      <Dialog
-        open={dialogMedia != null}
-        onClose={() => setDialogMedia(null)}
-        title={dialogMedia?.label ?? ""}
-      >
-        <p className="text-sm text-muted-foreground">
-          {dialogMedia?.label} — à venir. Ce contenu n&apos;est pas encore
-          disponible pour ce produit.
-        </p>
-      </Dialog>
 
       <ProductGalleryLightbox
         open={lightboxOpen}

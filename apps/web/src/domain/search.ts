@@ -1,16 +1,5 @@
 import type { SearchResultProduct } from "@/src/domain/product-cards";
 
-export interface SearchCampaign {
-  storeSlug: string;
-  storeName: string;
-  title: string;
-  body: string;
-  highlightedPhrase: string;
-  code: string;
-  ctaLabel: string;
-  ctaHref: string;
-}
-
 /** Union, not a free-text string — a store's one headline fact, rendered by an exhaustive switch (rule O). */
 export type StoreHighlight = { kind: "promo"; text: string } | { kind: "neutral"; text: string } | { kind: "tagline"; text: string };
 
@@ -37,40 +26,33 @@ export interface SearchStoreGroup {
 
 export const SEARCH_GROUP_MAX_PRODUCTS = 6;
 
-export type SearchSortOption = "distance" | "pickup" | "rating" | "price-asc";
+/**
+ * Only sorts the data can back: no review system exists yet (so no "Mieux
+ * notées") and every shop has the same express pickup rule (so no "Retrait
+ * le plus rapide"). Old `tri=` values in a URL fall back to "distance".
+ */
+export type SearchSortOption = "distance" | "price-asc";
 
 export const SEARCH_SORT_CONFIG: Record<SearchSortOption, { label: string }> = {
   distance: { label: "Distance croissante" },
-  pickup: { label: "Retrait le plus rapide" },
-  rating: { label: "Mieux notées" },
   "price-asc": { label: "Prix croissant" },
 };
 
 export function parseSearchSort(value: string | undefined): SearchSortOption {
-  if (value === "pickup" || value === "rating" || value === "price-asc") return value;
+  if (value === "price-asc") return value;
   return "distance";
 }
 
 export interface SearchFiltersState {
-  pickupWithin2h: boolean;
   promoOnly: boolean;
-  bulkOnly: boolean;
   storeSlug: string | "all";
   sort: SearchSortOption;
 }
 
 /** Unknown/missing values fall back to their defaults, never a crash (rule 10) — every control's state lives in the URL, never hidden client-only state. */
-export function parseSearchFilters(params: {
-  retrait?: string;
-  promo?: string;
-  gros?: string;
-  epicerie?: string;
-  tri?: string;
-}): SearchFiltersState {
+export function parseSearchFilters(params: { promo?: string; epicerie?: string; tri?: string }): SearchFiltersState {
   return {
-    pickupWithin2h: params.retrait === "2h",
     promoOnly: params.promo === "1",
-    bulkOnly: params.gros === "1",
     storeSlug: params.epicerie ?? "all",
     sort: parseSearchSort(params.tri),
   };
@@ -91,7 +73,6 @@ export interface SearchResultsSummary {
   totalResults: number;
   totalStoresWithResults: number;
   cityLabel: string;
-  campaign?: SearchCampaign;
   groups: SearchStoreGroup[];
   /** "Voir aussi dans le Carnet / Recettes" — populated when the query also matches a recipe or article title, independent of whether any product matched. */
   crossLinks: SearchCrossLink[];
@@ -103,10 +84,6 @@ export function sortSearchGroups(groups: SearchStoreGroup[], sort: SearchSortOpt
   switch (sort) {
     case "distance":
       return sorted;
-    case "pickup":
-      return sorted.sort((a, b) => a.pickupLabel.localeCompare(b.pickupLabel, "fr"));
-    case "rating":
-      return sorted.sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0));
     case "price-asc":
       return sorted.sort((a, b) => Math.min(...a.products.map((p) => p.price), Infinity) - Math.min(...b.products.map((p) => p.price), Infinity));
     default: {
@@ -116,7 +93,7 @@ export function sortSearchGroups(groups: SearchStoreGroup[], sort: SearchSortOpt
   }
 }
 
-/** A store filtered out entirely by "Promo en cours" / "Gros / Carton" has no matching products left — omitted, never an empty card (rule 10). */
+/** A store filtered out entirely by "Promo en cours" has no matching products left — omitted, never an empty card (rule 10). */
 export function filterSearchGroups(groups: SearchStoreGroup[], filters: SearchFiltersState): SearchStoreGroup[] {
   return groups
     .filter((group) => filters.storeSlug === "all" || group.slug === filters.storeSlug)

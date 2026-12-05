@@ -21,3 +21,19 @@ export interface Terroir {
   isActive: boolean;
   image: Media;
 }
+
+/** Countries (as written in a product's `origin`) → the shared region taxonomy. An origin outside it (e.g. "Loire (42)") has no region. */
+const REGION_BY_COUNTRY: Record<string, TerroirRegionSlug> = {
+  senegal: "afrique-ouest", mali: "afrique-ouest", "cote d'ivoire": "afrique-ouest", guinee: "afrique-ouest", ghana: "afrique-ouest",
+  togo: "afrique-ouest", benin: "afrique-ouest", "burkina faso": "afrique-ouest", nigeria: "afrique-ouest",
+  martinique: "caraibes-ocean-indien", guadeloupe: "caraibes-ocean-indien", haiti: "caraibes-ocean-indien", "la reunion": "caraibes-ocean-indien",
+  reunion: "caraibes-ocean-indien", madagascar: "caraibes-ocean-indien", maurice: "caraibes-ocean-indien", comores: "caraibes-ocean-indien",
+  maroc: "maghreb", algerie: "maghreb", tunisie: "maghreb",
+  vietnam: "asie", thailande: "asie", chine: "asie", inde: "asie", "sri lanka": "asie",
+};
+
+export function terroirRegionFromOrigin(origin: string | null | undefined): TerroirRegionSlug | undefined {
+  if (!origin) return undefined;
+  const key = origin.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return REGION_BY_COUNTRY[key];
+}

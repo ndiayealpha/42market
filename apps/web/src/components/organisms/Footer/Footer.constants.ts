@@ -4,8 +4,9 @@ import type { FooterBrandConfig, FooterLinkGroupConfig, LegalLink, TrustItemConf
 
 /** Config-driven footer content — every link below resolves to a real route or anchor, no placeholders. */
 export const TRUST_ITEMS: TrustItemConfig[] = [
-  { icon: "clock", title: "Click & Collect Garanti 2h", description: "Préparé avec soin par votre commerçant" },
-  { icon: "shield", title: "Conforme DGCCRF & Traçabilité", description: "Réglementation sanitaire & origine certifiée" },
+  // Pickup timings mirror PICKUP_RULES (@42markets/contracts): first slot ~20 min after ordering, express ready in ~15 min while the shop is open.
+  { icon: "clock", title: "Click & Collect gratuit", description: "Créneaux dès 20 min, express en 15 min" },
+  { icon: "shield", title: "Origine des produits", description: "Indiquée par l'épicier sur chaque fiche" },
   { icon: "store", title: "Soutien au commerce local", description: "Circuit court et épiceries indépendantes" },
 ];
 

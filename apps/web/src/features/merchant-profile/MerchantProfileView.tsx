@@ -9,32 +9,17 @@ import type { MerchantStoreProfile } from "@/src/domain/merchant-profile";
 import { useMerchantProfile } from "@/src/hooks/useMerchantProfile";
 import { useUpdateMerchantProfile } from "@/src/hooks/useUpdateMerchantProfile";
 import { useToast } from "@/src/providers/toast-provider";
+import { uploadsRepository } from "@/src/services/uploads.repository";
 
 import { MerchantPageHeader } from "../merchant-dashboard/MerchantPageHeader";
 import { MerchantProfileTemplate } from "./MerchantProfileTemplate";
-
-/** No real upload endpoint in this mock app (same rule as `FileUpload`'s own doc comment) — "changer"/"ajouter" cycle through existing static assets instead of fabricating a working file picker. */
-const PHOTO_POOL = [
-  "/terroir-senegal-market.jpg",
-  "/offer-riz-royal-lion.jpg",
-  "/offer-attieke-frais.jpg",
-  "/stock-strawberry-jam.jpg",
-  "/stock-carrots.jpg",
-  "/login-info-thumbnail.jpg",
-  "/login-visual.jpg",
-  "/promo-banner-market.jpg",
-];
-
-function nextPoolPhoto(usedSrc: string[]): string {
-  const available = PHOTO_POOL.filter((src) => !usedSrc.includes(src));
-  return available[0] ?? PHOTO_POOL[usedSrc.length % PHOTO_POOL.length];
-}
 
 /** Thin container: seeds an editable local draft from the profile query, patches it in place as the merchant types, and saves it as one request on submit. */
 export function MerchantProfileView() {
   const { profile, isLoading, isError, refetch } = useMerchantProfile();
   const updateProfile = useUpdateMerchantProfile();
   const toast = useToast();
+  const [isUploading, setIsUploading] = useState(false);
 
   const [draft, setDraft] = useState<MerchantStoreProfile | null>(null);
   // Seeds the editable draft the first time the profile query resolves — "adjusting state when a prop changes"
@@ -49,18 +34,26 @@ export function MerchantProfileView() {
     setDraft((current) => (current ? { ...current, ...patch } : current));
   }
 
-  function handleChangeCoverPhoto() {
-    if (!draft) return;
-    const usedSrc = [draft.coverPhoto.src ?? "", ...draft.galleryPhotos.map((photo) => photo.src ?? "")];
-    const src = nextPoolPhoto(usedSrc);
-    patchDraft({ coverPhoto: { src, alt: `Photo de couverture de ${draft.storeName}` } });
+  /** Uploads right away (the photo becomes public) — the profile itself still saves on "Enregistrer". */
+  async function uploadPhoto(file: File, apply: (src: string) => void) {
+    setIsUploading(true);
+    try {
+      apply(await uploadsRepository.uploadShopImage(file));
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : "L'envoi a échoué.", "error");
+    } finally {
+      setIsUploading(false);
+    }
   }
 
-  function handleAddGalleryPhoto() {
-    if (!draft) return;
-    const usedSrc = [draft.coverPhoto.src ?? "", ...draft.galleryPhotos.map((photo) => photo.src ?? "")];
-    const src = nextPoolPhoto(usedSrc);
-    patchDraft({ galleryPhotos: [...draft.galleryPhotos, { src, alt: `Photo de ${draft.storeName}` }] });
+  function handleChangeCoverPhoto(file: File) {
+    void uploadPhoto(file, (src) => setDraft((current) => (current ? { ...current, coverPhoto: { src, alt: `Photo de couverture de ${current.storeName}` } } : current)));
+  }
+
+  function handleAddGalleryPhoto(file: File) {
+    void uploadPhoto(file, (src) =>
+      setDraft((current) => (current ? { ...current, galleryPhotos: [...current.galleryPhotos, { src, alt: `Photo de ${current.storeName}` }] } : current))
+    );
   }
 
   function handleRemoveGalleryPhoto(index: number) {
@@ -97,6 +90,7 @@ export function MerchantProfileView() {
             onRemoveGalleryPhoto={handleRemoveGalleryPhoto}
             onSubmit={handleSubmit}
             isSaving={updateProfile.isPending}
+            isUploading={isUploading}
           />
         )}
       </AsyncSection>

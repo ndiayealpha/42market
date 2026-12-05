@@ -3,13 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { useFavorites } from "@/src/hooks/useFavorites";
-import { mockFavoritesCatalogRepository } from "@/src/services/favorites-catalog.repository";
+import { favoritesCatalogRepository } from "@/src/services/favorites-catalog.repository";
 
 export function useFavoriteRecipes(enabled = true) {
   const { favoriteIds, isLoading: isFavoriteIdsLoading } = useFavorites("recipe");
   const catalogQuery = useQuery({
     queryKey: ["favorites", "recipes-catalog"],
-    queryFn: () => mockFavoritesCatalogRepository.getFavoriteRecipesCatalog(),
+    queryFn: () => favoritesCatalogRepository.getFavoriteRecipesCatalog(),
     enabled,
   });
 

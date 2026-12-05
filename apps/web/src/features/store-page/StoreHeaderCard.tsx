@@ -6,7 +6,8 @@ import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { RatingBadge } from "@/src/components/atoms/RatingBadge/RatingBadge";
 import { buildDirectionsUrl, buildTelUrl, getOpeningStatus, type StoreDetail } from "@/src/domain/store-detail";
 import { useFavorites } from "@/src/hooks/useFavorites";
-import { formatDistanceFromKm, formatNumber } from "@/src/lib/format";
+import { UserDistance } from "@/src/components/atoms/UserDistance/UserDistance";
+import { formatNumber } from "@/src/lib/format";
 
 export interface StoreHeaderCardProps {
   store: StoreDetail;
@@ -60,7 +61,7 @@ export function StoreHeaderCard({ store, now }: StoreHeaderCardProps) {
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
             <RatingBadge value={store.rating.average} size="sm" />
-            {store.rating.reviewCount > 0 && <span className="underline">({formatNumber(store.rating.reviewCount)} avis)</span>}
+            {store.rating.reviewCount > 0 && <a href="#avis-clients" className="underline">({formatNumber(store.rating.reviewCount)} avis)</a>}
             {store.address && (
               <>
                 <span aria-hidden>·</span>
@@ -70,9 +71,15 @@ export function StoreHeaderCard({ store, now }: StoreHeaderCardProps) {
                 </span>
               </>
             )}
-            <span aria-hidden>·</span>
-            <Icon name="location" size={14} className="text-warning" />
-            <span>{formatDistanceFromKm(store.distanceKm)}</span>
+            <UserDistance to={store.coordinates}>
+              {(distance) => (
+                <>
+                  <span aria-hidden>·</span>
+                  <Icon name="location" size={14} className="text-warning" />
+                  <span>{distance} de chez vous</span>
+                </>
+              )}
+            </UserDistance>
           </div>
         </div>
 

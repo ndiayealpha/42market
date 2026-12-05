@@ -1,54 +1,43 @@
+import type { OrderDto } from "@42markets/contracts";
 import type { FullOrder } from "@/src/domain/orders";
-import { FULL_ORDERS } from "@/src/data/full-order.mock";
+import { toFullOrder } from "@/src/services/order-mapping";
 
-/**
- * Page S's own repository — distinct from the pre-existing
- * `orders.repository.ts` (Profile's `ActiveOrder`/`OrderHistoryEntry`,
- * a different, lighter-weight shape for a different screen). Swapping
- * this mock for a real API later only touches this file.
- *
- * This mock's in-memory `orders` Map is module-level state, which only
- * behaves like a shared "database" within ONE module instance — confirmed
- * empirically, Next's dev bundler does not guarantee a Route Handler and a
- * Server Component share the same instance of this module. `claimOrder`
- * (called from `/api/checkout/claim-order`) is kept for whatever it's
- * worth when that boundary happens not to apply, but the actual source of
- * truth for "who owns the one claimable demo order" is the
- * `DEMO_ORDER_OWNER_COOKIE` that route also sets — see its own doc comment
- * and `app/main/commandes/[id]/page.tsx`'s ownership check.
- */
 export interface OrderTrackingRepository {
   getOrderById(id: string): Promise<FullOrder | null>;
-  claimOrder(id: string, userId: string): Promise<FullOrder>;
+  /** Resolves with the cancelled order; throws the API's French message (e.g. the shop already started). */
+  cancelOrder(id: string): Promise<FullOrder>;
+  /** The still-open Stripe page of a card order awaiting payment; throws the API's French message once it closed. */
+  resumePayment(id: string): Promise<string>;
 }
 
-// In-memory copy so order mutations (claim) persist across refetches within
-// a session, without pretending this mock has real server-side state.
-const orders = new Map<string, FullOrder>(Object.entries(FULL_ORDERS).map(([id, order]) => [id, { ...order }]));
-
-function delay(ms = 150): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export const mockOrderTrackingRepository: OrderTrackingRepository = {
+/**
+ * Real implementation, client-side only (used by `useOrderTracking`'s
+ * browser polling) — `GET /api/orders/[id]`, a thin Next.js route proxying
+ * apps/api. The initial server-side fetch in
+ * `app/main/commandes/[id]/page.tsx` calls the backend directly instead
+ * (see that file) rather than this relative `fetch`, which only resolves
+ * in a browser. A 404 (wrong owner or unknown id) becomes `null` here,
+ * same contract as before.
+ */
+export const orderTrackingRepository: OrderTrackingRepository = {
   async getOrderById(id) {
-    await delay();
-    const existing = orders.get(id);
-    if (!existing) return null;
-    // Simulates a live backend heartbeat so "Mise à jour il y a N min" never goes stale during a demo session.
-    const refreshed = { ...existing, lastUpdatedIso: new Date().toISOString() };
-    orders.set(id, refreshed);
-    return refreshed;
+    const response = await fetch(`/api/orders/${encodeURIComponent(id)}`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const json: { data: OrderDto } = await response.json();
+    return toFullOrder(json.data);
   },
 
-  async claimOrder(id, userId) {
-    await delay();
-    const existing = orders.get(id);
-    if (!existing) {
-      throw new Error(`Unknown order: ${id}`);
-    }
-    const updated = { ...existing, ownerUserId: userId };
-    orders.set(id, updated);
-    return updated;
+  async cancelOrder(id) {
+    const response = await fetch(`/api/orders/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+    const json: { data?: OrderDto; message?: string } = await response.json().catch(() => ({}));
+    if (!response.ok || !json.data) throw new Error(json.message ?? "L'annulation n'a pas abouti. Réessayez dans un instant.");
+    return toFullOrder(json.data);
+  },
+
+  async resumePayment(id) {
+    const response = await fetch(`/api/orders/${encodeURIComponent(id)}/payment/resume`, { method: "POST" });
+    const json: { data?: { checkoutUrl?: string }; message?: string } = await response.json().catch(() => ({}));
+    if (!response.ok || !json.data?.checkoutUrl) throw new Error(json.message ?? "La page de paiement n'est pas disponible. Réessayez dans un instant.");
+    return json.data.checkoutUrl;
   },
 };

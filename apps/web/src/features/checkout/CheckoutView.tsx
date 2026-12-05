@@ -8,6 +8,7 @@ import { formatPickupSlotLabel, getCheckoutStepStates, type CheckoutStepId, type
 import type { StoreDetail, StoreDetailWithContact } from "@/src/domain/store-detail";
 import { usePlaceOrder } from "@/src/hooks/usePlaceOrder";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
+import { useCartRepricing } from "@/src/lib/cart/useCartRepricing";
 import { VAT_RATE_PERCENT } from "@/src/lib/constants";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -20,6 +21,8 @@ export interface CheckoutViewProps {
   now: Date;
   store: StoreDetailWithContact;
   isPhoneVerified: boolean;
+  /** Read server-side from `GET /payments/config`. */
+  cardPaymentEnabled: boolean;
 }
 
 function findSlotById(store: StoreDetail, now: Date, slotId: string | undefined): PickupSlot | undefined {
@@ -31,7 +34,7 @@ function findSlotById(store: StoreDetail, now: Date, slotId: string | undefined)
   return undefined;
 }
 
-/** Omit the "sous 2h garanti" pastille only when literally no slot (window or express) is bookable today — the simplest heuristic that still never overpromises. */
+/** Omit the pickup-rules pastille only when literally no slot (window or express) is bookable today — the simplest heuristic that still never overpromises. */
 function hasExpressPromiseToday(store: StoreDetail, now: Date): boolean {
   const today = buildPickupDays(now, store.openingHours).find((day) => day.isToday);
   if (!today) return false;
@@ -55,9 +58,10 @@ function hasExpressPromiseToday(store: StoreDetail, now: Date): boolean {
  * cart" toast mentioned as a nice-to-have is skipped for the same reason
  * `router.replace` already fires before the page would meaningfully paint.
  */
-export function CheckoutView({ now, store, isPhoneVerified }: CheckoutViewProps) {
+export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }: CheckoutViewProps) {
   const router = useRouter();
   const { storeSlug, storeName, lines } = useCartLinesState();
+  useCartRepricing();
   const { clear } = useCartLinesActions();
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>(undefined);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("onsite");
@@ -105,12 +109,14 @@ export function CheckoutView({ now, store, isPhoneVerified }: CheckoutViewProps)
   function handleConfirm() {
     if (!selectedSlot || !storeSlug || !storeName) return;
     placeOrder.mutate(
-      { storeSlug, storeName, lines, slot: selectedSlot, paymentMethod },
+      { storeSlug, storeName, lines, slot: selectedSlot, paymentMethod: cardPaymentEnabled ? paymentMethod : "onsite" },
       {
         onSuccess: (result) => {
           if (!result.ok) return;
           clear();
-          router.push(routes.main.orderDetail(result.orderId));
+          // Card: the order waits for the Stripe page (the cart is already spent server-side).
+          if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
+          else router.push(routes.main.orderDetail(result.orderId));
         },
       },
     );
@@ -127,6 +133,7 @@ export function CheckoutView({ now, store, isPhoneVerified }: CheckoutViewProps)
       selectedSlotLabel={selectedSlotLabel}
       onSelectSlot={handleSelectSlot}
       paymentMethod={paymentMethod}
+      cardPaymentEnabled={cardPaymentEnabled}
       onChangePaymentMethod={handleChangePaymentMethod}
       hasExpressPromiseToday={hasExpressPromiseToday(store, now)}
       confirmOrder={{

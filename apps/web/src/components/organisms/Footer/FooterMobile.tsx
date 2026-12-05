@@ -4,14 +4,12 @@ import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { Logo } from "@/src/components/atoms/Logo/Logo";
 import { FooterAccordion } from "@/src/components/molecules/FooterAccordion/FooterAccordion";
 import { LegalCard } from "@/src/components/molecules/LegalCard/LegalCard";
-import { NewsletterForm, type NewsletterFormProps } from "@/src/components/molecules/NewsletterForm/NewsletterForm";
-import { SocialLinks } from "@/src/components/molecules/SocialLinks/SocialLinks";
+import { GazetteCta } from "@/src/components/molecules/GazetteCta/GazetteCta";
 import type { FooterLink } from "@/src/components/molecules/FooterLinkGroup/FooterLinkGroup";
 
 import { DISCOVER_LINKS, FOOTER_BRAND, LEGAL_LINKS, MERCHANT_LINKS, SUPPORT_LINKS } from "./Footer.constants";
 
 export interface FooterMobileProps {
-  onSubscribe?: NewsletterFormProps["onSubscribe"];
   year?: number;
 }
 
@@ -33,11 +31,10 @@ function LinkList({ links }: { links: FooterLink[] }) {
 /**
  * Mobile footer: stacked brand block, link accordions (reusing the
  * exact same DISCOVER/SUPPORT/MERCHANT_LINKS data as the desktop
- * footer's columns — only the presentation differs), newsletter/social
- * cards, the minors-protection notice, and the legal bar. Rendered by
+ * footer's columns — only the presentation differs), the Gazette card, the minors-protection notice, and the legal bar. Rendered by
  * `Footer` below `md`; see Footer.tsx.
  */
-export function FooterMobile({ onSubscribe, year = new Date().getFullYear() }: FooterMobileProps) {
+export function FooterMobile({ year = new Date().getFullYear() }: FooterMobileProps) {
   return (
     <div className="flex flex-col gap-6 bg-background px-4 py-8">
       <div className="flex flex-col gap-3">
@@ -62,20 +59,9 @@ export function FooterMobile({ onSubscribe, year = new Date().getFullYear() }: F
       </div>
 
       <div className="rounded-2xl bg-surface p-4 shadow-sm">
-        <h3 className="text-sm font-semibold text-foreground-strong">Restez informé des nouveautés</h3>
+        <h3 className="text-sm font-semibold text-foreground-strong">La Gazette des terroirs</h3>
         <div className="mt-3">
-          <NewsletterForm
-            onSubscribe={onSubscribe}
-            inputWrapperClassName="min-w-0 flex-1 rounded-xl bg-surface-subtle px-4 py-2"
-            buttonStyle={{ backgroundColor: "var(--color-foreground-strong)", borderRadius: 0, fontWeight: 700 }}
-          />
-        </div>
-      </div>
-
-      <div className="rounded-2xl bg-surface p-4 shadow-sm">
-        <h3 className="text-center text-sm font-semibold text-foreground-strong">Rejoignez la communauté 42 Markets</h3>
-        <div className="mt-4">
-          <SocialLinks variant="filled" />
+          <GazetteCta />
         </div>
       </div>
 

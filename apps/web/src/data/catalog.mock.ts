@@ -1,5 +1,4 @@
 import type { Product } from "@/src/domain/catalog";
-import type { RecipeKit } from "@/src/domain/recipe-kit";
 
 /**
  * 24 products for "LoirIvoire" — no sourced photos exist for any of
@@ -37,20 +36,3 @@ export const PRODUCTS: Product[] = [
 
 export const PRODUCTS_TOTAL_COUNT = 240;
 export const PRODUCTS_PAGE_SIZE = 24;
-
-export const RECIPE_KIT: RecipeKit = {
-  id: "tiep-bou-dienn-traditionnel",
-  title: "Tiep Bou Dienn Traditionnel",
-  description: "Tous les ingrédients frais et authentiques réunis en 1 clic, dosés avec soin et prêts à emporter chez votre épicier de quartier.",
-  prepMinutes: 45,
-  servings: 4,
-  image: { src: "/souk-des-saveurs.jpg", alt: "Tiep Bou Dienn Traditionnel" },
-  // Priced so all 5 checked sum to exactly 14,80 € — the "Prix panier" shown in the maquette.
-  ingredients: [
-    { id: "riz-parfume-1x-brise-kit", label: "Riz parfumé 1x brisé (1kg)", price: 4.9, isAvailable: true },
-    { id: "chinchard-frais-nettoye", label: "Chinchard frais nettoyé (2 pcs)", price: 3.5, isAvailable: true },
-    { id: "gombos-frais-de-saison-kit", label: "Gombos frais de saison (300g)", price: 2.4, isAvailable: true },
-    { id: "piment-habanero-frais", label: "Piment Habanero frais (3 pcs)", price: 1.9, isAvailable: true },
-    { id: "concentre-tomate-soumbala", label: "Concentré de tomate pur & soumbala traditionnel", price: 2.1, isAvailable: true },
-  ],
-};

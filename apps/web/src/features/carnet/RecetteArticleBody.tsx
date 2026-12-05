@@ -1,8 +1,7 @@
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { getAllIngredientIds, getPrimaryStoreOption, getRecipeBasketTotal, type Recipe } from "@/src/domain/recipe";
-import { formatPrice } from "@/src/lib/format";
+import { getAvailableIngredientProducts, type Recipe } from "@/src/domain/recipe";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface RecetteArticleBodyProps {
@@ -54,14 +53,12 @@ export function RecetteArticleBody({ recipe }: RecetteArticleBodyProps) {
         {recipe && (
           <Card variant="elevated" className="flex flex-col gap-3">
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-muted-foreground">
-              <Icon name="basket" size={14} /> Recipe-to-Cart direct
+              <Icon name="basket" size={14} /> Liste de courses
             </p>
-            <p className="text-base font-extrabold text-foreground-strong">Panier Recette · {recipe.servings} Personnes</p>
+            <p className="text-base font-extrabold text-foreground-strong">Ingrédients · {recipe.servings} personnes</p>
             <p className="text-sm text-ink-muted">
-              {recipe.detail.ingredients.length} ingrédients certifiés, en stock chez {getPrimaryStoreOption(recipe).storeName}.
-            </p>
-            <p className="text-2xl font-extrabold text-foreground-strong">
-              {formatPrice(getRecipeBasketTotal(recipe, getPrimaryStoreOption(recipe).storeSlug, getAllIngredientIds(recipe)))}
+              {recipe.detail.ingredients.length} ingrédients
+              {getAvailableIngredientProducts(recipe).length > 0 ? `, dont ${getAvailableIngredientProducts(recipe).length} en rayon à ajouter au panier` : ""}.
             </p>
             <ButtonLink href={routes.main.recipeDetail(recipe.slug)} variant="primary-lg" className="justify-center">
               Voir la recette complète

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { buildProductJsonLd } from "@/src/domain/product-detail";
 import { ProductDetailView } from "@/src/features/product-detail/ProductDetailView";
 import { routes } from "@/src/lib/routing/routes";
-import { mockProductDetailRepository } from "@/src/services/product-detail.repository";
+import { productDetailRepository } from "@/src/services/product-detail.repository";
 
 interface PageProps {
   params: Promise<{ slug: string; produit: string }>;
@@ -12,7 +12,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, produit } = await params;
-  const product = await mockProductDetailRepository.getProduct(slug, produit);
+  const product = await productDetailRepository.getProduct(slug, produit);
 
   if (!product) {
     return { title: "Produit introuvable | 42 Markets" };
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function ProductDetailPage({ params }: PageProps) {
   const { slug, produit } = await params;
-  const product = await mockProductDetailRepository.getProduct(slug, produit);
+  const product = await productDetailRepository.getProduct(slug, produit);
 
   if (!product) {
     notFound();

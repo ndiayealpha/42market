@@ -16,7 +16,8 @@ import { RecipeToCartBanner } from "./RecipeToCartBanner";
 import { RecipesListingHero } from "./RecipesListingHero";
 
 export interface RecipesListingTemplateProps {
-  allRecipes: Recipe[];
+  /** Every published recipe (all regions). */
+  totalRecipeCount: number;
   pageItems: Recipe[];
   filteredCount: number;
   from: number;
@@ -47,7 +48,7 @@ function ListingSkeleton() {
 }
 
 export function RecipesListingTemplate({
-  allRecipes,
+  totalRecipeCount,
   pageItems,
   filteredCount,
   from,
@@ -66,9 +67,9 @@ export function RecipesListingTemplate({
 }: RecipesListingTemplateProps) {
   return (
     <Container className="flex flex-col gap-8 py-6">
-      <RecipesListingHero totalCount={allRecipes.length} />
+      <RecipesListingHero totalCount={totalRecipeCount} />
       <RecipeRegionFilters counts={regionCounts} activeRegion={activeRegion} buildHref={buildRegionHref} />
-      <RecipeToCartBanner totalCount={allRecipes.length} />
+      <RecipeToCartBanner totalCount={totalRecipeCount} />
 
       <div className="flex flex-col gap-6">
         <RecipeListingResultBar from={from} to={to} totalCount={filteredCount} sort={sort} onSortChange={onSortChange} />
@@ -90,7 +91,7 @@ export function RecipesListingTemplate({
         <RecipePagination page={page} totalPages={totalPages} totalCount={filteredCount} buildHref={buildPageHref} />
       </div>
 
-      <ChefTipsSection recipes={allRecipes} />
+      <ChefTipsSection recipes={pageItems} />
       <ProposeRecipeCta />
     </Container>
   );

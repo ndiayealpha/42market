@@ -1,6 +1,7 @@
 import type { IconName } from "@/src/components/atoms/Icon/Icon";
 import type { ActiveOrder } from "@/src/domain/orders";
 import { formatFlashDeadline } from "@/src/domain/promotions";
+import { parisDayNumber } from "@/src/lib/paris-time";
 
 export type NotificationCategory = "arrivages-stocks" | "ventes-flash" | "recettes" | "avis-epiceries";
 
@@ -8,8 +9,8 @@ export const NOTIFICATION_CATEGORY_CONFIG: Record<NotificationCategory, { label:
   "arrivages-stocks": { label: "Arrivages & Stocks", icon: "archive" },
   "ventes-flash": { label: "Ventes flash", icon: "zap" },
   recettes: { label: "Recettes", icon: "cooking" },
-  // Commande prête et bon d'achat n'ont pas de chip dédiée dans la maquette — rattachées ici (hypothèse §12, 1 ligne à changer si besoin).
-  "avis-epiceries": { label: "Avis & Épiceries", icon: "star" },
+  // Les suivis de commande (prête, rappel, annulée/expirée) n'ont pas de chip dédiée dans la maquette — rattachés ici, d'où le libellé.
+  "avis-epiceries": { label: "Commandes & Épiceries", icon: "star" },
 };
 
 export type NotificationStatusFilter = "all" | "unread";
@@ -125,6 +126,18 @@ export type Notification =
       storeName: string;
       orderReference: string;
       href: string;
+    }
+  | {
+      /** The shop refused the order, or it expired uncollected (apps/api's OrderNotifier). */
+      id: string;
+      type: "order-cancelled";
+      isRead: boolean;
+      createdAtIso: string;
+      title: string;
+      description: string;
+      storeName: string;
+      orderReference: string;
+      href: string;
     };
 
 export type NotificationType = Notification["type"];
@@ -151,6 +164,7 @@ export const NOTIFICATION_TYPE_CONFIG: Record<NotificationType, NotificationType
   "store-welcome": { category: "avis-epiceries", icon: "store", iconTone: "neutral", accentTone: "default", unreadButtonVariant: "primary-md" },
   "review-published": { category: "avis-epiceries", icon: "star", iconTone: "success", accentTone: "default", unreadButtonVariant: "primary-md" },
   "pickup-reminder": { category: "avis-epiceries", icon: "bell", iconTone: "success", accentTone: "default", unreadButtonVariant: "primary-md" },
+  "order-cancelled": { category: "avis-epiceries", icon: "close", iconTone: "cream", accentTone: "default", unreadButtonVariant: "primary-md" },
 };
 
 /** Exhaustive over `NotificationType` (never-check) — builds the action + primary-button label for a notification's card. */
@@ -173,6 +187,7 @@ export function getNotificationAction(notification: Notification): NotificationA
     case "review-published":
       return { kind: "link", href: notification.href, label: "Consulter" };
     case "pickup-reminder":
+    case "order-cancelled":
       return { kind: "link", href: notification.href, label: "Voir ma commande" };
     default: {
       const exhaustive: never = notification;
@@ -201,6 +216,7 @@ export function getNotificationContextLabel(notification: Notification): string 
     case "review-published":
       return "Avis vérifié DGCCRF";
     case "pickup-reminder":
+    case "order-cancelled":
       return `Commande ${notification.orderReference} • ${notification.storeName}`;
     default: {
       const exhaustive: never = notification;
@@ -216,11 +232,9 @@ export interface NotificationGroup {
   notifications: Notification[];
 }
 
-function utcMidnight(date: Date): number {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
 
-/** "N mises à jour" / "1 mise à jour" — fr-FR treats 0 as plural (same convention as `formatAddressesLabel`). */
+
+/** "N mises à jour" / "1 mise à jour" — fr-FR treats 0 as plural (fr-FR plural convention). */
 function formatUpdatesCount(count: number): string {
   return count === 1 ? "1 mise à jour" : `${count} mises à jour`;
 }
@@ -237,7 +251,7 @@ export function groupNotificationsByDay(notifications: Notification[], now: Date
   const earlier: Notification[] = [];
 
   for (const notification of sorted) {
-    const isToday = utcMidnight(new Date(notification.createdAtIso)) === utcMidnight(now);
+    const isToday = parisDayNumber(new Date(notification.createdAtIso)) === parisDayNumber(now);
     (isToday ? today : earlier).push(notification);
   }
 
@@ -263,6 +277,8 @@ export function getNotificationBadge(notification: Notification, now: Date): Not
       return { text: "Retrait disponible", tone: "success" };
     case "pickup-reminder":
       return { text: "Retrait bientôt", tone: "success" };
+    case "order-cancelled":
+      return { text: "Annulée", tone: "promo" };
     case "back-in-stock":
     case "recipe-inspiration":
     case "loyalty-voucher":
@@ -286,4 +302,6 @@ export interface NotificationCounts {
   total: number;
   unread: number;
   byCategory: NotificationCategoryCount[];
+  /** Received per day over the last 30 days — the "zéro spam" card's real figure. */
+  averagePerDay: number;
 }

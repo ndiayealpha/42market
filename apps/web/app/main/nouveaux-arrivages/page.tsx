@@ -4,7 +4,7 @@ import { parseNewArrivalCategory } from "@/src/domain/new-arrival";
 import { verifySession } from "@/src/features/auth/server";
 import { NewArrivalsView } from "@/src/features/new-arrivals/NewArrivalsView";
 import { routes } from "@/src/lib/routing/routes";
-import { mockNewArrivalsRepository } from "@/src/services/new-arrivals.repository";
+import { newArrivalsRepository } from "@/src/services/new-arrivals.repository";
 
 export const metadata: Metadata = {
   title: "Nouveaux arrivages par épicerie | 42 Markets",
@@ -20,7 +20,7 @@ export default async function NewArrivalsPage({ searchParams }: PageProps) {
   await verifySession(routes.main.newArrivals);
 
   const { categorie } = await searchParams;
-  const categories = await mockNewArrivalsRepository.getCategories();
+  const categories = await newArrivalsRepository.getCategories();
 
   return <NewArrivalsView categories={categories} activeCategorySlug={parseNewArrivalCategory(categorie, categories)} />;
 }

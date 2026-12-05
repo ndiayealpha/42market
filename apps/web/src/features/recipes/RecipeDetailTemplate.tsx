@@ -5,21 +5,21 @@ import { RecipeDetailTopBar } from "./RecipeDetailTopBar";
 import { RecipeHero } from "./RecipeHero";
 import { RecipeMetaTips } from "./RecipeMetaTips";
 import { RecipeOrderPanel } from "./RecipeOrderPanel";
-import { RecipeReviewsSection } from "./RecipeReviewsSection";
 import { RecipeStepsSection } from "./RecipeStepsSection";
 import { RecipeSubstitutionTip } from "./RecipeSubstitutionTip";
 import { RelatedRecipesSection } from "./RelatedRecipesSection";
 
 export interface RecipeDetailTemplateProps {
   recipe: Recipe;
-  allRecipes: Recipe[];
-  now: Date;
+  /** Other published recipes ("Vous aimerez aussi"), and how many there are in all. */
+  relatedRecipes: Recipe[];
+  totalRecipeCount: number;
 }
 
-export function RecipeDetailTemplate({ recipe, allRecipes, now }: RecipeDetailTemplateProps) {
+export function RecipeDetailTemplate({ recipe, relatedRecipes, totalRecipeCount }: RecipeDetailTemplateProps) {
   return (
     <Container className="flex flex-col gap-6 py-6">
-      <RecipeDetailTopBar recipeId={recipe.id} recipeTitle={recipe.title} />
+      <RecipeDetailTopBar recipeId={recipe.slug} recipeTitle={recipe.title} />
       <RecipeHero recipe={recipe} />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
@@ -27,14 +27,13 @@ export function RecipeDetailTemplate({ recipe, allRecipes, now }: RecipeDetailTe
           <RecipeMetaTips recipe={recipe} />
           <RecipeStepsSection steps={recipe.detail.steps} />
           {recipe.detail.substitutionTip && <RecipeSubstitutionTip tip={recipe.detail.substitutionTip} />}
-          <RecipeReviewsSection recipe={recipe} now={now} />
         </div>
         <div>
           <RecipeOrderPanel recipe={recipe} />
         </div>
       </div>
 
-      <RelatedRecipesSection recipe={recipe} allRecipes={allRecipes} />
+      <RelatedRecipesSection recipe={recipe} relatedRecipes={relatedRecipes} totalRecipeCount={totalRecipeCount} />
     </Container>
   );
 }

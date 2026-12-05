@@ -7,6 +7,7 @@ import { Chip } from "@/src/components/atoms/Chip/Chip";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { Input } from "@/src/components/atoms/Input/Input";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
+import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { Container } from "@/src/components/layout/Container/Container";
 import { getQuickDiscountPercents, type MerchantStockItem } from "@/src/domain/merchant-stock";
@@ -30,10 +31,13 @@ export interface MerchantProductSheetTemplateProps {
   onDraftChange: (patch: Partial<MerchantProductSheetDraft>) => void;
   onQuickDiscount: (percent: number) => void;
   onSave: () => void;
+  /** Picked photo file — uploaded and saved right away by the view. */
+  onChangePhoto?: (file: File) => void;
+  isUploadingPhoto?: boolean;
   isSaving: boolean;
 }
 
-export function MerchantProductSheetTemplate({ item, draft, onDraftChange, onQuickDiscount, onSave, isSaving }: MerchantProductSheetTemplateProps) {
+export function MerchantProductSheetTemplate({ item, draft, onDraftChange, onQuickDiscount, onSave, isSaving, onChangePhoto, isUploadingPhoto = false }: MerchantProductSheetTemplateProps) {
   const compareAtPrice = draft.compareAtPrice ?? draft.price;
   const gain = Math.max(0, compareAtPrice - draft.price);
 
@@ -42,7 +46,14 @@ export function MerchantProductSheetTemplate({ item, draft, onDraftChange, onQui
       <MerchantPageHeader title="Fiche produits" backHref={routes.commercant.stocks} />
 
       <Card variant="outlined" className="flex gap-3">
-        <ProductImage src={item.image.src} alt={item.image.alt} aspectRatio="1/1" sizes="64px" className="h-16 w-16 shrink-0 rounded-lg" />
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <ProductImage src={item.image.src} alt={item.image.alt} aspectRatio="1/1" sizes="64px" className="h-16 w-16 rounded-lg" />
+          {onChangePhoto && (
+            <PhotoPickButton onPick={onChangePhoto} disabled={isUploadingPhoto} className="text-xs font-semibold text-foreground-strong underline underline-offset-2">
+              {isUploadingPhoto ? "Envoi…" : "Changer"}
+            </PhotoPickButton>
+          )}
+        </div>
         <div className="min-w-0">
           <div className="flex flex-wrap gap-1.5">
             {item.origin && (
@@ -148,7 +159,7 @@ export function MerchantProductSheetTemplate({ item, draft, onDraftChange, onQui
         <label className="flex items-center justify-between gap-3 text-sm font-semibold text-foreground-strong">
           <span>
             Activer une promotion
-            <span className="block text-xs font-normal text-muted-foreground">Mise en avant algorithmique prioritaire</span>
+            <span className="block text-xs font-normal text-muted-foreground">Prix barré affiché aux clients et produit listé dans les bons plans</span>
           </span>
           <Checkbox checked={draft.isPromo} onChange={(event) => onDraftChange({ isPromo: event.target.checked })} />
         </label>

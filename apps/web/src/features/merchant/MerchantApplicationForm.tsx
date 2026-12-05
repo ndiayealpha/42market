@@ -1,5 +1,7 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/src/components/atoms/Button/Button";
@@ -16,7 +18,11 @@ import {
   type MerchantService,
   type MerchantSpecialty,
 } from "@/src/domain/merchant";
+import { useSession } from "@/src/features/auth";
+import { MY_SHOPS_QUERY_KEY } from "@/src/features/merchant-space/useMyShops";
 import { useSubmitMerchantApplication } from "@/src/hooks/useSubmitMerchantApplication";
+import { buildLoginUrl, routes } from "@/src/lib/routing/routes";
+import { MerchantApplicationError } from "@/src/services/merchant.repository";
 
 const KBIS_ACCEPT = "application/pdf,image/jpeg,image/png";
 const KBIS_MAX_SIZE_BYTES = 10 * 1024 * 1024;
@@ -31,15 +37,49 @@ function toggleInSet<T>(set: ReadonlySet<T>, value: T): Set<T> {
   return next;
 }
 
+/**
+ * The shop is created on the signed-in account (its creator becomes OWNER,
+ * see apps/api ShopsService.apply) — so the form needs a session; a visitor
+ * is invited to log in or sign up first and comes straight back here.
+ */
 export function MerchantApplicationForm() {
-  const [managerName, setManagerName] = useState("");
+  const session = useSession();
+  if (session.status === "loading") return null;
+  if (!session.user) return <SignInFirst />;
+  return <ApplicationForm defaultManagerName={session.user.name} defaultEmail={session.user.email} />;
+}
+
+function SignInFirst() {
+  const callbackUrl = `${routes.main.merchantOnboarding}#formulaire`;
+  return (
+    <div id="formulaire" className="scroll-mt-24 flex flex-col items-center gap-3 rounded-2xl bg-surface px-6 py-10 text-center shadow-card">
+      <Icon name="store" size={32} className="text-foreground-strong" decorative />
+      <p className="text-lg font-bold text-foreground-strong">Ouvrez votre boutique avec votre compte 42 Markets</p>
+      <p className="max-w-md text-sm text-ink-muted">
+        Votre épicerie est rattachée à votre compte : un seul identifiant pour vos achats et pour gérer votre boutique.
+      </p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Link href={buildLoginUrl(callbackUrl)} className="rounded-full bg-foreground px-5 py-2 text-sm font-semibold text-white">
+          Se connecter
+        </Link>
+        <Link href={routes.auth.createAccount} className="rounded-full border border-border px-5 py-2 text-sm font-semibold text-foreground-strong">
+          Créer un compte
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerName: string; defaultEmail: string }) {
+  const queryClient = useQueryClient();
+  const [managerName, setManagerName] = useState(defaultManagerName);
   const [storeName, setStoreName] = useState("");
   const [siret, setSiret] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(defaultEmail);
   const [specialties, setSpecialties] = useState<Set<MerchantSpecialty>>(new Set());
   const [services, setServices] = useState<Set<MerchantService>>(new Set());
   const [estimatedReferenceCount, setEstimatedReferenceCount] = useState("");
@@ -65,9 +105,16 @@ export function MerchantApplicationForm() {
     };
     const nextErrors = validateMerchantApplication(input);
     setErrors(nextErrors);
-    if (hasMerchantApplicationErrors(nextErrors)) return;
+    if (hasMerchantApplicationErrors(nextErrors) || !kbisFile) return;
 
-    submitApplication.mutate(input);
+    submitApplication.mutate({ input, kbisFile }, {
+      // The new shop now shows up in "Espace épicier" (account menu, profile).
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: MY_SHOPS_QUERY_KEY }),
+      // Server-side checks the client can't do itself (e.g. a SIRET already registered) land on their own field.
+      onError: (error) => {
+        if (error instanceof MerchantApplicationError) setErrors(error.fieldErrors);
+      },
+    });
   }
 
   if (submitApplication.isSuccess) {
@@ -76,9 +123,12 @@ export function MerchantApplicationForm() {
         <Icon name="check-circle" size={32} className="text-success" decorative />
         <p className="text-lg font-bold text-foreground-strong">Demande d&apos;adhésion transmise !</p>
         <p className="max-w-sm text-sm text-ink-muted">
-          Merci {managerName || ""}. Notre équipe vous recontacte sous 24h par téléphone ou email pour finaliser l&apos;activation de{" "}
-          {storeName || "votre épicerie"}.
+          Merci {managerName || ""}. {storeName || "Votre épicerie"} est créée sur votre compte : notre équipe vérifie votre Kbis
+          et l&apos;active sous 24h. Vous pouvez déjà préparer votre catalogue.
         </p>
+        <Link href={routes.commercant.root} className="mt-2 rounded-full bg-foreground px-5 py-2 text-sm font-semibold text-white">
+          Accéder à mon espace épicier
+        </Link>
       </div>
     );
   }
@@ -155,7 +205,13 @@ export function MerchantApplicationForm() {
           {submitApplication.isPending ? "Envoi…" : "Transmettre ma demande d'adhésion complète"}
         </Button>
         <p className="text-center text-xs text-ink-muted">Conforme RGPD &amp; contrôle DGCCRF garantis. Vos données d&apos;entreprise restent protégées.</p>
-        {submitApplication.isError && <p role="alert" className="text-sm text-danger">Une erreur est survenue. Réessayez dans un instant.</p>}
+        {submitApplication.isError && (
+          <p role="alert" className="text-sm text-danger">
+            {submitApplication.error instanceof MerchantApplicationError
+              ? submitApplication.error.message
+              : "Une erreur est survenue. Réessayez dans un instant."}
+          </p>
+        )}
       </div>
     </form>
   );

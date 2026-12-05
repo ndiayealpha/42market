@@ -1,10 +1,19 @@
 export type LoyaltyTier = "none" | "vip";
 
-/** The loyalty program's numbers — one source, not hardcoded in `LoyaltyBanner`'s copy. */
+/**
+ * The loyalty program's real rule (apps/api AccountService.getProfile): 1
+ * point per euro of orders collected. Points only — no cashback or
+ * vouchers exist, so none is promised.
+ */
 export const LOYALTY_PROGRAM_CONFIG = {
-  cashbackPercent: 5,
-  voucherThresholdAmount: 10,
+  pointsPerEuro: 1,
+  /** Loyalty points (1 per euro of collected orders, computed by apps/api) from which a customer is "vip". */
+  vipThresholdPoints: 100,
 };
+
+export function getLoyaltyTier(loyaltyPoints: number): LoyaltyTier {
+  return loyaltyPoints >= LOYALTY_PROGRAM_CONFIG.vipThresholdPoints ? "vip" : "none";
+}
 
 /**
  * Profile/loyalty data about a user, fetched by id. Deliberately NOT

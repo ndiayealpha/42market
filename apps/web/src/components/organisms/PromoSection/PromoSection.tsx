@@ -63,7 +63,7 @@ export function PromoSection({
         actions={
           <>
             <ButtonLink href={seeAll.href} variant="soft" icon={<Icon name="arrow-right" size={16} />}>
-              {seeAll.label} ({totalCount})
+              {totalCount > 0 ? `${seeAll.label} (${totalCount})` : seeAll.label}
             </ButtonLink>
             {hasOverflow && (
               <div className="hidden items-center gap-2 md:flex">

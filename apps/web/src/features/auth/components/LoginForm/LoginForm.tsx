@@ -8,6 +8,7 @@ import { TextLink } from "@/src/components/atoms/Link/Link";
 import { FormField } from "@/src/components/molecules/FormField/FormField";
 import { PasswordField } from "@/src/components/molecules/PasswordField/PasswordField";
 import { RememberMe } from "@/src/components/molecules/RememberMe/RememberMe";
+import { routes } from "@/src/lib/routing/routes";
 import { Button } from "@/src/stories/Button";
 
 import { useSession } from "../../hooks/session-provider";
@@ -96,7 +97,11 @@ export function LoginForm() {
         error={fieldErrors.password}
         required
         labelSuffix={
-          <TextLink href="#" variant="muted" className="!text-xs !text-auth-ink hover:!text-foreground">
+          <TextLink
+            href={routes.auth.forgotPassword}
+            variant="muted"
+            className="!text-xs !text-auth-ink hover:!text-foreground"
+          >
             Mot de passe oublié ?
           </TextLink>
         }

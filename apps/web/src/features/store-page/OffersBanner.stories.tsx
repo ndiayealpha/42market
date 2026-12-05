@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
 
-import { OFFERS, OFFERS_STOCKED_STORE_COUNT, OFFERS_TOTAL_COUNT, OFFERS_UPDATED_AT_ISO } from "@/src/data/store-detail.mock";
+import { OFFERS, OFFERS_TOTAL_COUNT } from "@/src/data/store-detail.mock";
 
 import { OffersBanner } from "./OffersBanner";
 
@@ -13,9 +13,6 @@ const meta = {
   args: {
     offers: OFFERS,
     totalCount: OFFERS_TOTAL_COUNT,
-    updatedAtIso: OFFERS_UPDATED_AT_ISO,
-    stockedStoreCount: OFFERS_STOCKED_STORE_COUNT,
-    now: new Date("2026-08-12T08:30:00Z"),
     isLoading: false,
     isError: false,
     onRetry: fn(),

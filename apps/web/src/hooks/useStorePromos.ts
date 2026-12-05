@@ -2,12 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { mockPromotionsRepository } from "@/src/services/promotions.repository";
+import { promotionsRepository } from "@/src/services/promotions.repository";
 
 export function useStorePromos(enabled = true) {
   const query = useQuery({
     queryKey: ["promotions", "store-promos"],
-    queryFn: () => mockPromotionsRepository.getStorePromos(),
+    queryFn: () => promotionsRepository.getStorePromos(),
     enabled,
   });
   return {

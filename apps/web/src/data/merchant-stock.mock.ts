@@ -114,7 +114,6 @@ export const MERCHANT_STOCK_ITEMS: MerchantStockItem[] = [
     isPromo: false,
     isShortDated: false,
     isNew: false,
-    substituteItemId: "piment-scotch-frais",
   },
   {
     id: "attieke-huile-rouge",

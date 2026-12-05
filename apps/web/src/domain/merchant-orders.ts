@@ -1,3 +1,5 @@
+import type { MerchantOrderDto, MerchantOrderStatusDto } from "@42markets/contracts";
+
 import type { Media } from "@/src/domain/store-merchandising";
 
 /**
@@ -26,7 +28,8 @@ export function parseOrderFilter(value: string | undefined): OrderFilter {
  * `refuse` joins "Terminé": a refused order is closed, same as a
  * delivered one.
  */
-export type OrderStatus = "a-preparer" | "en-preparation" | "pret" | "termine" | "refuse";
+/** apps/api's merchant vocabulary — `merchantOrderStatusSchema` in @42markets/contracts. */
+export type OrderStatus = MerchantOrderStatusDto;
 
 export interface MerchantOrderItem {
   id: string;
@@ -42,7 +45,7 @@ export interface MerchantOrderItem {
   isPacked: boolean;
 }
 
-export type RefusalReasonId = "produits-manquants" | "rupture-stock" | "boutique-fermee";
+export type RefusalReasonId = NonNullable<MerchantOrderDto["refusalReasonId"]>;
 
 export interface RefusalReason {
   id: RefusalReasonId;
@@ -85,6 +88,32 @@ export interface MerchantOrder {
   estimatedWeightKg?: number;
   items: MerchantOrderItem[];
   refusalReasonId?: RefusalReasonId;
+  /** For a closed ("refuse") order: the shop refused it, the customer cancelled it, or it expired uncollected. */
+  cancelledBy?: MerchantOrderDto["cancelledBy"];
+  /** Absent = on-site payment (older fixtures). */
+  paymentMethod?: MerchantOrderDto["paymentMethod"];
+  paymentStatus?: MerchantOrderDto["paymentStatus"];
+}
+
+/** What the counter must know about payment: card orders are charged automatically at handover (available items only). */
+export function merchantPaymentLabel(order: Pick<MerchantOrder, "paymentMethod" | "paymentStatus">): string {
+  if (order.paymentMethod !== "ONLINE") return "À régler sur place";
+  switch (order.paymentStatus) {
+    case "CAPTURED":
+      return "Payé par carte";
+    case "AUTHORIZED":
+      return "Payé par carte (débité au retrait)";
+    default:
+      // Hold lost or released (e.g. pickup long after the order): the customer pays at the counter.
+      return "Carte non débitée — à régler sur place";
+  }
+}
+
+/** "Refusée" is only true when the shop refused: a customer cancellation or an expiry says so. */
+export function closedOrderLabel(order: Pick<MerchantOrder, "cancelledBy">): string {
+  if (order.cancelledBy === "CUSTOMER") return "Annulée par le client";
+  if (order.cancelledBy === "SYSTEM") return "Expirée (non retirée)";
+  return "Refusée";
 }
 
 /** Pure, testable — the one place that turns a filter chip into a predicate (rule O: no per-screen `if` scattered across views). */
@@ -125,8 +154,9 @@ export function countOrdersByFilter(orders: MerchantOrder[]): OrderFilterCounts 
 }
 
 /** Real arithmetic from the order's own items — never a hardcoded total (same rule as `computePotentialRevenueSaved` on the Stocks screen). */
+/** What the customer pays — items marked unavailable are not handed over, so not charged (same rule as apps/api's order history). */
 export function computeOrderTotal(order: Pick<MerchantOrder, "items">): number {
-  return order.items.reduce((total, item) => total + item.quantity * item.unitPrice, 0);
+  return order.items.reduce((total, item) => (item.isAvailable ? total + item.quantity * item.unitPrice : total), 0);
 }
 
 export interface PackingProgress {

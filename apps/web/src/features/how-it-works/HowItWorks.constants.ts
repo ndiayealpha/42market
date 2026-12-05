@@ -28,7 +28,7 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
     number: "03",
     icon: "swipe",
     title: "Réservez en Click & Collect",
-    description: "Votre commerçant prépare votre commande avec soin en 15 à 30 minutes. Zéro frais de livraison, zéro intermédiaire inutile.",
+    description: "Votre commerçant prépare votre commande pour le créneau choisi — ou en 15 minutes environ en express, aux heures d'ouverture. Retrait gratuit, paiement sur place.",
     confirmationLabel: "Préparation soignée & rapide",
   },
   {
@@ -53,14 +53,14 @@ export const HOW_IT_WORKS_VALUES: HowItWorksValue[] = [
     eyebrowLabel: "Engagement 01",
     title: "Prix justes & transparence totale",
     description:
-      "Pas de surcoût artificiel appliqué sur les produits. Vous réservez au tarif exact affiché en boutique, garantissant le respect de votre pouvoir d'achat.",
+      "Vous payez le prix fixé par l'épicier et affiché sur votre commande, sans frais de service ni frais de retrait. Un article indisponible ne vous est jamais facturé.",
   },
   {
     icon: "store",
     eyebrowLabel: "Engagement 02",
     title: "Soutien direct aux indépendants",
     description:
-      "100% de la valeur de vos achats va directement à l'artisan épicier de votre quartier. Nous digitalisons leurs stocks sans prélever de marges destructrices.",
+      "Vous réglez vos achats directement à l'épicier de votre quartier, au comptoir, au moment du retrait. Nous mettons son stock en ligne pour que vous sachiez avant de vous déplacer.",
   },
   {
     icon: "shield",

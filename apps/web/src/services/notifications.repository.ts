@@ -1,9 +1,6 @@
-import type { Notification, NotificationCategory, NotificationCounts, NotificationStatusFilter } from "@/src/domain/notifications";
-import { NOTIFICATION_CATEGORY_CONFIG, NOTIFICATION_TYPE_CONFIG } from "@/src/domain/notifications";
-import { NOTIFICATIONS, NOTIFICATIONS_AVERAGE_PER_DAY } from "@/src/data/notifications.mock";
+import type { NotificationCountsResponse, NotificationDto, NotificationsPageResponse } from "@42markets/contracts";
 
-/** First page = exactly the "Aujourd'hui" (4) + "Hier & Plus tôt" (4) items visible in the reference capture; `LoadMore` reveals the rest. */
-const PAGE_SIZE = 8;
+import type { Notification, NotificationCategory, NotificationCounts, NotificationStatusFilter } from "@/src/domain/notifications";
 
 export interface NotificationsPage {
   notifications: Notification[];
@@ -17,83 +14,53 @@ export interface GetNotificationsParams {
   cursor: number;
 }
 
-export interface SendPickupReminderParams {
-  orderId: string;
-  storeName: string;
-  orderReference: string;
-  reminderAtIso: string;
-  href: string;
-}
-
 export interface NotificationsRepository {
   getNotifications(params: GetNotificationsParams): Promise<NotificationsPage>;
   getCounts(status: NotificationStatusFilter): Promise<NotificationCounts>;
   markAsRead(id: string): Promise<void>;
   markAllAsRead(): Promise<void>;
-  getAverageNotificationsPerDay(): Promise<number>;
-  /** Mocked stand-in for the real scheduled e-mail (N5, cahier de recette 2026-11-26) — pushes a "pickup-reminder" notification once, idempotently keyed by `orderId`, so a re-render/remount never sends it twice. */
-  sendPickupReminder(params: SendPickupReminderParams): Promise<{ sent: boolean }>;
 }
 
-// Mutable, module-level — stands in for a real backend across calls within
-// one session (same pattern as the profile page's mock preferences store).
-const notificationsStore: Notification[] = NOTIFICATIONS.map((notification) => ({ ...notification }));
-
-function byDateDescending(notifications: Notification[]): Notification[] {
-  return [...notifications].sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+function toNotification(dto: NotificationDto): Notification {
+  // The backend stores `type` + a flexible `payload` (see apps/api's
+  // Notification model) — flattened back into the frontend's own
+  // discriminated union, which it already validates by `type` everywhere.
+  return { id: dto.id, type: dto.type, isRead: dto.isRead, createdAtIso: dto.createdAtIso, ...dto.payload } as Notification;
 }
 
-function matchesFilters(notification: Notification, status: NotificationStatusFilter, category: NotificationCategory | "all"): boolean {
-  if (status === "unread" && notification.isRead) return false;
-  if (category !== "all" && NOTIFICATION_TYPE_CONFIG[notification.type].category !== category) return false;
-  return true;
-}
-
-export const mockNotificationsRepository: NotificationsRepository = {
+/**
+ * Real implementation — `GET/POST /api/notifications*`, thin Next.js routes
+ * proxying apps/api. Per-user now (the mock before this was one array
+ * shared by every signed-in session, a real bug). Order notices (ready,
+ * reminder, refused, expired) are written by apps/api itself — the pickup
+ * reminder by apps/worker's sweep, never by the browser.
+ */
+export const notificationsRepository: NotificationsRepository = {
   async getNotifications({ status, category, cursor }) {
-    const filtered = byDateDescending(notificationsStore.filter((notification) => matchesFilters(notification, status, category)));
-    const page = filtered.slice(cursor, cursor + PAGE_SIZE);
-    const nextCursor = cursor + PAGE_SIZE < filtered.length ? cursor + PAGE_SIZE : null;
-    return { notifications: page, nextCursor, totalCount: filtered.length };
+    const response = await fetch(`/api/notifications?status=${status}&category=${category}&cursor=${cursor}`, {
+      cache: "no-store",
+    });
+    if (!response.ok) return { notifications: [], nextCursor: null, totalCount: 0 };
+    const json: { data: NotificationsPageResponse } = await response.json();
+    return {
+      notifications: json.data.notifications.map(toNotification),
+      nextCursor: json.data.nextCursor,
+      totalCount: json.data.totalCount,
+    };
   },
 
   async getCounts(status) {
-    const base = status === "unread" ? notificationsStore.filter((n) => !n.isRead) : notificationsStore;
-    const unread = notificationsStore.filter((n) => !n.isRead).length;
-    const byCategory = (Object.keys(NOTIFICATION_CATEGORY_CONFIG) as NotificationCategory[]).map((category) => {
-      const inCategory = base.filter((n) => NOTIFICATION_TYPE_CONFIG[n.type].category === category);
-      return { category, total: inCategory.length, unread: inCategory.filter((n) => !n.isRead).length };
-    });
-    return { total: base.length, unread, byCategory };
+    const response = await fetch(`/api/notifications/counts?status=${status}`, { cache: "no-store" });
+    if (!response.ok) return { total: 0, unread: 0, byCategory: [], averagePerDay: 0 };
+    const json: { data: NotificationCountsResponse } = await response.json();
+    return json.data;
   },
 
   async markAsRead(id) {
-    const notification = notificationsStore.find((n) => n.id === id);
-    if (notification) notification.isRead = true;
+    await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "POST" });
   },
 
   async markAllAsRead() {
-    for (const notification of notificationsStore) notification.isRead = true;
-  },
-
-  async getAverageNotificationsPerDay() {
-    return NOTIFICATIONS_AVERAGE_PER_DAY;
-  },
-
-  async sendPickupReminder({ orderId, storeName, orderReference, reminderAtIso, href }) {
-    const id = `pickup-reminder-${orderId}`;
-    if (notificationsStore.some((notification) => notification.id === id)) return { sent: false };
-    notificationsStore.unshift({
-      id,
-      type: "pickup-reminder",
-      isRead: false,
-      createdAtIso: reminderAtIso,
-      title: "Rappel de retrait",
-      description: `Votre commande vous attend chez : ${storeName}.`,
-      storeName,
-      orderReference,
-      href,
-    });
-    return { sent: true };
+    await fetch("/api/notifications/read-all", { method: "POST" });
   },
 };

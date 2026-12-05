@@ -18,11 +18,9 @@ export interface FileUploadProps {
 }
 
 /**
- * No `FileUpload` primitive existed in this repo (checked first, same
- * precedent as `Textarea`). Client-side only: validates mime-type (against
- * `accept`) and size, reports the result via `error`/`onChange` — there is
- * no real upload endpoint in this mock app, same spirit as `NewsletterForm`'s
- * `onSubscribe` stub.
+ * Picks one file and validates its type (against `accept`) and size on the
+ * client; reports it through `onChange`. Uploading is the caller's job (see
+ * `uploadsRepository`), which apps/api re-checks on the real bytes.
  */
 export function FileUpload({ label, accept, hint, maxSizeBytes, file, onChange, error, id }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);

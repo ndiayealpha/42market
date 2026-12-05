@@ -8,16 +8,15 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { Carousel } from "@/src/components/organisms/Carousel/Carousel";
 import { useCarousel } from "@/src/components/organisms/Carousel/useCarousel";
 import type { Offer } from "@/src/domain/store-merchandising";
-import { formatNumber, formatUpdatedAt } from "@/src/lib/format";
+import { formatNumber } from "@/src/lib/format";
 
 import { OfferCard } from "./OfferCard";
 
 export interface OffersBannerProps {
   offers: Offer[];
   totalCount: number;
-  updatedAtIso: string;
-  stockedStoreCount: number;
-  now: Date;
+  /** Page listing every running offer; the link is hidden without one. */
+  allOffersHref?: string;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -30,9 +29,7 @@ const SKELETON_KEYS = ["skeleton-1", "skeleton-2", "skeleton-3", "skeleton-4"];
 export function OffersBanner({
   offers,
   totalCount,
-  updatedAtIso,
-  stockedStoreCount,
-  now,
+  allOffersHref,
   isLoading,
   isError,
   onRetry,
@@ -51,10 +48,12 @@ export function OffersBanner({
           <h2 className="font-heading text-lg font-bold text-white">Offres de l&apos;épicerie</h2>
         </div>
         <div className="flex items-center gap-3">
-          {/* TODO: no "all offers" route exists yet */}
-          <Link href="#" className="hidden text-sm font-semibold text-white sm:inline">
-            Découvrez toutes les offres
-          </Link>
+          {/* Hidden rather than pointing at "#" when there's no page to send to. */}
+          {allOffersHref && (
+            <Link href={allOffersHref} className="hidden text-sm font-semibold text-white sm:inline">
+              Découvrez toutes les offres
+            </Link>
+          )}
           {hasOverflow && !isLoading && (
             <div className="flex items-center gap-2">
               <IconButton icon="chevron-left" size="md" bg="rgba(255,255,255,0.2)" fg="#FFFFFF" ariaLabel="Offres précédentes" onClick={prev} disabled={!canPrev} />
@@ -98,16 +97,6 @@ export function OffersBanner({
                 className="!w-28"
               />
               <span>{formatNumber(totalCount)} produits répertoriés</span>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-catalog-success" aria-hidden />
-                En stock dans les {stockedStoreCount} épiceries
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Icon name="clock" size={14} />
-                Mis à jour {formatUpdatedAt(updatedAtIso, now)}
-              </span>
             </div>
           </div>
         </AsyncSection>

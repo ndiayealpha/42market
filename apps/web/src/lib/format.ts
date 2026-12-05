@@ -1,10 +1,21 @@
+import { APP_TIME_ZONE, formatParisHour, parisDayNumber } from "@/src/lib/paris-time";
+
 const euroFormatter = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const shortDayFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
+const shortDayFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", timeZone: APP_TIME_ZONE });
 const numberFormatter = new Intl.NumberFormat("fr-FR");
-const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
-const longDateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const monthYearFormatter = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
+const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: APP_TIME_ZONE });
+const longDateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: APP_TIME_ZONE });
+const monthYearFormatter = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: APP_TIME_ZONE });
+
+/**
+ * Accepts a calendar date ("2026-08-12") or a full instant ("2026-08-12T09:30:00Z")
+ * — the API sends the latter for e.g. `memberSinceIso`. A bare date is pinned to
+ * UTC noon, which is the same calendar day in Paris all year round.
+ */
+function toDate(iso: string): Date {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso);
+}
 
 /** "À 600m" under 1km, "À 1 km" / "À 2,1 km" (fr-FR decimal comma) from 1km up. */
 export function formatDistance(meters: number): string {
@@ -37,9 +48,9 @@ export function formatRating(value: number): string {
   return value.toFixed(1);
 }
 
-/** "2026-04-24" → "Ven. 24" (UTC, first letter capitalized). */
+/** "2026-04-24" → "Ven. 24" (Paris, first letter capitalized). */
 export function formatShortDay(isoDate: string): string {
-  const formatted = shortDayFormatter.format(new Date(`${isoDate}T00:00:00Z`));
+  const formatted = shortDayFormatter.format(toDate(isoDate));
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
@@ -70,15 +81,13 @@ export function formatUnitPrice(amountPerKg: number): string {
   return `${formatPrice(amountPerKg)}/kg`;
 }
 
-function utcMidnight(date: Date): number {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
+
 
 /** "aujourd'hui 08h30" / "hier 08h30", otherwise a short date — `now` is an injected clock, never read internally. */
 export function formatUpdatedAt(iso: string, now: Date): string {
   const date = new Date(iso);
   const time = timeFormatter.format(date).replace(":", "h");
-  const daysAgo = Math.round((utcMidnight(now) - utcMidnight(date)) / 86_400_000);
+  const daysAgo = parisDayNumber(now) - parisDayNumber(date);
   if (daysAgo === 0) return `aujourd'hui ${time}`;
   if (daysAgo === 1) return `hier ${time}`;
   return shortDateFormatter.format(date);
@@ -86,20 +95,19 @@ export function formatUpdatedAt(iso: string, now: Date): string {
 
 /** "12 août 2026". */
 export function formatLongDate(iso: string): string {
-  return longDateFormatter.format(new Date(`${iso}T00:00:00Z`));
+  return longDateFormatter.format(toDate(iso));
 }
 
 /** "Janvier 2023" — month + year, first letter capitalized (Intl lowercases French month names). */
 export function formatMemberSince(iso: string): string {
-  const formatted = monthYearFormatter.format(new Date(`${iso}T00:00:00Z`));
+  const formatted = monthYearFormatter.format(toDate(iso));
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
 /**
  * "À l'instant" / "Il y a 5 min" / "Il y a 2 heures" / "Hier à 16:40" /
  * "Il y a 4 jours" / "12 nov." — `now` is an injected clock (rule 6: no
- * `Date.now()` in render). fr-FR treats 0 as plural, same convention as
- * `formatAddressesLabel`.
+ * `Date.now()` in render). fr-FR treats 0 as plural.
  */
 export function formatRelativeTime(iso: string, now: Date): string {
   const date = new Date(iso);
@@ -109,7 +117,7 @@ export function formatRelativeTime(iso: string, now: Date): string {
   if (diffMinutes < 1) return "À l'instant";
   if (diffMinutes < 60) return `Il y a ${diffMinutes} min`;
 
-  const diffDays = Math.round((utcMidnight(now) - utcMidnight(date)) / 86_400_000);
+  const diffDays = parisDayNumber(now) - parisDayNumber(date);
   if (diffDays === 0) {
     const diffHours = Math.floor(diffMinutes / 60);
     return `Il y a ${diffHours} ${diffHours === 1 ? "heure" : "heures"}`;
@@ -138,12 +146,7 @@ export function formatTime(iso: string): string {
 export function formatPickupWindow(now: Date, startIso: string, endIso: string): string {
   const start = new Date(startIso);
   const end = new Date(endIso);
-  const diffDays = Math.round((utcMidnight(start) - utcMidnight(now)) / 86_400_000);
+  const diffDays = parisDayNumber(start) - parisDayNumber(now);
   const dayLabel = diffDays === 0 ? "Aujourd'hui" : diffDays === 1 ? "Demain" : shortDateFormatter.format(start);
-  const formatHour = (date: Date) => {
-    const hours = date.getUTCHours();
-    const minutes = date.getUTCMinutes();
-    return minutes === 0 ? `${hours}h` : `${hours}h${String(minutes).padStart(2, "0")}`;
-  };
-  return `${dayLabel} ${formatHour(start)} - ${formatHour(end)}`;
+  return `${dayLabel} ${formatParisHour(start)} - ${formatParisHour(end)}`;
 }

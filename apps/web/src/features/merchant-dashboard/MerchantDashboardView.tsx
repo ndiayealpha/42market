@@ -1,46 +1,54 @@
 "use client";
 
-import { MERCHANT_ORDERS_NOW } from "@/src/data/merchant-orders.mock";
-import { summarizeOrders, summarizeRevenue } from "@/src/domain/merchant-dashboard";
-import { filterOrders } from "@/src/domain/merchant-orders";
-import { filterStockItems } from "@/src/domain/merchant-stock";
-import { useMerchantOrders } from "@/src/hooks/useMerchantOrders";
+import { useState } from "react";
+
+import { toOrdersSummary, toRevenueSummary } from "@/src/domain/merchant-dashboard";
+import { useMerchantOrdersPage, useMerchantStats } from "@/src/hooks/useMerchantOrders";
 import { useMerchantProfile } from "@/src/hooks/useMerchantProfile";
-import { useMerchantStock } from "@/src/hooks/useMerchantStock";
+import { useMerchantStockPage } from "@/src/hooks/useMerchantStock";
 
 import { MerchantDashboardTemplate } from "./MerchantDashboardTemplate";
 
 const LOW_STOCK_ITEMS_LIMIT = 4;
 
-/** Thin container: combines the orders + stock + profile queries and hands a flattened view model (real counts/sums, see `domain/merchant-dashboard`) to the pure `MerchantDashboardTemplate`. */
+const NO_STATS = {
+  orderCounts: { toutes: 0, "a-preparer": 0, pret: 0, termine: 0 },
+  revenue: { today: 0, completedToday: 0, averageBasket: 0, yesterday: 0, changePercent: null },
+};
+
+/**
+ * Thin container: the shop-wide figures come from apps/api's stats (never
+ * recomputed from a page of orders), the low-stock list from the stock
+ * query, the "next ready order" from a one-row page of the "prêt" chip.
+ */
 export function MerchantDashboardView() {
-  const { orders, isLoading: ordersLoading, isError: ordersError, refetch: refetchOrders } = useMerchantOrders();
-  const { items, isLoading: stockLoading, isError: stockError, refetch: refetchStock } = useMerchantStock();
+  // Real wall-clock time, frozen for the render (same pattern as the checkout's `now` prop).
+  const [now] = useState(() => new Date());
+  const { stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useMerchantStats();
+  const nextReady = useMerchantOrdersPage("pret", "", { limit: 1 });
+  // Only the first few "stock bas" items are shown; the count is the shop-wide one.
+  const lowStock = useMerchantStockPage("stock-bas", "", { limit: LOW_STOCK_ITEMS_LIMIT });
   const { profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile } = useMerchantProfile();
 
-  // Same "stock-bas" lens as the Stocks screen's own filter chip (`filterStockItems`) — every item here
-  // genuinely has a `lowStockThreshold`, so "Alerte stock bas" never mixes in out-of-stock/short-dated items
-  // it has no "Seuil" to show for.
-  const lowStockItems = filterStockItems(items, "stock-bas");
-  const nextReadyOrder = filterOrders(orders, "pret")[0] ?? null;
 
   function handleRetry() {
-    refetchOrders();
-    refetchStock();
+    refetchStats();
+    nextReady.refetch();
+    lowStock.refetch();
     refetchProfile();
   }
 
   return (
     <MerchantDashboardTemplate
       profile={profile}
-      ordersSummary={summarizeOrders(orders)}
-      lowStockCount={lowStockItems.length}
-      revenue={summarizeRevenue(orders, MERCHANT_ORDERS_NOW)}
-      alertItems={lowStockItems.slice(0, LOW_STOCK_ITEMS_LIMIT)}
-      nextReadyOrderId={nextReadyOrder?.id ?? null}
-      now={MERCHANT_ORDERS_NOW}
-      isLoading={ordersLoading || stockLoading || profileLoading}
-      isError={ordersError || stockError || profileError}
+      ordersSummary={toOrdersSummary(stats ?? NO_STATS)}
+      lowStockCount={stats?.lowStockCount ?? lowStock.totalCount}
+      revenue={toRevenueSummary(stats ?? NO_STATS)}
+      alertItems={lowStock.items}
+      nextReadyOrderId={nextReady.orders[0]?.id ?? null}
+      now={now}
+      isLoading={statsLoading || lowStock.isLoading || profileLoading}
+      isError={statsError || nextReady.isError || lowStock.isError || profileError}
       onRetry={handleRetry}
     />
   );

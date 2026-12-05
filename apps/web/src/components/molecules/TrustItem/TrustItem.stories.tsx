@@ -14,7 +14,7 @@ type Story = StoryObj<typeof meta>;
 export const ClickAndCollect: Story = {
   args: {
     icon: "clock",
-    title: "Click & Collect Garanti 2h",
+    title: "Click & Collect gratuit",
     description: "Préparé avec soin par votre commerçant",
   },
 };

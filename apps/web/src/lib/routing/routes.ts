@@ -8,19 +8,20 @@ export const routes = {
     login: "/auth",
     createAccount: "/auth/create-account",
     onboarding: "/auth/onboarding",
+    forgotPassword: "/auth/forgot-password",
+    resetPassword: "/auth/reset-password",
+    verifyEmail: "/auth/verify-email",
   },
   main: {
     root: "/main",
     home: "/main/home",
     profile: "/main/profile",
-    /** Target of "Modifier mon profil" — page not built yet (out of scope for this page), see compte-rendu. */
+    /** "Modifier mon profil" (name, phone, newsletter). */
     profileEdit: "/main/profile/modifier",
     favorites: "/main/favoris",
-    /** Target of the home page's "Voir toutes les précommandes" — page not built yet, same category as `profileEdit`. */
+    /** Group preorders — hidden behind FEATURE_FLAGS.precommandesEnabled until a real reservation flow exists. */
     preorders: "/main/precommandes",
     orders: "/main/commandes",
-    addresses: "/main/adresses",
-    paymentMethods: "/main/paiement",
     /** Alias for `contact` — was the app's one placeholder for every unbuilt "nous contacter" flow (checkout help, order tracking, recipe review/proposal, find-a-store, ...), pointing at a route with no page and a 404 on click. Now resolves to the real Contact page built for this mission instead of staying a second dead string. */
     support: "/main/contact",
     security: "/main/securite",
@@ -34,7 +35,6 @@ export const routes = {
     /** One dynamic route for every article kind (recette/guide/portrait/anti-gaspi) — the `kind` field on `Article` tells the page which layout pieces to render, not a route per kind. */
     carnetArticle: (slug: string) => `/main/carnet-du-terroir/${slug}`,
     cart: "/main/panier",
-    promoDemo: "/main/offres-demo",
     epiceries: "/main/epiceries",
     /** First dynamic route in the app — a function, not a string, since the segment varies per store. */
     epicerieDetail: (slug: string) => `/main/epiceries/${slug}`,
@@ -79,6 +79,10 @@ export const routes = {
     stocks: "/commercant/stocks",
     /** Fiche produit (edit) */
     stockDetail: (id: string) => `/commercant/stocks/${id}`,
+    stockNew: "/commercant/stocks/nouveau",
+    team: "/commercant/equipe",
+    /** Customer reviews of the shop — read, and answer once (owner/manager). */
+    reviews: "/commercant/avis",
     /** The "alerte dates courtes" anti-gaspi action screen for one stock item. */
     stockAntiGaspi: (id: string) => `/commercant/stocks/${id}/anti-gaspi`,
     orders: "/commercant/commandes",
@@ -91,6 +95,15 @@ export const routes = {
     orderPickup: (id: string) => `/commercant/commandes/${id}/retrait`,
     profile: "/commercant/profil",
   },
+  /** The platform team's back-office — `role` ADMIN only (checked by apps/api on every call, and by `verifyAdminSession`). */
+  admin: {
+    root: "/admin",
+    applications: "/admin/epiceries",
+    messages: "/admin/messages",
+    /** Review moderation (hide / publish again). */
+    reviews: "/admin/avis",
+    kbis: (applicationId: string) => `/api/admin/applications/${applicationId}/kbis`,
+  },
   api: {
     orderReceipt: (orderId: string) => `/api/orders/${orderId}/receipt`,
   },
@@ -102,10 +115,13 @@ const PUBLIC_ROUTES: string[] = [
   routes.auth.login,
   routes.auth.createAccount,
   routes.auth.onboarding,
+  routes.auth.forgotPassword,
+  routes.auth.resetPassword,
+  routes.auth.verifyEmail,
 ];
 
 /** Route prefixes that require a session; everything nested under them too. */
-const PROTECTED_PREFIXES: string[] = [routes.main.root, routes.commercant.root];
+const PROTECTED_PREFIXES: string[] = [routes.main.root, routes.commercant.root, routes.admin.root];
 
 /**
  * Routes nested under a protected prefix that are nonetheless public (rule

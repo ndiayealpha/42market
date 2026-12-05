@@ -14,7 +14,7 @@ export interface MerchantOrderPackingViewProps {
   orderId: string;
 }
 
-/** The "À emballer" checklist + "Photo du colis" confirmation, as two client-side steps of one page (no need for the step itself to be a URL — nothing else links directly to the photo step). */
+/** The "À emballer" checklist, then a confirmation before marking the order ready — two client-side steps of one page. */
 export function MerchantOrderPackingView({ orderId }: MerchantOrderPackingViewProps) {
   const { order, isLoading } = useMerchantOrder(orderId);
   const updateOrder = useUpdateMerchantOrder();
@@ -22,23 +22,24 @@ export function MerchantOrderPackingView({ orderId }: MerchantOrderPackingViewPr
   const toast = useToast();
   const router = useRouter();
   const [step, setStep] = useState<MerchantOrderPackingStep>("pack");
-  const [photoTaken, setPhotoTaken] = useState(false);
 
   if (!isLoading && order === null) notFound();
   if (!order) return null;
 
   const currentOrder = order;
-  const allPacked = currentOrder.items.length > 0 && currentOrder.items.every((item) => item.isPacked);
+  // Same rule as apps/api: every available article packed, and at least one to hand over.
+  const available = currentOrder.items.filter((item) => item.isAvailable);
+  const allPacked = available.length > 0 && available.every((item) => item.isPacked);
 
   function handleToggleItem(itemId: string, isPacked: boolean) {
     updateItem.mutate({ orderId: currentOrder.id, itemId, patch: { isPacked } });
   }
 
-  function handleContinueToPhoto() {
+  function handleContinue() {
     if (currentOrder.status === "a-preparer") {
       updateOrder.mutate({ id: currentOrder.id, patch: { status: "en-preparation" } });
     }
-    setStep("photo");
+    setStep("confirm");
   }
 
   function handleConfirmReady() {
@@ -59,9 +60,8 @@ export function MerchantOrderPackingView({ orderId }: MerchantOrderPackingViewPr
       step={step}
       onToggleItem={handleToggleItem}
       allPacked={allPacked}
-      onContinueToPhoto={handleContinueToPhoto}
-      photoTaken={photoTaken}
-      onSimulatePhoto={() => setPhotoTaken(true)}
+      onContinue={handleContinue}
+      onBackToPacking={() => setStep("pack")}
       onConfirmReady={handleConfirmReady}
       isSaving={updateOrder.isPending}
     />

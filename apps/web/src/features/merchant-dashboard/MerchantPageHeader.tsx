@@ -1,14 +1,15 @@
 import Link from "next/link";
 
-import { Badge } from "@/src/components/atoms/Badge/Badge";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { routes } from "@/src/lib/routing/routes";
+
+import { MerchantPendingOrdersBadge } from "./MerchantPendingOrdersBadge";
 
 export interface MerchantPageHeaderProps {
   title: string;
   /** Defaults to the stocks list — every screen in this journey is reached from there except the dashboard itself. Pass `null` on a bottom-nav root screen (dashboard/commandes/profil/stocks) to hide the back link entirely. */
   backHref?: string | null;
-  /** Still a placeholder count — no merchant notifications feed exists yet this phase (see compte-rendu). The bell links to the orders list, the closest real destination for "needs attention" items. */
+  /** Overrides the bell's live count (orders to prepare, from the shop's stats) — stories only. The bell links to the orders list. */
   notificationCount?: number;
 }
 
@@ -20,7 +21,7 @@ export interface MerchantPageHeaderProps {
  * page heading, since the site-chrome `MerchantHeader` already carries nav
  * and notifications there.
  */
-export function MerchantPageHeader({ title, backHref = routes.commercant.stocks, notificationCount = 3 }: MerchantPageHeaderProps) {
+export function MerchantPageHeader({ title, backHref = routes.commercant.stocks, notificationCount }: MerchantPageHeaderProps) {
   return (
     <>
       <div className="flex items-center justify-between gap-3 px-4 py-3 md:hidden">
@@ -38,13 +39,7 @@ export function MerchantPageHeader({ title, backHref = routes.commercant.stocks,
           className="relative inline-flex h-9 w-9 items-center justify-center text-foreground-strong"
         >
           <Icon name="bell" size={22} decorative />
-          {notificationCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5">
-              <Badge variant="count" color="danger">
-                {notificationCount}
-              </Badge>
-            </span>
-          )}
+          <MerchantPendingOrdersBadge count={notificationCount} />
         </Link>
       </div>
 

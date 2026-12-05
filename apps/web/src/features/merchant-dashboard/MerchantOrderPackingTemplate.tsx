@@ -10,55 +10,50 @@ import { routes } from "@/src/lib/routing/routes";
 import { MerchantOrderSummaryCard } from "./MerchantOrderSummaryCard";
 import { MerchantPageHeader } from "./MerchantPageHeader";
 
-export type MerchantOrderPackingStep = "pack" | "photo";
+export type MerchantOrderPackingStep = "pack" | "confirm";
 
 export interface MerchantOrderPackingTemplateProps {
   order: MerchantOrder;
   step: MerchantOrderPackingStep;
   onToggleItem: (itemId: string, isPacked: boolean) => void;
+  /** Every available article is packed (articles marked missing are not handed over). */
   allPacked: boolean;
-  onContinueToPhoto: () => void;
-  photoTaken: boolean;
-  onSimulatePhoto: () => void;
+  onContinue: () => void;
+  onBackToPacking: () => void;
   onConfirmReady: () => void;
   isSaving: boolean;
 }
 
-export function MerchantOrderPackingTemplate({ order, step, onToggleItem, allPacked, onContinueToPhoto, photoTaken, onSimulatePhoto, onConfirmReady, isSaving }: MerchantOrderPackingTemplateProps) {
-  if (step === "photo") {
-    const previewItem = order.items[0];
+export function MerchantOrderPackingTemplate({ order, step, onToggleItem, allPacked, onContinue, onBackToPacking, onConfirmReady, isSaving }: MerchantOrderPackingTemplateProps) {
+  if (step === "confirm") {
+    const packed = order.items.filter((item) => item.isAvailable);
+    const missing = order.items.filter((item) => !item.isAvailable);
 
     return (
       <Container className="flex flex-col gap-4 py-2 pb-24 md:max-w-2xl md:mx-auto md:pb-12">
-        <MerchantPageHeader title="Photo du colis" backHref={null} />
+        <MerchantPageHeader title="Commande emballée" backHref={null} />
         <MerchantOrderSummaryCard order={order} />
 
-        <Card variant="outlined" className="flex flex-col items-center gap-3 border-dashed py-10 text-center">
-          {photoTaken && previewItem ? (
-            <>
-              <ProductImage src={previewItem.image.src} alt="Photo simulée du colis" aspectRatio="1/1" sizes="160px" className="h-40 w-40 rounded-xl" />
-              <p className="text-sm font-semibold text-foreground-strong">Photo simulée du colis</p>
-            </>
-          ) : (
-            <>
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-catalog-chip">
-                <Icon name="upload" size={24} className="text-catalog-faint" decorative />
-              </span>
-              <p className="text-sm text-muted-foreground">Aucune photo pour le moment</p>
-            </>
+        <Card variant="outlined" className="flex flex-col gap-2">
+          <p className="flex items-center gap-2 text-sm font-bold text-foreground-strong">
+            <Icon name="check-circle" size={18} className="text-success" decorative />
+            {packed.length} article{packed.length > 1 ? "s" : ""} emballé{packed.length > 1 ? "s" : ""}
+          </p>
+          {missing.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Manquant{missing.length > 1 ? "s" : ""}, non facturé{missing.length > 1 ? "s" : ""} au client : {missing.map((item) => item.name).join(", ")}
+            </p>
           )}
+          <p className="text-xs text-muted-foreground">En confirmant, le client est prévenu que sa commande l&apos;attend.</p>
         </Card>
 
         <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-2 px-4 md:static md:px-0">
-          {!photoTaken ? (
-            <Button variant="primary-lg" onClick={onSimulatePhoto} icon={<Icon name="upload" size={16} decorative />}>
-              Simuler une photo du colis
-            </Button>
-          ) : (
-            <Button variant="primary-lg" onClick={onConfirmReady} disabled={isSaving}>
-              {isSaving ? "Confirmation…" : "Confirmer la commande prête"}
-            </Button>
-          )}
+          <Button variant="primary-lg" onClick={onConfirmReady} disabled={isSaving}>
+            {isSaving ? "Confirmation…" : "Confirmer la commande prête"}
+          </Button>
+          <Button variant="soft" onClick={onBackToPacking} disabled={isSaving}>
+            Revenir à l&apos;emballage
+          </Button>
         </div>
       </Container>
     );
@@ -85,7 +80,7 @@ export function MerchantOrderPackingTemplate({ order, step, onToggleItem, allPac
       </div>
 
       <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 px-4 md:static md:px-0">
-        <Button variant="primary-lg" onClick={onContinueToPhoto} disabled={!allPacked}>
+        <Button variant="primary-lg" onClick={onContinue} disabled={!allPacked}>
           Terminer l&apos;emballage
         </Button>
       </div>

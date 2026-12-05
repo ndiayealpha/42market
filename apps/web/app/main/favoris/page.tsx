@@ -4,7 +4,7 @@ import { parseFavoritesSort, parseFavoritesTab, parseTerroirRegionFilter } from 
 import { verifySession } from "@/src/features/auth/server";
 import { FavoritesView } from "@/src/features/favorites/FavoritesView";
 import { routes } from "@/src/lib/routing/routes";
-import { mockProfileRepository } from "@/src/services/profile.repository";
+import { getAccountProfile } from "@/src/services/account-profile.server";
 
 interface PageProps {
   searchParams: Promise<{ onglet?: string; tri?: string; terroir?: string; stock?: string; boutiques?: string; q?: string }>;
@@ -20,13 +20,14 @@ export default async function FavoritesPage({ searchParams }: PageProps) {
   const user = await verifySession(routes.main.favorites);
   const { onglet, tri, terroir, stock, boutiques, q } = await searchParams;
 
-  const profile = await mockProfileRepository.getProfile(user.id);
+  const profile = await getAccountProfile(user.id);
   const now = new Date();
-  const lastSyncedAtIso = new Date(now.getTime() - 8 * 60_000).toISOString();
+  // The list is read live from the API on this very request.
+  const lastSyncedAtIso = now.toISOString();
 
   return (
     <FavoritesView
-      cityName={profile?.city ?? "Saint-Étienne"}
+      cityName={profile?.city || "Saint-Étienne"}
       activeTab={parseFavoritesTab(onglet)}
       sort={parseFavoritesSort(tri)}
       terroirRegion={parseTerroirRegionFilter(terroir)}

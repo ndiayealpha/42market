@@ -20,6 +20,22 @@ pnpm docker:up
 pnpm db:migrate && pnpm db:seed
 ```
 
+### Sans Docker
+
+Si Docker n'est pas installé/disponible, `pnpm local-db:up` remplace `pnpm docker:up` pour Postgres+PostGIS et Redis (Meilisearch/Garage/Mailpit restent indisponibles — sans impact tant qu'aucun module fonctionnel ne les consomme) :
+
+```bash
+pnpm install
+cp .env.example .env            # puis, PARTICULARITÉ sans Docker : DATABASE_URL doit pointer sur le port 5433, pas 5432 (voir commentaire dans .env.example)
+cp apps/web/.env.example apps/web/.env.local
+pnpm local-db:up
+pnpm db:migrate && pnpm db:seed
+```
+
+`pnpm local-db:up` installe tout sans sudo, à l'intérieur de `.devtools/` (gitignored) — aucune modification du système : Postgres+PostGIS via un environnement [conda-forge](https://conda-forge.org/) téléchargé via [micromamba](https://mamba.readthedocs.io/en/latest/user_guide/micromamba.html) (un seul binaire statique), Redis compilé depuis les sources (pas de package serveur Redis sur conda-forge). Postgres y écoute sur le port **5433** (pas 5432, pour ne pas entrer en conflit avec un Postgres déjà installé par ailleurs sur votre machine). `pnpm local-db:down` arrête les deux ; `pnpm local-db:status` vérifie l'état.
+
+**Si `apps/api`/`apps/worker` tournent déjà en `pnpm dev`** au moment où vous basculez le `.env`, il faut les relancer : le `.env` n'est lu qu'une fois au démarrage du process (`dotenv.config()` dans `main.ts`), pas rechargé à chaud par `nest start --watch`.
+
 Puis, dans un autre terminal :
 
 ```bash
@@ -29,12 +45,25 @@ pnpm --filter @42markets/api dev     # API sur :4000 (ou le port de API_PORT)
 
 `curl localhost:4000/health` doit répondre `200` avec l'état de Postgres et Redis une fois `docker:up` lancé.
 
+### Comptes de démonstration (seed — développement uniquement)
+
+Mot de passe commun : `Password123!` (jamais utilisé hors base de dev).
+
+| Compte                   | Profil                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `customer@42markets.dev` | Jane — cliente : 4 commandes chez LoirIvoire (une par état), favoris, panier, une notification « commande prête »                |
+| `merchant@42markets.dev` | Amadou — compte personnel **et** propriétaire (OWNER) de LoirIvoire (en ligne) et de Saveurs d'Afrique (en attente de validation) |
+| `staff@42markets.dev`    | Fatou — membre (MEMBER) de LoirIvoire : traite les commandes, lit le stock, ne modifie ni le catalogue ni la vitrine             |
+| `admin@42markets.dev`    | Administrateur plateforme                                                                                                        |
+
+Un seul compte porte les deux espaces : après connexion, l'espace épicier s'ouvre depuis le menu du compte (« Espace épicier ») ou `/commercant`, sans se reconnecter. Un commerçant qui gère plusieurs épiceries change d'épicerie depuis l'en-tête du back-office.
+
 ## Structure
 
 ```
 apps/
   web/        Next.js (App Router) — le front existant, inchangé fonctionnellement
-  api/        NestJS — GET /health pour l'instant, aucune logique métier
+  api/        NestJS — auth, épiceries & catalogue (public), commandes, panier, favoris, notifications, compte, back-office épicier
   worker/     Contexte NestJS standalone (pas de serveur HTTP) + une queue BullMQ "ping" de démonstration
 packages/
   contracts/  Schémas Zod + types partagés entre apps/api, apps/worker et (à terme) apps/web
@@ -65,7 +94,7 @@ Depuis la racine (chaque commande orchestre tous les packages concernés via Tur
 | `pnpm typecheck`                      | `tsc --noEmit` partout                                                                                                |
 | `pnpm test`                           | Tests (Vitest pour `apps/web`, Jest pour `apps/api`/`apps/worker`)                                                    |
 | `pnpm db:migrate`                     | `prisma migrate deploy` (sur la base déjà en route via `docker:up`)                                                   |
-| `pnpm db:seed`                        | Seed idempotent : 1 admin, 1 client, 1 commerçant + sa boutique                                                       |
+| `pnpm db:seed`                        | Seed idempotent (upserts, ids stables) : 4 comptes, 2 épiceries, 36 produits, 4 commandes… — voir `packages/db/README.md` |
 | `pnpm db:studio`                      | Prisma Studio                                                                                                         |
 | `pnpm docker:up` / `pnpm docker:down` | Démarre/arrête l'infra (Postgres, Redis, Meilisearch, Garage, Mailpit)                                                |
 | `pnpm --filter <nom> <script>`        | Cible un seul package/app (ex. `pnpm --filter @42markets/api run dev`)                                                |

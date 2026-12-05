@@ -22,8 +22,8 @@ export function RecipesListingHero({ totalCount }: RecipesListingHeroProps) {
       </Chip>
       <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Le Carnet Culinaire des Terroirs du Monde</h1>
       <p className="max-w-3xl text-sm text-ink-muted sm:text-base">
-        {formatRecipeCountLabel(totalCount)} traditionnelles et secrètes transmises par nos familles et chefs partenaires. Chaque recette pré-remplit
-        votre panier Click &amp; Collect auprès de vos épiceries de quartier.
+        {formatRecipeCountLabel(totalCount)} traditionnelles transmises par nos familles et chefs partenaires. Les ingrédients en rayon dans vos épiceries de
+        quartier s&apos;ajoutent directement à votre panier Click &amp; Collect.
       </p>
     </div>
   );

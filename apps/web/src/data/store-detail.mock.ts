@@ -4,8 +4,6 @@ import type {
   Category,
   LimitedStockItem,
   Offer,
-  PromoBannerContent,
-  SponsoredParcel,
 } from "@/src/domain/store-merchandising";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -33,7 +31,7 @@ export const STORE_DETAIL: StoreDetailWithContact = {
   name: "LoirIvoire",
   isIndependent: true,
   rating: { average: 4.8, reviewCount: 124 },
-  distanceKm: 1.2,
+  coordinates: { latitude: 45.4397, longitude: 4.3872 },
   phone: "04 77 32 18 40", // not shown in the maquette — plausible placeholder
   address: { street: "32 rue des docteurs Charcot", city: "Saint-Étienne" },
   // Only Monday→Saturday, 08:00–19:30 is confirmed by the maquette ("Ferme à 19h30");
@@ -183,8 +181,6 @@ export const OFFERS: Offer[] = [
 ];
 
 export const OFFERS_TOTAL_COUNT = 25;
-export const OFFERS_UPDATED_AT_ISO = "2026-08-12T08:30:00Z";
-export const OFFERS_STOCKED_STORE_COUNT = 4;
 
 export const LIMITED_STOCK_ITEMS: LimitedStockItem[] = [
   {
@@ -232,24 +228,3 @@ export const BEST_SELLERS: BestSeller[] = [
   { id: "bissap-maison-menthe", rank: 3, name: "Bissap Maison Menthe", price: 3.5, unitLabel: "1L", image: { src: "/login-info-thumbnail.jpg", alt: "Bissap Maison Menthe" } },
   { id: "huile-palme-pure", rank: 4, name: "Huile de Palme Pure", price: 4.2, unitLabel: "500ml", image: { src: "/login-info-thumbnail.jpg", alt: "Huile de Palme Pure" } },
 ];
-
-export const SPONSORED_PARCEL: SponsoredParcel = {
-  origin: "Saint-Étienne",
-  destination: "Sénégal",
-  departureDate: "2026-08-12",
-  pickupDeadline: "2026-08-11",
-  href: "#", // TODO: no "parcel departures" route exists yet
-};
-
-export const PROMO_BANNER: PromoBannerContent = {
-  badge: "BIO | -15% de réduction",
-  title: [
-    { text: "LoirIvoire propose des " },
-    { text: "produits frais", emphasis: "highlight" },
-    { text: " chaque jour pour tous" },
-  ],
-  body: "Soutenez l'économie de proximité en commandant les paniers mixtes de votre épicier de quartier. Légumes cueillis à maturité, produits tropicaux certifiés et sélection responsable.",
-  ctaLabel: "Découvrir le rayon maraîcher",
-  ctaHref: "#", // TODO: no "rayon maraîcher" route exists yet
-  image: { src: "/promo-banner-market.jpg", alt: "Étal de fruits et légumes variés" },
-};

@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-import { countOrdersByFilter, filterOrders, type OrderFilter } from "@/src/domain/merchant-orders";
-import { MERCHANT_ORDERS_NOW } from "@/src/data/merchant-orders.mock";
-import { useMerchantOrders } from "@/src/hooks/useMerchantOrders";
+import type { OrderFilter, OrderFilterCounts } from "@/src/domain/merchant-orders";
+import { useMerchantOrdersPage, useMerchantStats } from "@/src/hooks/useMerchantOrders";
 import { routes } from "@/src/lib/routing/routes";
 
 import { MerchantOrdersTemplate } from "./MerchantOrdersTemplate";
@@ -13,17 +12,19 @@ export interface MerchantOrdersViewProps {
   activeFilter: OrderFilter;
 }
 
-/** Thin container: wires the orders query and hands a flattened, filtered view model to the pure `MerchantOrdersTemplate`. The search field filters client-side (not a URL filter) — same split `SearchInput` is already used for elsewhere. */
-export function MerchantOrdersView({ activeFilter }: MerchantOrdersViewProps) {
-  const { orders, isLoading, isError, refetch } = useMerchantOrders();
-  const [search, setSearch] = useState("");
+const NO_COUNTS: OrderFilterCounts = { toutes: 0, "a-preparer": 0, pret: 0, termine: 0 };
 
-  const counts = countOrdersByFilter(orders);
-  const matchingFilter = filterOrders(orders, activeFilter);
-  const normalizedSearch = search.trim().toLowerCase();
-  const visibleOrders = normalizedSearch
-    ? matchingFilter.filter((order) => order.customerName.toLowerCase().includes(normalizedSearch) || order.number.includes(normalizedSearch))
-    : matchingFilter;
+/**
+ * Thin container: one page of the active chip at a time (apps/api filters,
+ * searches and pages — a shop's history only grows), chip counts from the
+ * shop-wide stats, handed to the pure `MerchantOrdersTemplate`.
+ */
+export function MerchantOrdersView({ activeFilter }: MerchantOrdersViewProps) {
+  // Real wall-clock time, frozen for the render (same pattern as the checkout's `now` prop).
+  const [now] = useState(() => new Date());
+  const [search, setSearch] = useState("");
+  const page = useMerchantOrdersPage(activeFilter, search);
+  const { stats, refetch: refetchStats } = useMerchantStats();
 
   function getFilterHref(filter: OrderFilter): string {
     return `${routes.commercant.orders}?filtre=${filter}`;
@@ -31,16 +32,23 @@ export function MerchantOrdersView({ activeFilter }: MerchantOrdersViewProps) {
 
   return (
     <MerchantOrdersTemplate
-      orders={visibleOrders}
-      counts={counts}
+      orders={page.orders}
+      totalCount={page.totalCount}
+      counts={stats?.orderCounts ?? NO_COUNTS}
       activeFilter={activeFilter}
       getFilterHref={getFilterHref}
       searchValue={search}
       onSearchChange={setSearch}
-      now={MERCHANT_ORDERS_NOW}
-      isLoading={isLoading}
-      isError={isError}
-      onRetry={refetch}
+      now={now}
+      isLoading={page.isLoading}
+      isError={page.isError}
+      onRetry={() => {
+        page.refetch();
+        refetchStats();
+      }}
+      hasMore={page.hasMore}
+      isLoadingMore={page.isLoadingMore}
+      onLoadMore={page.loadMore}
     />
   );
 }

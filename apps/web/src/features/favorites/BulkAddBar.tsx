@@ -80,7 +80,7 @@ export function BulkAddBar({ count, totalPrice, byStore, isSelectionMode, onTogg
         <IconTile icon="basket" tone="cream" />
         <div>
           <p className="text-lg font-bold text-foreground-strong">{isLoading ? "Chargement…" : formatSelectedCountLabel(count)}</p>
-          <p className="text-xs text-muted-foreground">Tous les produits en stock sélectionnés seront ajoutés à votre panier Click &amp; Collect (2h).</p>
+          <p className="text-xs text-muted-foreground">Tous les produits en stock sélectionnés seront ajoutés à votre panier Click &amp; Collect.</p>
           {isError && (
             <Button variant="soft" className="mt-2" onClick={onRetry}>
               Réessayer

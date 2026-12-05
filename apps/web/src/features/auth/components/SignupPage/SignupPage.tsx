@@ -42,12 +42,7 @@ export function SignupPage() {
           title="Rejoignez le marché des terroirs authentiques."
           tagline="Explorez une sélection rigoureuse de produits frais, rares et locaux. L'authenticité du marché, réinventée."
           imageSrc="/signup-visual.png"
-          imageAlt="Mariam, commerçante partenaire, choisissant des mangues fraîches dans son épicerie"
-          testimonial={{
-            quote:
-              "Grâce à 42 Markets je retrouve enfin les produits de mon enfance, livrés par de vrais commerçants du quartier.",
-            author: "Aïssatou D., Lyon",
-          }}
+          imageAlt="Une commerçante choisissant des mangues fraîches dans son épicerie"
         />
       }
     >
@@ -61,8 +56,7 @@ export function SignupPage() {
         title="Créez votre compte 42 Markets"
         subtitle={
           <>
-            Rejoignez plus de <span className="font-semibold">15 000</span> gourmands qui font confiance à nos
-            commerçants partenaires.
+            Commandez chez les épiceries de votre quartier, retirez gratuitement et payez sur place.
           </>
         }
       />

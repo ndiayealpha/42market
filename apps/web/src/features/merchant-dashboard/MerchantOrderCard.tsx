@@ -5,7 +5,7 @@ import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Chip, type ChipTone } from "@/src/components/atoms/Chip/Chip";
 import { ProgressBar } from "@/src/components/atoms/ProgressBar/ProgressBar";
-import { computePackingProgress, type MerchantOrder } from "@/src/domain/merchant-orders";
+import { closedOrderLabel, computePackingProgress, type MerchantOrder } from "@/src/domain/merchant-orders";
 import { formatRelativeTime, formatTime } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -24,7 +24,7 @@ const STATUS_CHIP: Record<MerchantOrder["status"], { label: string; tone: ChipTo
 
 /** One order row, reused across every "Commandes" filter tab — the stretched-link card pattern (`StockProductCard`) with the footer action raised above it, so tapping the card opens the detail page while the action button still does its own thing. */
 export function MerchantOrderCard({ order, now }: MerchantOrderCardProps) {
-  const statusChip = STATUS_CHIP[order.status];
+  const statusChip = order.status === "refuse" ? { ...STATUS_CHIP.refuse, label: closedOrderLabel(order) } : STATUS_CHIP[order.status];
   const progress = computePackingProgress(order);
 
   return (

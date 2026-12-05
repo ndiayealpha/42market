@@ -16,6 +16,7 @@ import {
   type ContactMotif,
 } from "@/src/domain/contact";
 import { useSubmitContact } from "@/src/hooks/useSubmitContact";
+import { ContactSubmitError } from "@/src/services/contact.repository";
 
 export interface ContactFormProps {
   storeOptions: FormSelectOption[];
@@ -63,7 +64,7 @@ export function ContactForm({ storeOptions, initialMotif, initialStoreSlug }: Co
         <Icon name="check-circle" size={32} className="text-success" decorative />
         <p className="text-lg font-bold text-foreground-strong">Message envoyé !</p>
         <p className="max-w-sm text-sm text-ink-muted">
-          Merci {fullName || ""}, votre message a bien été transmis. Notre équipe (ou l&apos;épicerie concernée) vous répond sous 24h.
+          Merci {fullName || ""}, votre message a bien été transmis. Notre équipe vous recontacte sous 24h.
         </p>
       </div>
     );
@@ -143,7 +144,11 @@ export function ContactForm({ storeOptions, initialMotif, initialStoreSlug }: Co
         </Button>
       </div>
 
-      {submitContact.isError && <p role="alert" className="text-sm text-danger">Une erreur est survenue. Réessayez dans un instant.</p>}
+      {submitContact.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {submitContact.error instanceof ContactSubmitError ? submitContact.error.message : "Une erreur est survenue. Réessayez dans un instant."}
+        </p>
+      )}
     </form>
   );
 }

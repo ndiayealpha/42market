@@ -1,13 +1,14 @@
 import { Breadcrumb } from "@/src/components/atoms/Breadcrumb/Breadcrumb";
 import { Chip } from "@/src/components/atoms/Chip/Chip";
 import { routes } from "@/src/lib/routing/routes";
+import { PICKUP_SLOTS_LABEL } from "@/src/domain/pickup-promise";
 
 export interface CheckoutHeaderProps {
   /** Omitted when literally no slot (window or express) is available today — see `hasExpressPromiseToday` in `CheckoutView` for the heuristic. */
   hasExpressPromise: boolean;
 }
 
-/** K1 — breadcrumb, H1, and the "under 2h" pastille. New composition, built from existing `Breadcrumb`/`Chip` atoms. */
+/** K1 — breadcrumb, H1, and the pickup-rules pastille (PICKUP_SLOTS_LABEL). New composition, built from existing `Breadcrumb`/`Chip` atoms. */
 export function CheckoutHeader({ hasExpressPromise }: CheckoutHeaderProps) {
   return (
     <header className="flex flex-col gap-3">
@@ -18,7 +19,7 @@ export function CheckoutHeader({ hasExpressPromise }: CheckoutHeaderProps) {
         </h1>
         {hasExpressPromise && (
           <Chip tone="success" size="sm" shape="pill" icon={<span aria-hidden>●</span>}>
-            Créneau disponible sous 2h garanti
+            {PICKUP_SLOTS_LABEL}
           </Chip>
         )}
       </div>

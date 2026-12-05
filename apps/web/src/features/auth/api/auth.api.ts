@@ -1,7 +1,6 @@
 import { countriesResponseSchema, signupResponseSchema } from "../schemas/auth.dto.schema";
 import { COUNTRIES } from "../schemas/countries.data";
 import type { CountriesResponse, SignupFieldError, SignupFormValues, SignupResponse } from "../types/auth.types";
-import { authProvider } from "./auth-provider";
 
 /** Thrown by `AuthApi.signup` on any failure — field-level or global. */
 export class SignupApiError extends Error {
@@ -25,26 +24,34 @@ export interface AuthApi {
 }
 
 /**
- * Real implementation. There is no backend yet, so — like login's
- * `authProvider` — this simulates the round trip against the same
- * in-memory mock store, but still goes through the exact same
- * request/response shape (and the same Zod `safeParse` boundary) a real
- * `fetch` implementation would use, so swapping it later is a one-file change.
+ * Real implementation — a plain `fetch` to this app's own
+ * `/api/auth/register` route (not the backend directly: that call needs to
+ * run server-side, see that route's own comment), parsed through the exact
+ * same Zod `safeParse` boundary the mock below also produces.
  */
 export const authApi: AuthApi = {
   async signup(payload) {
-    const result = await authProvider.register({
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-      email: payload.email,
-      password: payload.password,
+    const response = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        email: payload.email,
+        password: payload.password,
+      }),
     });
+    const json: unknown = await response.json().catch(() => null);
 
-    if ("error" in result) {
-      throw new SignupApiError(result.message, [{ field: "email", message: result.message }]);
+    if (!response.ok) {
+      const message =
+        json && typeof json === "object" && "message" in json && typeof json.message === "string"
+          ? json.message
+          : "Une erreur est survenue.";
+      throw new SignupApiError(message, [{ field: "email", message }]);
     }
 
-    const parsed = signupResponseSchema.safeParse({ user: result.user });
+    const parsed = signupResponseSchema.safeParse(json);
     if (!parsed.success) {
       throw new SignupApiError("Réponse du serveur invalide.");
     }

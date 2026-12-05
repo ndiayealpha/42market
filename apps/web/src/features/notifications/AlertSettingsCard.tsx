@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { Card } from "@/src/components/atoms/Card/Card";
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
@@ -7,7 +9,8 @@ import { SettingsListItem } from "@/src/components/molecules/SettingsListItem/Se
 import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { PREFERENCES_SECTION_ID } from "@/src/features/profile/preferences-section-id";
 import { useNotificationPreferences, useToggleNotificationPreference } from "@/src/hooks/useNotificationPreferences";
-import { useWebPushPermission } from "@/src/hooks/useWebPushPermission";
+import { useWebPush } from "@/src/hooks/useWebPush";
+import { useToast } from "@/src/providers/toast-provider";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface AlertSettingsCardProps {
@@ -19,20 +22,39 @@ export interface AlertSettingsCardProps {
 export function AlertSettingsCard({ userId, isPhoneVerified }: AlertSettingsCardProps) {
   const { preferences } = useNotificationPreferences(userId);
   const toggle = useToggleNotificationPreference(userId);
-  const { permission, requestPermission } = useWebPushPermission();
+  const webPush = useWebPush();
+  const toast = useToast();
+  const [isSwitchingPush, setIsSwitchingPush] = useState(false);
 
   if (!preferences) return null;
 
   // Captured once narrowed — a nested closure can't keep TS's `!preferences` narrowing otherwise.
   const currentPreferences = preferences;
-  const webPushDenied = permission === "denied";
+  const webPushDenied = webPush.permission === "denied";
+  const webPushUnsupported = webPush.permission === "unsupported";
+  const webPushOff = !webPush.isAvailable || webPushUnsupported;
+  const webPushDescription = !webPush.isAvailable
+    ? "Notifications navigateur bientôt disponibles."
+    : webPushUnsupported
+      ? webPush.needsHomeScreen
+        ? "Sur iPhone et iPad : touchez Partager, puis « Sur l'écran d'accueil », et ouvrez 42 Markets depuis cette icône."
+        : "Ce navigateur ne les prend pas en charge."
+      : webPushDenied
+        ? "Autorisation refusée — activez-la dans les réglages du navigateur."
+        : "Commande prête, rappel de retrait, ventes flash — sur cet appareil";
 
+  /** On: permission + subscription for this browser, then the account preference. Off: the reverse. */
   async function handleWebPushChange(checked: boolean) {
-    if (checked && permission !== "granted") {
-      const result = await requestPermission();
-      if (result !== "granted") return;
+    setIsSwitchingPush(true);
+    try {
+      if (checked) await webPush.enable();
+      else await webPush.disable();
+      toggle.mutate({ ...currentPreferences, webPushEnabled: checked });
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : "Les notifications n'ont pas pu être activées.", "error");
+    } finally {
+      setIsSwitchingPush(false);
     }
-    toggle.mutate({ ...currentPreferences, webPushEnabled: checked });
   }
 
   return (
@@ -46,13 +68,13 @@ export function AlertSettingsCard({ userId, isPhoneVerified }: AlertSettingsCard
         <li>
           <SettingsListItem
             title="Notifications Web"
-            description={webPushDenied ? "Autorisation refusée — activez-la dans les réglages du navigateur." : "Alertes immédiates dans le navigateur"}
+            description={webPushDescription}
             trailing="switch"
           >
             <Switch
-              checked={currentPreferences.webPushEnabled && !webPushDenied}
+              checked={currentPreferences.webPushEnabled && !webPushDenied && !webPushOff}
               onChange={handleWebPushChange}
-              disabled={webPushDenied || toggle.isPending}
+              disabled={webPushOff || webPushDenied || webPush.isLoading || isSwitchingPush || toggle.isPending}
               aria-label="Activer les notifications web"
             />
           </SettingsListItem>

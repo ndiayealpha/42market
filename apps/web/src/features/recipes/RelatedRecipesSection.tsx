@@ -8,12 +8,14 @@ import { RecipeListingCard } from "./RecipeListingCard";
 
 export interface RelatedRecipesSectionProps {
   recipe: Recipe;
-  allRecipes: Recipe[];
+  /** A page of published recipes (may include the current one). */
+  relatedRecipes: Recipe[];
+  totalRecipeCount: number;
 }
 
 /** Same region first, then any other recipe — never the current one, never fabricated. */
-export function RelatedRecipesSection({ recipe, allRecipes }: RelatedRecipesSectionProps) {
-  const others = allRecipes.filter((candidate) => candidate.id !== recipe.id);
+export function RelatedRecipesSection({ recipe, relatedRecipes, totalRecipeCount }: RelatedRecipesSectionProps) {
+  const others = relatedRecipes.filter((candidate) => candidate.id !== recipe.id);
   const sameRegion = others.filter((candidate) => candidate.region === recipe.region);
   const rest = others.filter((candidate) => candidate.region !== recipe.region);
   const related = [...sameRegion, ...rest].slice(0, 3);
@@ -25,7 +27,7 @@ export function RelatedRecipesSection({ recipe, allRecipes }: RelatedRecipesSect
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-heading text-xl font-extrabold text-foreground-strong">Vous Aimerez Aussi Cuisiner</h2>
         <ButtonLink href={routes.main.recipes} variant="soft" icon={<Icon name="arrow-right" size={14} />}>
-          Découvrir nos {formatRecipeCountLabel(allRecipes.length)}
+          Découvrir nos {formatRecipeCountLabel(totalRecipeCount)}
         </ButtonLink>
       </div>
       <CardGrid columns={3}>

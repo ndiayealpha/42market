@@ -1,7 +1,7 @@
 import { Avatar } from "@/src/components/atoms/Avatar/Avatar";
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Chip, type ChipTone } from "@/src/components/atoms/Chip/Chip";
-import type { MerchantOrder, OrderStatus } from "@/src/domain/merchant-orders";
+import { closedOrderLabel, type MerchantOrder, type OrderStatus } from "@/src/domain/merchant-orders";
 
 const STATUS_CHIP: Record<OrderStatus, { label: string; tone: ChipTone }> = {
   "a-preparer": { label: "À traiter", tone: "cream" },
@@ -18,7 +18,7 @@ export interface MerchantOrderSummaryCardProps {
 
 /** The avatar/name/order-number/status row reused at the top of the order detail, refusal wizard and packing wizard screens. */
 export function MerchantOrderSummaryCard({ order, className = "" }: MerchantOrderSummaryCardProps) {
-  const statusChip = STATUS_CHIP[order.status];
+  const statusChip = order.status === "refuse" ? { ...STATUS_CHIP.refuse, label: closedOrderLabel(order) } : STATUS_CHIP[order.status];
 
   return (
     <Card variant="outlined" className={`flex items-center gap-3 ${className}`}>

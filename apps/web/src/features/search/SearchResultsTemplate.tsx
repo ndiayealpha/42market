@@ -8,8 +8,6 @@ import type { SearchCrossLink, SearchFiltersState, SearchResultsSummary, SearchS
 import { MultiStoreNotice } from "./MultiStoreNotice";
 import { SearchFilterBar, type SearchFilterBarOverrides } from "./SearchFilterBar";
 import { SearchResultsHeader } from "./SearchResultsHeader";
-import { parsePickupMinutes } from "./search-copy";
-import { SponsoredBanner } from "./SponsoredBanner";
 import { StoreResultGroup } from "./StoreResultGroup";
 
 export interface SearchResultsTemplateProps {
@@ -76,10 +74,6 @@ export function SearchResultsTemplate({
   onSortChange,
 }: SearchResultsTemplateProps) {
   const groups = summary?.groups ?? [];
-  const pickupWithin2hCount = groups.filter((group) => {
-    const minutes = parsePickupMinutes(group.pickupLabel);
-    return minutes !== null && minutes <= 120;
-  }).length;
 
   return (
     <Container className="flex flex-col gap-8 py-6">
@@ -90,16 +84,11 @@ export function SearchResultsTemplate({
         cityLabel={summary?.cityLabel ?? "Saint-Étienne"}
       />
 
-      <SponsoredBanner campaign={summary?.campaign} />
-
       <SearchFilterBar
-        pickupWithin2h={filters.pickupWithin2h}
         promoOnly={filters.promoOnly}
-        bulkOnly={filters.bulkOnly}
         storeSlug={filters.storeSlug}
         sort={filters.sort}
         totalStoresCount={groups.length}
-        pickupWithin2hCount={pickupWithin2hCount}
         buildHref={buildFilterHref}
         onSortChange={onSortChange}
       />

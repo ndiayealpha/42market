@@ -19,7 +19,12 @@ import { LoginForm } from "../LoginForm/LoginForm";
  * content once even fluid sizing runs out of room. Below 1024px the left
  * panel disappears and the page goes back to a normal scrolling column.
  */
-export function LoginPage() {
+export interface LoginPageProps {
+  /** A one-off confirmation shown above the form (e.g. after deleting one's account). */
+  notice?: string;
+}
+
+export function LoginPage({ notice }: LoginPageProps = {}) {
   return (
     <AuthLayout
       scrollBehavior="clamp"
@@ -39,6 +44,11 @@ export function LoginPage() {
         />
       }
     >
+      {notice && (
+        <p role="status" className="rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-foreground-strong">
+          {notice}
+        </p>
+      )}
       <AuthTabs />
 
       <LoginHeader
@@ -65,8 +75,8 @@ export function LoginPage() {
         <div className="[@media(max-height:720px)]:hidden">
           <InfoCard
             imageSrc="/login-info-thumbnail.jpg"
-            title="Plus de 1 200 épices & trésors locaux"
-            description="Retrait gratuit chez vos commerçants de quartier"
+            title="Épices & trésors des terroirs"
+            description="Retrait gratuit chez vos commerçants de quartier, paiement sur place"
             trailingIcon="store"
           />
         </div>
@@ -76,10 +86,10 @@ export function LoginPage() {
           <InfoCard
             icon="store"
             title="Vous êtes une épicerie locale ?"
-            description="Ouvrez votre boutique en 3 clics et recevez vos commandes"
+            description="Déposez votre demande en ligne et recevez vos commandes en Click & Collect"
             trailingIcon="arrow-right"
             tone="accent"
-            href={routes.auth.createAccount}
+            href={routes.main.merchantOnboarding}
           />
         </div>
         <a

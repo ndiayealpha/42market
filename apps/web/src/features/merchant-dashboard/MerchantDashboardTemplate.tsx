@@ -24,7 +24,7 @@ export interface MerchantDashboardTemplateProps {
   lowStockCount: number;
   revenue: RevenueSummary;
   alertItems: MerchantStockItem[];
-  /** First "prêt" order, if any — "Scanner un retrait express" jumps straight to its scan/retrait screen; falls back to the filtered orders list when nothing is ready yet. */
+  /** First "prêt" order, if any — "Valider un retrait" jumps straight to its pickup-code screen; falls back to the filtered orders list when nothing is ready yet. */
   nextReadyOrderId: string | null;
   now: Date;
   isLoading: boolean;
@@ -58,7 +58,7 @@ function ActivityTile({ dotClassName, value, unit, label, href }: ActivityTilePr
   );
 }
 
-/** Dashboard content + real arithmetic read from props (see `summarizeOrders`/`summarizeRevenue`/`getOpeningStatus`/`filterStockItems`) — never hardcoded figures. */
+/** Dashboard content + real arithmetic read from props (apps/api's stats via `toOrdersSummary`/`toRevenueSummary`, `getOpeningStatus`/`filterStockItems`) — never hardcoded figures. */
 export function MerchantDashboardTemplate({
   profile,
   ordersSummary,
@@ -71,7 +71,7 @@ export function MerchantDashboardTemplate({
   isError,
   onRetry,
 }: MerchantDashboardTemplateProps) {
-  const openingStatus = profile ? getOpeningStatus(profile.openingHours, now) : null;
+  const openingStatus = profile?.openingHours ? getOpeningStatus(profile.openingHours, now) : null;
   const scanHref = nextReadyOrderId ? routes.commercant.orderPickup(nextReadyOrderId) : `${routes.commercant.orders}?filtre=pret`;
 
   return (
@@ -114,6 +114,10 @@ export function MerchantDashboardTemplate({
                     </Link>
                   </div>
                 )}
+                <Link href={routes.commercant.reviews} className="flex w-fit items-center gap-1 text-xs font-semibold text-foreground-strong underline">
+                  <Icon name="star" size={14} decorative />
+                  Avis clients
+                </Link>
               </div>
             )}
           </div>
@@ -181,7 +185,7 @@ export function MerchantDashboardTemplate({
               className="flex items-center justify-center gap-2 rounded-xl bg-foreground-strong px-4 py-3 text-sm font-bold text-white"
             >
               <Icon name="qr-code" size={18} decorative />
-              Scanner un retrait express
+              Valider un retrait (code client)
             </Link>
           </div>
 

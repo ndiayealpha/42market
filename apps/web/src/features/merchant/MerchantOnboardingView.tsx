@@ -7,10 +7,9 @@ import { MerchantFinalCta } from "./MerchantFinalCta";
 import { MerchantHero } from "./MerchantHero";
 import { MerchantStepsSection } from "./MerchantStepsSection";
 import { MerchantTestimonialBanner } from "./MerchantTestimonialBanner";
-import { MerchantTestimonialsSection } from "./MerchantTestimonialsSection";
 import { MerchantTrustSection } from "./MerchantTrustSection";
 
-/** F7 (2026-11-17 UAT): no more pricing section — removed along with the plan-picker state it alone drove. */
+/** F7 (2026-11-17 UAT): no more pricing section — removed along with the plan-picker state it alone drove. Lot 6: no more invented testimonials either (none real exist yet). */
 export function MerchantOnboardingView() {
   return (
     <Container className="flex flex-col gap-14 py-10">
@@ -20,7 +19,6 @@ export function MerchantOnboardingView() {
       <MerchantApplicationForm />
       <MerchantDemoSection />
       <MerchantTrustSection />
-      <MerchantTestimonialsSection />
       <MerchantFaqSection />
       <MerchantFinalCta />
     </Container>

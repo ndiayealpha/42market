@@ -4,7 +4,7 @@ import { normalizeSearchQuery } from "@/src/domain/search";
 import { SearchResultsView } from "@/src/features/search/SearchResultsView";
 
 interface PageProps {
-  searchParams: Promise<{ q?: string; retrait?: string; promo?: string; gros?: string; epicerie?: string; tri?: string }>;
+  searchParams: Promise<{ q?: string; promo?: string; epicerie?: string; tri?: string }>;
 }
 
 /** Dynamic title + always `noindex` — a free-text search results page is never a canonical destination for a search engine. */
@@ -25,7 +25,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
  * component ever runs — see that file's comment for the same pattern
  * already used by `routes.main.bonsPlans`.
  *
- * `retrait`/`promo`/`gros`/`epicerie`/`tri` are re-read client-side by
+ * `promo`/`epicerie`/`tri` are re-read client-side by
  * `SearchResultsView` via `useSearchParams()` (same URL, same values) —
  * only `q` is needed here, for the metadata title.
  */

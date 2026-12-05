@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { parseCatalogSort } from "@/src/domain/catalog";
 import { StoreCatalogView } from "@/src/features/catalog/StoreCatalogView";
 import { routes } from "@/src/lib/routing/routes";
-import { mockStoreDetailRepository } from "@/src/services/store-detail.repository";
+import { storeDetailRepository } from "@/src/services/store-detail.repository";
 
 interface PageProps {
   params: Promise<{ slug: string; rayon: string }>;
@@ -13,8 +13,8 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, rayon } = await params;
-  const store = await mockStoreDetailRepository.getStore(slug);
-  const categories = await mockStoreDetailRepository.getCategories(slug);
+  const store = await storeDetailRepository.getStore(slug);
+  const categories = await storeDetailRepository.getCategories(slug);
   const aisle = categories.find((category) => category.id === rayon);
   return {
     title: store && aisle ? `${aisle.label} — ${store.name} | 42 Markets` : "Rayon | 42 Markets",
@@ -27,12 +27,12 @@ export default async function StoreCatalogAislePage({ params, searchParams }: Pa
   const { slug, rayon } = await params;
   const { sort } = await searchParams;
 
-  const store = await mockStoreDetailRepository.getStore(slug);
+  const store = await storeDetailRepository.getStore(slug);
   if (!store) {
     notFound();
   }
 
-  const categories = await mockStoreDetailRepository.getCategories(slug);
+  const categories = await storeDetailRepository.getCategories(slug);
   const isKnownAisle = categories.some((category) => category.id === rayon && category.variant !== "deals");
   if (!isKnownAisle) {
     notFound();

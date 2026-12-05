@@ -33,6 +33,10 @@ interface CartLinesActions {
   updateQuantity: (lineId: string, quantity: number) => void;
   removeLine: (lineId: string) => void;
   clear: () => void;
+  /** Replaces the whole cart wholesale — only ever called by `CartSync` when hydrating from the server (logout/login, new tab), never from a product/catalog call site. */
+  hydrate: (storeSlug: string | null, storeName: string | null, lines: CartLine[]) => void;
+  /** Replaces the lines with up-to-date ones (see `repriceLines`), keeping the store. */
+  replaceLines: (lines: CartLine[]) => void;
 }
 
 const useCartLinesInternal = create<{ state: CartLinesState; actions: CartLinesActions }>()(
@@ -76,6 +80,14 @@ const useCartLinesInternal = create<{ state: CartLinesState; actions: CartLinesA
           getCartActions().reset();
           set({ state: { storeSlug: null, storeName: null, lines: [] } });
         },
+        hydrate: (storeSlug, storeName, lines) => {
+          getCartActions().setItemCount(lines.reduce((sum, line) => sum + line.quantity, 0));
+          set({ state: { storeSlug, storeName, lines } });
+        },
+        replaceLines: (lines) => {
+          getCartActions().setItemCount(lines.reduce((sum, line) => sum + line.quantity, 0));
+          set((current) => ({ state: lines.length === 0 ? { storeSlug: null, storeName: null, lines: [] } : { ...current.state, lines } }));
+        },
       },
     }),
     {
@@ -88,3 +100,6 @@ const useCartLinesInternal = create<{ state: CartLinesState; actions: CartLinesA
 
 export const useCartLinesState = (): CartLinesState => useCartLinesInternal((s) => s.state);
 export const useCartLinesActions = (): CartLinesActions => useCartLinesInternal((s) => s.actions);
+
+/** The current lines outside React (e.g. after an async call, when the rendered snapshot may be stale). */
+export const getCartLinesSnapshot = (): CartLine[] => useCartLinesInternal.getState().state.lines;

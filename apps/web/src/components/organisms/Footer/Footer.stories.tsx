@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { Footer } from "./Footer";
 
@@ -16,16 +16,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Newsletter: Story = {
-  args: { onSubscribe: fn() },
+/** No address is collected in the footer: the Gazette is a profile preference, so the CTA links there (desktop and mobile copies). */
+export const Gazette: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Footer renders both the desktop and mobile newsletter forms at
-    // once (CSS, not JS, decides which is visible) — [0] is the desktop
-    // one, which comes first in the DOM.
-    await userEvent.type(canvas.getAllByPlaceholderText("Votre adresse email...")[0], "jane@example.com");
-    await userEvent.click(canvas.getAllByRole("button", { name: "S'inscrire" })[0]);
-    await expect(canvas.getByText(/merci/i)).toBeInTheDocument();
+    const links = canvas.getAllByRole("link", { name: /Activer la Gazette/ });
+    await expect(links[0]).toHaveAttribute("href", "/main/profile/modifier");
+    await expect(canvas.queryByPlaceholderText("Votre adresse email...")).toBeNull();
   },
 };
 

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
 
 import { CATEGORIES, STORE_DETAIL } from "@/src/data/store-detail.mock";
-import { PRODUCTS, PRODUCTS_TOTAL_COUNT, RECIPE_KIT } from "@/src/data/catalog.mock";
+import { PRODUCTS, PRODUCTS_TOTAL_COUNT } from "@/src/data/catalog.mock";
 
 import { StoreCatalogTemplate } from "./StoreCatalogTemplate";
 
@@ -28,8 +28,6 @@ const meta = {
     onLoadMoreProducts: fn(),
     sort: "populaires",
     onSortChange: fn(),
-    recipeKit: RECIPE_KIT,
-    isRecipeKitLoading: false,
   },
 } satisfies Meta<typeof StoreCatalogTemplate>;
 
@@ -62,12 +60,8 @@ export const SansProduit: Story = {
   args: { products: [], hasMoreProducts: false },
 };
 
-export const SansKitRecette: Story = {
-  args: { recipeKit: null },
-};
-
 export const Loading: Story = {
-  args: { isAislesLoading: true, aisles: [], isProductsLoading: true, products: [], isRecipeKitLoading: true, recipeKit: null },
+  args: { isAislesLoading: true, aisles: [], isProductsLoading: true, products: [] },
 };
 
 export const Erreur: Story = {

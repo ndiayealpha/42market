@@ -21,12 +21,12 @@ interface ReassuranceTile {
 
 const EMAIL_ALERT_TILE: ReassuranceTile = { icon: "bell", title: "Alerte e-mail en direct", subtitle: "Dès que le sac est prêt" };
 
-// "Sans engagement" has no real cancellation feature behind it anywhere in
-// the app (Phase 0 audit) — shown as a presentational reassurance promise
-// only, same as the brief's own documented "promesses sans fonctionnalité".
+// Both backed by real rules: online payment is refused server-side (paid at
+// the counter), and the customer can cancel until the shop starts preparing
+// (apps/api OrderLifecycleService.cancelByCustomer).
 const ALWAYS_ON_TILES: ReassuranceTile[] = [
-  { icon: "package", title: "Chaîne du froid 100%", subtitle: "Consigne tempérée 4°C" },
-  { icon: "check-circle", title: "Sans engagement", subtitle: "Annulation en 1 clic" },
+  { icon: "package", title: "Paiement au retrait", subtitle: "Rien n'est débité en ligne" },
+  { icon: "check-circle", title: "Annulable", subtitle: "Tant que la préparation n'a pas commencé" },
 ];
 
 /** K5 — 3 `InfoTile`s (`layout="tile"`) from a small local config table. */

@@ -11,7 +11,8 @@ import { Section } from "@/src/components/layout/Section/Section";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import type { ActiveOrder, OrderStatusConfig } from "@/src/domain/orders";
 import { getOrderStatusConfig } from "@/src/domain/orders";
-import { formatDistance, formatPrice } from "@/src/lib/format";
+import { UserDistance } from "@/src/components/atoms/UserDistance/UserDistance";
+import { formatPrice } from "@/src/lib/format";
 import { buildTelUrl } from "@/src/domain/store-detail";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -92,15 +93,15 @@ export function ActiveOrderSection({ order, isLoading, isError }: ActiveOrderSec
                 {order.store.street}, {order.store.city}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {order.store.counterInfo} • Contact commerçant :{" "}
+                Contact commerçant :{" "}
                 <a href={buildTelUrl(order.store.phone)} className="font-medium text-foreground hover:underline">
                   {order.store.phone}
                 </a>
               </p>
             </div>
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">
-              {formatDistance(order.store.distanceMeters)} de chez vous
-            </span>
+            <UserDistance to={order.store.coordinates}>
+              {(distance) => <span className="shrink-0 text-xs font-medium text-muted-foreground">{distance} de chez vous</span>}
+            </UserDistance>
           </div>
         </div>
 

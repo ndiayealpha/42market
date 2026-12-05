@@ -1,5 +1,6 @@
 import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
 import { formatRecipeCountLabel } from "@/src/domain/recipe";
+import { EXPRESS_LABEL } from "@/src/domain/pickup-promise";
 
 export interface RecipeToCartBannerProps {
   totalCount: number;
@@ -7,8 +8,8 @@ export interface RecipeToCartBannerProps {
 
 const STEPS: { icon: IconName; title: string; getSubtitle: (totalCount: number) => string }[] = [
   { icon: "cooking", title: "Choisissez un plat", getSubtitle: (count) => `${formatRecipeCountLabel(count)} authentiques` },
-  { icon: "check-circle", title: "Ingrédients cochés", getSubtitle: () => "En stock chez vos épiciers" },
-  { icon: "basket", title: "Prêt en 15 min", getSubtitle: () => "Cabas Click & Collect gratuit" },
+  { icon: "check-circle", title: "Ajoutez les ingrédients en rayon", getSubtitle: () => "Prix et stock réels de votre épicerie" },
+  { icon: "basket", title: EXPRESS_LABEL, getSubtitle: () => "Retrait gratuit, aux heures d'ouverture" },
 ];
 
 export function RecipeToCartBanner({ totalCount }: RecipeToCartBannerProps) {

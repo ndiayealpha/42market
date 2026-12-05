@@ -3,7 +3,7 @@ import { Card } from "@/src/components/atoms/Card/Card";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { Container } from "@/src/components/layout/Container/Container";
-import type { MerchantOrder } from "@/src/domain/merchant-orders";
+import { closedOrderLabel, merchantPaymentLabel, type MerchantOrder } from "@/src/domain/merchant-orders";
 import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -34,7 +34,14 @@ export function MerchantOrderDetailTemplate({ order }: MerchantOrderDetailTempla
           <p className="text-xs text-muted-foreground">Statut</p>
           <p className="mt-1 flex items-center gap-1 text-sm font-bold text-foreground-strong">
             <Icon name="clock" size={16} decorative />
-            {STATUS_LABEL[order.status]}
+            {order.status === "refuse" ? closedOrderLabel(order) : STATUS_LABEL[order.status]}
+          </p>
+        </div>
+        <div className="rounded-xl bg-catalog-chip p-3">
+          <p className="text-xs text-muted-foreground">Paiement</p>
+          <p className="mt-1 flex items-center gap-1 text-sm font-bold text-foreground-strong">
+            <Icon name="credit-card" size={16} decorative />
+            {merchantPaymentLabel(order)}
           </p>
         </div>
         {order.estimatedWeightKg != null && (

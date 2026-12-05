@@ -15,3 +15,4 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Pending: Story = { args: { isPending: true } };
+export const WithError: Story = { args: { error: "Mot de passe incorrect." } };

@@ -10,9 +10,9 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     kicker: PROMO_SECTION_CONTENT.kicker,
-    meta: `Mis à jour en direct · ${PROMO_SECTION_CONTENT.totalCount} offres actives à Saint-Étienne`,
+    meta: "Exemple de bannières éditoriales",
     title: PROMO_SECTION_CONTENT.title,
-    totalCount: PROMO_SECTION_CONTENT.totalCount,
+    totalCount: 12,
     seeAll: PROMO_SECTION_CONTENT.seeAll,
     hint: PROMO_SECTION_CONTENT.hint,
     items: PROMO_ITEMS,

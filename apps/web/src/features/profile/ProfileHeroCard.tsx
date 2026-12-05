@@ -33,7 +33,8 @@ export function ProfileHeroCard({ name, profile, stats }: ProfileHeroCardProps) 
             )}
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Membre depuis {formatMemberSince(profile.memberSinceIso)} • {profile.city} ({profile.department})
+            Membre depuis {formatMemberSince(profile.memberSinceIso)}
+            {profile.city ? ` • ${profile.city}${profile.department ? ` (${profile.department})` : ""}` : ""}
           </p>
           <p className="mt-2 line-clamp-2 text-sm text-foreground">{profile.bio}</p>
         </div>

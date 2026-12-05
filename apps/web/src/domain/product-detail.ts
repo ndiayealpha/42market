@@ -148,19 +148,12 @@ interface BaseCatalogLikeProduct {
 }
 
 /**
- * Every product detail page shows a multi-image gallery, even products
- * with only one real photo on file — repeating that one photo rather
- * than falling back to a single-image gallery everywhere. `alt` gets a
- * "(vue N)" suffix past the first repeat so each thumbnail still has its
- * own distinct, non-empty accessible name instead of N identical ones.
+ * The product's one real photo as gallery media — never repeated as fake
+ * "vue 2 / vue 3" thumbnails. No photo, no media (the gallery shows its
+ * placeholder).
  */
-export function buildRepeatedPhotoMedia(image: Media, count = 3): ProductMedia[] {
-  if (!image.src) return [];
-  return Array.from({ length: count }, (_, i) => ({
-    kind: "photo" as const,
-    src: image.src as string,
-    alt: i === 0 ? image.alt : `${image.alt} (vue ${i + 1})`,
-  }));
+export function buildPhotoMedia(image: Media): ProductMedia[] {
+  return image.src ? [{ kind: "photo", src: image.src, alt: image.alt }] : [];
 }
 
 /**
@@ -190,12 +183,12 @@ export function fromBaseProduct(base: BaseCatalogLikeProduct): ProductDetail {
     stockCapPerOrder: 10,
     isBioCertified: false,
     hasFreshnessGuarantee: false,
-    media: buildRepeatedPhotoMedia(base.image),
+    media: buildPhotoMedia(base.image),
     description: [`${base.name}, sélectionné par ${base.storeName} pour ses clients de quartier.`],
     characteristics: {},
     allergens: {},
     storeDeliversToHome: false,
-    pickupEtaLabel: `Prêt en 2h chez ${base.storeName}`,
+    pickupEtaLabel: `Retrait en Click & Collect chez ${base.storeName}`,
     similar: [],
   };
 }

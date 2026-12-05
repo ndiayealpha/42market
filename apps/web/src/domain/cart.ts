@@ -70,3 +70,49 @@ export function buildOrderTotals(lines: Pick<CartLine, "unitPrice" | "quantity">
 export function formatOrderTotalAmount(amount: number): string {
   return formatPrice(amount);
 }
+
+/** The catalog's current state of a product, as far as a cart line cares. */
+export interface CurrentProduct {
+  id: string;
+  name: string;
+  packagingLabel: string;
+  price: number;
+  imageUrl: string | null;
+}
+
+export interface RepriceResult {
+  lines: CartLine[];
+  /** Lines whose unit price moved since they were added. */
+  repricedNames: string[];
+  /** Lines dropped because the product is no longer sold (deactivated, deleted, shop offline). */
+  removedNames: string[];
+}
+
+/**
+ * A cart can sit in a session for hours: its prices are a snapshot. The
+ * order is always charged at the catalog's current price (apps/api re-reads
+ * it), so the cart is brought up to date first — the customer never sees one
+ * total and pays another. `current` is what `GET /products?ids=` returned.
+ */
+export function repriceLines(lines: CartLine[], current: CurrentProduct[]): RepriceResult {
+  const byId = new Map(current.map((product) => [product.id, product]));
+  const repricedNames: string[] = [];
+  const removedNames: string[] = [];
+  const next: CartLine[] = [];
+  for (const line of lines) {
+    const product = byId.get(line.productId);
+    if (!product) {
+      removedNames.push(line.name);
+      continue;
+    }
+    if (product.price !== line.unitPrice) repricedNames.push(product.name);
+    next.push({
+      ...line,
+      name: product.name,
+      packagingLabel: product.packagingLabel,
+      unitPrice: product.price,
+      image: { src: product.imageUrl ?? line.image.src, alt: product.name },
+    });
+  }
+  return { lines: next, repricedNames, removedNames };
+}

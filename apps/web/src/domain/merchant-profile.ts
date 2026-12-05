@@ -1,4 +1,5 @@
 import type { Media } from "@/src/domain/store-merchandising";
+import { parisClock } from "@/src/lib/paris-time";
 
 /**
  * The merchant's own storefront profile — distinct from `merchant.ts`'s
@@ -24,7 +25,8 @@ export interface MerchantStoreProfile {
   storeName: string;
   slogan?: string;
   address: MerchantStoreAddress;
-  openingHours: MerchantOpeningHours;
+  /** Null until the shop sets its hours — never a made-up default window. */
+  openingHours: MerchantOpeningHours | null;
   coverPhoto: Media;
   galleryPhotos: Media[];
 }
@@ -40,9 +42,9 @@ function formatHour(time: string): string {
   return minute === "00" ? `${hour}h` : `${hour}h${minute}`;
 }
 
-/** Minutes since local midnight, compared against `openingHours` — `now` is read as UTC wall-clock time, same convention as the rest of the merchant mock (see `MERCHANT_ORDERS_NOW`). */
+/** Minutes since Paris midnight, compared against `openingHours` (Paris wall-clock "HH:MM"). */
 export function getOpeningStatus(hours: MerchantOpeningHours, now: Date): OpeningStatus {
-  const nowMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const nowMinutes = parisClock(now).minutesOfDay;
   const [openHour, openMinute] = hours.opensAt.split(":").map(Number);
   const [closeHour, closeMinute] = hours.closesAt.split(":").map(Number);
   const opensAtMinutes = openHour * 60 + openMinute;

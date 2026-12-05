@@ -12,7 +12,7 @@ const meta = {
   tags: ["autodocs"],
   args: {
     userId: PROFILE_DETAILS.id,
-    security: ACCOUNT_SETTINGS.security,
+    security: ACCOUNT_SETTINGS,
     isSecurityLoading: false,
     isSecurityError: false,
   },

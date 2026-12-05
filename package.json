@@ -17,6 +17,9 @@
     "db:studio": "pnpm --filter @42markets/db run studio",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
+    "local-db:up": "./scripts/local-db.sh start",
+    "local-db:down": "./scripts/local-db.sh stop",
+    "local-db:status": "./scripts/local-db.sh status",
     "prepare": "husky"
   },
   "devDependencies": {
@@ -26,13 +29,5 @@
     "prettier": "^3.4.2",
     "turbo": "^2.11.13",
     "typescript": "^6.0.2"
-  },
-  "lint-staged": {
-    "*.{ts,tsx,js,jsx}": [
-      "eslint --fix"
-    ],
-    "*.{ts,tsx,js,jsx,json,md,css}": [
-      "prettier --write"
-    ]
   }
 }

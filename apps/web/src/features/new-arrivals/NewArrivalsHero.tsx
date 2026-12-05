@@ -22,16 +22,9 @@ export function NewArrivalsHero() {
             Nouveaux Arrivages du Terroir par Épicerie
           </h1>
           <p className="mt-2 text-sm text-ink-muted">
-            Fret aérien express, cargaisons maritimes fraîches et récoltes maraîchères de la semaine. Réservez les pépites rares en Click &amp;
-            Collect direct chez vos épiciers de quartier.
+            Les produits arrivés ces derniers jours dans les rayons de vos épiciers de quartier. Réservez-les en Click &amp; Collect avant
+            qu&apos;ils ne partent.
           </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-surface-subtle p-4">
-          <Icon name="timer" size={20} className="text-foreground-strong" decorative />
-          <div className="text-sm">
-            <p className="font-bold text-foreground-strong">Prochain vol fret Rungis / Afrique</p>
-            <p className="text-ink-muted">Samedi matin · 06h30 à Saint-Étienne</p>
-          </div>
         </div>
       </div>
     </div>

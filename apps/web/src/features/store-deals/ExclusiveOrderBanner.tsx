@@ -16,7 +16,7 @@ export function ExclusiveOrderBanner() {
           </Chip>
         </>
       }
-      description="Chaque panier est rattaché à une seule épicerie partenaire pour un retrait sans frais en 15 à 30 minutes, garanti frais et préparé avec soin."
+      description="Chaque panier est rattaché à une seule épicerie partenaire pour un retrait sans frais, payé sur place : en express aux heures d'ouverture, ou sur le créneau de votre choix."
       trailing={
         <>
           <MetaChip icon="clock" label={EXPRESS_PICKUP_CONFIG.etaRangeLabel} />

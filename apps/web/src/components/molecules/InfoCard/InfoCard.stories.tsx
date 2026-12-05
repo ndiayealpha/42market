@@ -15,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 export const WithImage: Story = {
   args: {
     imageSrc: "/login-info-thumbnail.jpg",
-    title: "Plus de 1 200 épices & trésors locaux",
+    title: "Épices & trésors des terroirs",
     description: "Retrait gratuit chez vos commerçants de quartier",
     trailingIcon: "store",
   },

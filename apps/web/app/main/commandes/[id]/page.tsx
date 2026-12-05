@@ -1,12 +1,12 @@
+import type { OrderDto } from "@42markets/contracts";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { OrderTrackingView } from "@/src/features/order-tracking/OrderTrackingView";
 import { verifySession } from "@/src/features/auth/server";
-import { DEMO_CLAIMABLE_ORDER_ID, DEMO_ORDER_OWNER_COOKIE } from "@/src/lib/constants";
+import { callBackend } from "@/src/lib/backend/authenticated-fetch";
 import { routes } from "@/src/lib/routing/routes";
-import { mockOrderTrackingRepository } from "@/src/services/order-tracking.repository";
+import { toFullOrder } from "@/src/services/order-mapping";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -28,18 +28,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function OrderTrackingPage({ params }: PageProps) {
   const { id } = await params;
-  const user = await verifySession(routes.main.orderDetail(id));
+  await verifySession(routes.main.orderDetail(id));
 
-  const order = await mockOrderTrackingRepository.getOrderById(id);
-  // The in-memory `ownerUserId` doesn't reliably reflect a claim made via
-  // `/api/checkout/claim-order` (see that route's own doc comment) — the
-  // cookie it sets is the real source of truth for who most recently
-  // completed the demo checkout for this one claimable order.
-  const claimedOwnerId = id === DEMO_CLAIMABLE_ORDER_ID ? (await cookies()).get(DEMO_ORDER_OWNER_COOKIE)?.value : undefined;
-  const isOwner = order != null && (order.ownerUserId === user.id || claimedOwnerId === user.id);
-  if (!order || !isOwner) {
+  // Ownership is enforced by the backend itself (404 for anyone but the
+  // order's own creator — see apps/api's OrdersService) — nothing to
+  // re-check here, `callBackend` always calls it as the current session's
+  // own user, never an id supplied by the client.
+  const response = await callBackend(`/api/v1/orders/${encodeURIComponent(id)}`);
+  if (!response || !response.ok) {
     notFound();
   }
+  const json: { data: OrderDto } = await response.json();
+  const order = await toFullOrder(json.data);
 
   return <OrderTrackingView initialOrder={order} />;
 }

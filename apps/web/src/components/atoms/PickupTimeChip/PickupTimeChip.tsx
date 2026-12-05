@@ -11,7 +11,7 @@ export interface PickupTimeChipProps {
   className?: string;
 }
 
-/** A pale pill with a leading dot — "Retrait 15 min" / "Retrait en 2h". Distinct from `Chip` (solid fill, no dot) and `Badge` (closed color enum). Nothing like it existed before (Phase 0 audit). */
+/** A pale pill with a leading dot — "Retrait 15 min" / "Express en 15 min". Distinct from `Chip` (solid fill, no dot) and `Badge` (closed color enum). Nothing like it existed before (Phase 0 audit). */
 export function PickupTimeChip({ label, tone = "success", className = "" }: PickupTimeChipProps) {
   const classes = TONE_CLASSES[tone];
   return (

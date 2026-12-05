@@ -1,0 +1,194 @@
+"use client";
+
+import type { AdminApplicationDto, MerchantApplicationStatusDto } from "@42markets/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { Button } from "@/src/components/atoms/Button/Button";
+import { Card } from "@/src/components/atoms/Card/Card";
+import { Chip } from "@/src/components/atoms/Chip/Chip";
+import { Dialog } from "@/src/components/molecules/Dialog/Dialog";
+import { FormField } from "@/src/components/molecules/FormField/FormField";
+import { FormTextareaField } from "@/src/components/molecules/FormTextareaField/FormTextareaField";
+import { MERCHANT_SERVICE_LABELS, MERCHANT_SPECIALTY_LABELS, type MerchantService, type MerchantSpecialty } from "@/src/domain/merchant";
+import { adminApi, AdminApiError } from "@/src/lib/backend/admin-api";
+import { formatLongDate } from "@/src/lib/format";
+import { routes } from "@/src/lib/routing/routes";
+import { useToast } from "@/src/providers/toast-provider";
+
+const STATUS_TABS: Array<{ status: MerchantApplicationStatusDto; label: string }> = [
+  { status: "PENDING", label: "À vérifier" },
+  { status: "APPROVED", label: "Acceptées" },
+  { status: "REJECTED", label: "Refusées" },
+];
+
+/** The team's checklist before putting a shop online: identity (SIRET, Kbis), address (geocoded), contact. */
+export function AdminApplicationsView() {
+  const [status, setStatus] = useState<MerchantApplicationStatusDto>("PENDING");
+  const applications = useQuery({
+    queryKey: ["admin", "applications", status],
+    queryFn: async () => (await adminApi<{ applications: AdminApplicationDto[] }>(`applications?status=${status}`)).applications,
+  });
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="font-heading text-2xl font-extrabold text-foreground-strong">Demandes d&apos;ouverture</h1>
+      <div role="tablist" aria-label="Statut" className="flex gap-2">
+        {STATUS_TABS.map((tab) => (
+          <button
+            key={tab.status}
+            type="button"
+            role="tab"
+            aria-selected={tab.status === status}
+            onClick={() => setStatus(tab.status)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${tab.status === status ? "bg-foreground-strong text-white" : "bg-catalog-chip text-foreground"}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {applications.isLoading && <p className="text-sm text-muted-foreground">Chargement…</p>}
+      {applications.isError && <p role="alert" className="text-sm text-danger">Impossible de charger les demandes.</p>}
+      {applications.data?.length === 0 && <p className="text-sm text-muted-foreground">Aucune demande ici.</p>}
+      {applications.data?.map((application) => <ApplicationCard key={application.id} application={application} />)}
+    </div>
+  );
+}
+
+function ApplicationCard({ application }: { application: AdminApplicationDto }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [needsCoordinates, setNeedsCoordinates] = useState(false);
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState<string>();
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin"] });
+  const approve = useMutation({
+    mutationFn: (body: { latitude?: number; longitude?: number }) => adminApi<AdminApplicationDto>(`applications/${application.id}/approve`, { method: "POST", body }),
+    onSuccess: () => {
+      toast.show(`« ${application.shop.name} » est en ligne. Le gérant a été prévenu par e-mail.`, "success");
+      refresh();
+    },
+    onError: (error) => {
+      if (error instanceof AdminApiError && error.code === "GEOCODING_FAILED") setNeedsCoordinates(true);
+      toast.show(error.message, "error");
+    },
+  });
+  const reject = useMutation({
+    mutationFn: () => adminApi<AdminApplicationDto>(`applications/${application.id}/reject`, { method: "POST", body: { reason } }),
+    onSuccess: () => {
+      setIsRejecting(false);
+      toast.show("Demande refusée. Le gérant a reçu le motif par e-mail.", "success");
+      refresh();
+    },
+    onError: (error) => {
+      if (error instanceof AdminApiError) setReasonError(error.fieldErrors.find((fieldError) => fieldError.field === "reason")?.message ?? error.message);
+    },
+  });
+
+  const { shop } = application;
+  const address = [shop.street, [shop.postalCode, shop.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const specialties = application.specialties.map((value) => MERCHANT_SPECIALTY_LABELS[value as MerchantSpecialty] ?? value);
+  const services = application.services.map((value) => MERCHANT_SERVICE_LABELS[value as MerchantService] ?? value);
+
+  return (
+    <Card variant="elevated" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-heading text-lg font-bold text-foreground-strong">{shop.name}</h2>
+          <p className="text-sm text-muted-foreground">{address}</p>
+        </div>
+        <span className="text-xs text-muted-foreground">Reçue le {formatLongDate(application.createdAtIso)}</span>
+      </div>
+
+      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <Row label="Gérant" value={application.managerName} />
+        <Row label="SIRET" value={application.siret} />
+        <Row label="E-mail" value={application.email} />
+        <Row label="Téléphone" value={application.phone} />
+        <Row label="Références estimées" value={String(application.estimatedReferenceCount)} />
+        <Row label="Spécialités" value={specialties.join(", ") || "—"} />
+        {services.length > 0 && <Row label="Services" value={services.join(", ")} />}
+      </dl>
+
+      <p className="text-sm">
+        {application.hasKbisFile ? (
+          <a href={routes.admin.kbis(application.id)} target="_blank" rel="noreferrer" className="font-semibold text-foreground-strong underline underline-offset-2">
+            Ouvrir le Kbis ({application.kbisFileName})
+          </a>
+        ) : (
+          <span className="text-muted-foreground">Kbis non transmis (demande antérieure à l&apos;envoi de fichiers) : « {application.kbisFileName} ». Demandez-le par e-mail.</span>
+        )}
+      </p>
+
+      {application.status === "REJECTED" && application.rejectionReason && <p className="text-sm text-danger">Motif du refus : {application.rejectionReason}</p>}
+      {application.status === "APPROVED" && (
+        <Chip tone="success" size="xs">
+          En ligne{application.reviewedAtIso ? ` depuis le ${formatLongDate(application.reviewedAtIso)}` : ""}
+        </Chip>
+      )}
+
+      {application.status === "PENDING" && (
+        <>
+          {needsCoordinates && (
+            <div className="grid gap-x-4 rounded-xl bg-catalog-chip p-3 sm:grid-cols-2">
+              <p className="mb-2 text-sm text-foreground-strong sm:col-span-2">
+                Adresse introuvable dans la Base Adresse Nationale. Vérifiez-la avec le gérant, ou indiquez la position de l&apos;épicerie (clic droit sur une carte → coordonnées).
+              </p>
+              <FormField label="Latitude" inputMode="decimal" placeholder="45.4397" value={latitude} onChange={(event) => setLatitude(event.target.value)} />
+              <FormField label="Longitude" inputMode="decimal" placeholder="4.3872" value={longitude} onChange={(event) => setLongitude(event.target.value)} />
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary-md"
+              disabled={approve.isPending}
+              onClick={() =>
+                approve.mutate(
+                  needsCoordinates && latitude && longitude ? { latitude: Number(latitude.replace(",", ".")), longitude: Number(longitude.replace(",", ".")) } : {}
+                )
+              }
+            >
+              {approve.isPending ? "Mise en ligne…" : "Accepter et mettre en ligne"}
+            </Button>
+            <Button variant="soft" onClick={() => setIsRejecting(true)}>
+              Refuser
+            </Button>
+          </div>
+        </>
+      )}
+
+      <Dialog open={isRejecting} onClose={() => setIsRejecting(false)} title={`Refuser « ${shop.name} » ?`}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setReasonError(undefined);
+            reject.mutate();
+          }}
+        >
+          <FormTextareaField label="Motif (envoyé au gérant)" value={reason} onChange={(event) => setReason(event.target.value)} error={reasonError} rows={4} />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="soft" onClick={() => setIsRejecting(false)}>
+              Annuler
+            </Button>
+            <Button type="submit" variant="primary-md" disabled={reject.isPending || !reason.trim()}>
+              {reject.isPending ? "Envoi…" : "Refuser la demande"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </Card>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="shrink-0 text-muted-foreground">{label} :</dt>
+      <dd className="min-w-0 break-words font-medium text-foreground-strong">{value}</dd>
+    </div>
+  );
+}

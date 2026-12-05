@@ -46,7 +46,7 @@ export function parseStoreListingToggle(value: string | string[] | undefined): b
 
 /** Distinct neighborhoods across every store, sorted for a stable `<select>` order. */
 export function getStoreNeighborhoods(stores: Store[]): string[] {
-  return Array.from(new Set(stores.map((store) => store.neighborhood))).sort((a, b) => a.localeCompare(b, "fr"));
+  return Array.from(new Set(stores.map((store) => store.neighborhood).filter(Boolean))).sort((a, b) => a.localeCompare(b, "fr"));
 }
 
 export function filterStores(stores: Store[], filters: StoreListingFilters): Store[] {

@@ -1,6 +1,7 @@
 import { Eyebrow } from "@/src/components/layout/Eyebrow/Eyebrow";
 
 import { ClickCollectCard } from "./ClickCollectCard";
+import { EXPRESS_LABEL } from "@/src/domain/pickup-promise";
 
 export function ClickCollectSection() {
   return (
@@ -11,7 +12,7 @@ export function ClickCollectSection() {
 
       <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
         <ClickCollectCard
-          badgeLabel="Prêt en 15 à 30 min"
+          badgeLabel={EXPRESS_LABEL}
           title="Préparation Express & Soignée"
           description="Commandez en quelques clics. L'artisan épicier prépare avec soin vos cagettes étiquetées avec les meilleurs tubercules et condiments du jour."
           bullets={["0€ de frais de retrait au comptoir", "Cagettes ventilées pour feuilles fraîches & bananes"]}

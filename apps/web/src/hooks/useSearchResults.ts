@@ -3,21 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 
 import type { SearchFiltersState } from "@/src/domain/search";
-import { mockSearchRepository } from "@/src/services/search.repository";
+import { searchRepository } from "@/src/services/search.repository";
 
 /** Thin `useQuery` wrapper, same shape as the rest of the repo's data hooks — key includes every filter so a new URL state always refetches. */
 export function useSearchResults(query: string, filters: SearchFiltersState) {
   const result = useQuery({
-    queryKey: [
-      "search",
-      query,
-      filters.pickupWithin2h,
-      filters.promoOnly,
-      filters.bulkOnly,
-      filters.storeSlug,
-      filters.sort,
-    ],
-    queryFn: () => mockSearchRepository.search(query, filters),
+    queryKey: ["search", query, filters.promoOnly, filters.storeSlug, filters.sort],
+    queryFn: () => searchRepository.search(query, filters),
   });
 
   return {

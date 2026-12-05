@@ -4,7 +4,7 @@ import { parseMinDiscountPercent } from "@/src/domain/store-deals";
 import { getCurrentUser } from "@/src/features/auth/server";
 import { StoreDealsView } from "@/src/features/store-deals/StoreDealsView";
 import { routes } from "@/src/lib/routing/routes";
-import { mockProfileRepository } from "@/src/services/profile.repository";
+import { getAccountProfile } from "@/src/services/account-profile.server";
 
 export const metadata: Metadata = {
   title: "Bons plans par épiceries | 42 Markets",
@@ -20,7 +20,7 @@ interface PageProps {
 export default async function BonsPlansPage({ searchParams }: PageProps) {
   const { remise } = await searchParams;
   const user = await getCurrentUser();
-  const profile = user ? await mockProfileRepository.getProfile(user.id) : null;
+  const profile = user ? await getAccountProfile(user.id) : null;
 
   return (
     <StoreDealsView

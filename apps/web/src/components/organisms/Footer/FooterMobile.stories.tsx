@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
 
 import { FooterMobile } from "./FooterMobile";
 
@@ -8,7 +7,7 @@ const meta = {
   component: FooterMobile,
   tags: ["autodocs"],
   parameters: { layout: "fullscreen" },
-  args: { year: 2026, onSubscribe: fn() },
+  args: { year: 2026 },
   render: (args) => (
     <div style={{ width: 390 }}>
       <FooterMobile {...args} />

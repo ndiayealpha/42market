@@ -3,7 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 import type { CatalogScope, CatalogSortOption } from "@/src/domain/catalog";
-import { mockStoreCatalogRepository } from "@/src/services/store-catalog.repository";
+import { storeCatalogRepository } from "@/src/services/store-catalog.repository";
 
 function scopeKey(scope: CatalogScope): string {
   return scope.type === "all" ? "all" : `rayon:${scope.slug}`;
@@ -12,7 +12,7 @@ function scopeKey(scope: CatalogScope): string {
 export function useCatalogProducts(storeSlug: string, scope: CatalogScope, sort: CatalogSortOption) {
   const query = useInfiniteQuery({
     queryKey: ["catalog", "products", storeSlug, scopeKey(scope), sort],
-    queryFn: ({ pageParam }) => mockStoreCatalogRepository.getProducts(storeSlug, scope, sort, pageParam),
+    queryFn: ({ pageParam }) => storeCatalogRepository.getProducts(storeSlug, scope, sort, pageParam),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
       const loaded = lastPage.page * lastPage.pageSize;

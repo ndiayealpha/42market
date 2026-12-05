@@ -14,9 +14,7 @@ import {
   getRibbonLabel,
   type GroupPreorderCampaign,
 } from "@/src/domain/group-preorder";
-import { useReserveGroupPreorder } from "@/src/hooks/useReserveGroupPreorder";
 import { formatPrice, formatShortDay } from "@/src/lib/format";
-import { useToast } from "@/src/providers/toast-provider";
 
 export interface GroupPreorderCampaignCardProps {
   campaign: GroupPreorderCampaign;
@@ -24,18 +22,10 @@ export interface GroupPreorderCampaignCardProps {
 }
 
 export function GroupPreorderCampaignCard({ campaign, now }: GroupPreorderCampaignCardProps) {
-  const reserve = useReserveGroupPreorder();
-  const toast = useToast();
 
   const fillPercent = getFillPercent(campaign);
   const progress = getProgressState(campaign, now);
   const unitPrice = getCampaignUnitPrice(campaign);
-
-  function handleReserve() {
-    reserve.mutate(campaign.id, {
-      onSuccess: () => toast.show(`Précommande enregistrée pour « ${campaign.title} ».`, "success"),
-    });
-  }
 
   return (
     <Card variant="elevated" className="flex h-full flex-col gap-3 overflow-hidden !p-0">
@@ -103,13 +93,9 @@ export function GroupPreorderCampaignCard({ campaign, now }: GroupPreorderCampai
               {formatPrice(unitPrice)}/{campaign.packagingUnit}
             </span>
           </p>
-          <Button
-            variant="primary-lg"
-            onClick={handleReserve}
-            disabled={reserve.isPending}
-            aria-label={`Précommander ${campaign.title} pour ${formatPrice(campaign.price)}`}
-          >
-            🛍 Précommander ({formatPrice(campaign.price)})
+          {/* Reservations aren't stored anywhere yet — no button pretending they are. */}
+          <Button variant="primary-lg" disabled aria-label={`Précommande de ${campaign.title} bientôt disponible`}>
+            Précommande bientôt disponible
           </Button>
         </div>
       </div>

@@ -1,50 +1,34 @@
 import type { PickupDay } from "@/src/domain/checkout";
 import type { StoreDetail, Weekday } from "@/src/domain/store-detail";
 import { formatShortDay } from "@/src/lib/format";
+import { parisClock } from "@/src/lib/paris-time";
 
 const WEEKDAYS: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-function weekdayOf(date: Date): Weekday {
-  return WEEKDAYS[(date.getUTCDay() + 6) % 7];
+/** Weekday of a calendar date ("YYYY-MM-DD") — a date has no timezone, so UTC arithmetic on it is exact. */
+function weekdayOf(dateIso: string): Weekday {
+  return WEEKDAYS[(new Date(`${dateIso}T12:00:00Z`).getUTCDay() + 6) % 7];
 }
 
-function addUtcDays(date: Date, days: number): Date {
-  const next = new Date(date);
+function addDays(dateIso: string, days: number): string {
+  const next = new Date(`${dateIso}T12:00:00Z`);
   next.setUTCDate(next.getUTCDate() + days);
-  return next;
-}
-
-function toDateIso(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return next.toISOString().slice(0, 10);
 }
 
 /**
- * Today + the next 2 days the store actually opens. LoirIvoire's
- * `openingHours` has no "sun" entry, so Sundays are skipped automatically —
- * nothing Sunday-specific is hardcoded here; any other closed weekday
- * would be skipped the same way. Calendar days are read off `now`'s UTC
- * components (same convention every other formatter in `src/lib/format.ts`
- * already uses), not a true Europe/Paris wall-clock date — close enough
- * for a demo, a documented trim rather than pulling in a timezone library.
+ * Today (Paris calendar day) + the next 2 days the store actually opens.
+ * A weekday with no `openingHours` entry (e.g. LoirIvoire's Sunday) is
+ * skipped — nothing Sunday-specific is hardcoded here.
  */
 export function buildPickupDays(now: Date, openingHours: StoreDetail["openingHours"]): PickupDay[] {
   const days: PickupDay[] = [];
-  let cursor = now;
-  let dayOffset = 0;
-  while (days.length < 3 && dayOffset < 14) {
-    const weekday = weekdayOf(cursor);
-    if (openingHours[weekday]) {
-      const isToday = dayOffset === 0;
-      const dateIso = toDateIso(cursor);
-      days.push({
-        dateIso,
-        label: isToday ? "Aujourd'hui" : formatShortDay(dateIso),
-        isToday,
-        isClosed: false,
-      });
-    }
-    cursor = addUtcDays(cursor, 1);
-    dayOffset += 1;
+  const todayIso = parisClock(now).dateIso;
+  for (let dayOffset = 0; days.length < 3 && dayOffset < 14; dayOffset += 1) {
+    const dateIso = addDays(todayIso, dayOffset);
+    if (!openingHours[weekdayOf(dateIso)]) continue;
+    const isToday = dayOffset === 0;
+    days.push({ dateIso, label: isToday ? "Aujourd'hui" : formatShortDay(dateIso), isToday, isClosed: false });
   }
   return days;
 }
@@ -71,7 +55,7 @@ export interface DayWindow {
 
 /** The store's opening window for one `PickupDay`, as ISO instants with their Paris offset — `null` when that weekday has no hours (defensive; `buildPickupDays` never returns a closed day). */
 export function buildDayWindow(day: PickupDay, openingHours: StoreDetail["openingHours"]): DayWindow | null {
-  const weekday = weekdayOf(new Date(`${day.dateIso}T00:00:00Z`));
+  const weekday = weekdayOf(day.dateIso);
   const hours = openingHours[weekday];
   if (!hours) return null;
   return { openIso: isoAt(day.dateIso, hours.open), closeIso: isoAt(day.dateIso, hours.close) };

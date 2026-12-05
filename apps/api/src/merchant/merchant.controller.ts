@@ -1,0 +1,191 @@
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UploadedFile, UseFilters, UseGuards, UseInterceptors } from "@nestjs/common";
+import {
+  IMAGE_UPLOAD_RULES,
+  type CreateMerchantStockItemRequest,
+  createMerchantStockItemSchema,
+  merchantActivityQuerySchema,
+  type MerchantOrdersQuery,
+  type MerchantStockQuery,
+  merchantStockQuerySchema,
+  merchantOrdersQuerySchema,
+  type UpdateMerchantOrderItemRequest,
+  updateMerchantOrderItemSchema,
+  type UpdateMerchantOrderRequest,
+  updateMerchantOrderSchema,
+  type UpdateMerchantProfileRequest,
+  updateMerchantProfileSchema,
+  type UpdateMerchantStockItemRequest,
+  updateMerchantStockItemSchema,
+} from "@42markets/contracts";
+
+import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
+import type { AccessTokenPayload } from "../auth/token.service.js";
+import { AppExceptionFilter } from "../common/app-exception.filter.js";
+import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
+import { fileInterceptor } from "../storage/uploads.controller.js";
+import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
+import { MerchantOrdersService } from "./merchant-orders.service.js";
+import { MerchantProfileService } from "./merchant-profile.service.js";
+import { MerchantStockService } from "./merchant-stock.service.js";
+import { CurrentShop, RequireShopPermission, type ShopAccess, ShopAccessGuard } from "./shop-access.js";
+
+/** The signed-in user's own memberships — no shop id needed, so no ShopAccessGuard. */
+@Controller("api/v1/me")
+@UseFilters(AppExceptionFilter)
+@UseGuards(JwtAuthGuard)
+export class MeController {
+  constructor(private readonly profiles: MerchantProfileService) {}
+
+  @Get("shops")
+  async myShops(@CurrentUser() user: AccessTokenPayload) {
+    const shops = await this.profiles.listMyShops(user.sub);
+    return { success: true, message: "OK", data: { shops } };
+  }
+}
+
+/**
+ * The merchant back-office. Handlers only parse input and delegate: every
+ * rule (membership, permissions, transitions, shop scoping) lives in
+ * ShopAccessGuard and the services.
+ */
+@Controller("api/v1/merchant/shops/:shopId")
+@UseFilters(AppExceptionFilter)
+@UseGuards(JwtAuthGuard, ShopAccessGuard)
+export class MerchantController {
+  constructor(
+    private readonly profiles: MerchantProfileService,
+    private readonly stock: MerchantStockService,
+    private readonly orders: MerchantOrdersService,
+    private readonly uploads: UploadsService
+  ) {}
+
+  @Get("aisles")
+  @RequireShopPermission("stock:read")
+  async aisles(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "OK", data: { aisles: await this.stock.listAisles(access) } };
+  }
+
+  // ── Photos ──
+  /** A product, cover or gallery photo: returns the URL to put in the product / profile. */
+  @Post("images")
+  @RequireShopPermission("stock:write")
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(fileInterceptor(IMAGE_UPLOAD_RULES.maxBytes))
+  async uploadImage(@CurrentShop() access: ShopAccess, @UploadedFile() file?: UploadedFileLike) {
+    return { success: true, message: "Photo envoyée.", data: await this.uploads.saveShopImage(access.shopId, file) };
+  }
+
+  // ── Profile ──
+  @Get("profile")
+  @RequireShopPermission("profile:read")
+  async getProfile(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "OK", data: await this.profiles.get(access) };
+  }
+
+  @Patch("profile")
+  @RequireShopPermission("profile:write")
+  async updateProfile(@CurrentShop() access: ShopAccess, @Body(new ZodValidationPipe(updateMerchantProfileSchema)) body: UpdateMerchantProfileRequest) {
+    return { success: true, message: "Profil enregistré.", data: await this.profiles.update(access, body) };
+  }
+
+  // ── Stock ──
+  @Get("products")
+  @RequireShopPermission("stock:read")
+  async listProducts(@CurrentShop() access: ShopAccess, @Query(new ZodValidationPipe(merchantStockQuerySchema)) query: MerchantStockQuery) {
+    return { success: true, message: "OK", data: await this.stock.list(access, query) };
+  }
+
+  @Post("products")
+  @RequireShopPermission("stock:write")
+  @HttpCode(HttpStatus.CREATED)
+  async createProduct(@CurrentShop() access: ShopAccess, @Body(new ZodValidationPipe(createMerchantStockItemSchema)) body: CreateMerchantStockItemRequest) {
+    return { success: true, message: "Produit créé.", data: await this.stock.create(access, body) };
+  }
+
+  @Get("anti-gaspi")
+  @RequireShopPermission("stock:read")
+  async antiGaspi(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "OK", data: await this.stock.antiGaspiSummary(access) };
+  }
+
+  /** Notifies the shop's followers (in the app) about its short-dated products on sale — once per 24 h. */
+  @Post("anti-gaspi/alert")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("stock:write")
+  async sendFlashAlert(@CurrentShop() access: ShopAccess) {
+    const data = await this.stock.sendFlashAlert(access);
+    return { success: true, message: data.notifiedCount > 0 ? `${data.notifiedCount} client(s) alerté(s).` : "Aucun client ne suit encore votre épicerie.", data };
+  }
+
+  @Get("products/:productId")
+  @RequireShopPermission("stock:read")
+  async getProduct(@CurrentShop() access: ShopAccess, @Param("productId") productId: string) {
+    return { success: true, message: "OK", data: await this.stock.get(access, productId) };
+  }
+
+  @Patch("products/:productId")
+  @RequireShopPermission("stock:write")
+  async updateProduct(
+    @CurrentShop() access: ShopAccess,
+    @Param("productId") productId: string,
+    @Body(new ZodValidationPipe(updateMerchantStockItemSchema)) body: UpdateMerchantStockItemRequest
+  ) {
+    return { success: true, message: "Produit mis à jour.", data: await this.stock.update(access, productId, body) };
+  }
+
+  @Delete("products/:productId")
+  @RequireShopPermission("stock:write")
+  async deleteProduct(@CurrentShop() access: ShopAccess, @Param("productId") productId: string) {
+    await this.stock.remove(access, productId);
+    return { success: true, message: "Produit supprimé.", data: {} };
+  }
+
+  // ── Orders ──
+  @Get("orders")
+  @RequireShopPermission("orders:manage")
+  async listOrders(@CurrentShop() access: ShopAccess, @Query(new ZodValidationPipe(merchantOrdersQuerySchema)) query: MerchantOrdersQuery) {
+    return { success: true, message: "OK", data: await this.orders.list(access, query) };
+  }
+
+  /** New orders / customer cancellations since `since` — polled by the open back-office to alert the team. */
+  @Get("activity")
+  @RequireShopPermission("orders:manage")
+  async activity(@CurrentShop() access: ShopAccess, @Query(new ZodValidationPipe(merchantActivityQuerySchema)) query: { since?: string }) {
+    return { success: true, message: "OK", data: await this.orders.activity(access, query.since) };
+  }
+
+  /** Dashboard figures (order counts per chip, today's revenue, low-stock count). */
+  @Get("stats")
+  @RequireShopPermission("orders:manage")
+  async stats(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "OK", data: await this.orders.stats(access) };
+  }
+
+  @Get("orders/:orderId")
+  @RequireShopPermission("orders:manage")
+  async getOrder(@CurrentShop() access: ShopAccess, @Param("orderId") orderId: string) {
+    return { success: true, message: "OK", data: await this.orders.get(access, orderId) };
+  }
+
+  @Patch("orders/:orderId")
+  @RequireShopPermission("orders:manage")
+  async updateOrder(
+    @CurrentShop() access: ShopAccess,
+    @Param("orderId") orderId: string,
+    @Body(new ZodValidationPipe(updateMerchantOrderSchema)) body: UpdateMerchantOrderRequest
+  ) {
+    return { success: true, message: "Commande mise à jour.", data: await this.orders.update(access, orderId, body) };
+  }
+
+  @Patch("orders/:orderId/items/:itemId")
+  @RequireShopPermission("orders:manage")
+  async updateOrderItem(
+    @CurrentShop() access: ShopAccess,
+    @Param("orderId") orderId: string,
+    @Param("itemId") itemId: string,
+    @Body(new ZodValidationPipe(updateMerchantOrderItemSchema)) body: UpdateMerchantOrderItemRequest
+  ) {
+    return { success: true, message: "Article mis à jour.", data: await this.orders.updateItem(access, orderId, itemId, body) };
+  }
+}

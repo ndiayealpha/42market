@@ -43,7 +43,7 @@ export const Signup: Story = {
     title: "Rejoignez le marché des terroirs authentiques.",
     tagline: "Explorez une sélection rigoureuse de produits frais, rares et locaux. L'authenticité du marché, réinventée.",
     imageSrc: "/signup-visual.png",
-    imageAlt: "Mariam, commerçante partenaire, choisissant des mangues fraîches dans son épicerie",
+    imageAlt: "Une commerçante choisissant des mangues fraîches dans son épicerie",
     testimonial: {
       quote:
         "Grâce à 42 Markets je retrouve enfin les produits de mon enfance, livrés par de vrais commerçants du quartier.",

@@ -4,7 +4,7 @@ export default {
   extensionsToTreatAsEsm: [".ts"],
   testEnvironment: "node",
   rootDir: ".",
-  testMatch: ["<rootDir>/test/**/*.e2e-spec.ts"],
+  testMatch: ["<rootDir>/test/**/*.spec.ts", "<rootDir>/test/**/*.e2e-spec.ts"],
   setupFiles: ["<rootDir>/test/jest.setup.mjs"],
   // ts-jest/ESM needs the `.js` specifiers Node requires at runtime stripped
   // back to extensionless before Jest's own resolver looks them up.

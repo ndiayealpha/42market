@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { NotificationPreferences } from "@/src/domain/account-settings";
-import { mockAccountSettingsRepository } from "@/src/services/account-settings.repository";
+import { accountSettingsRepository } from "@/src/services/account-settings.repository";
 import { useToast } from "@/src/providers/toast-provider";
 
 function notificationPreferencesKey(userId: string) {
@@ -13,7 +13,7 @@ function notificationPreferencesKey(userId: string) {
 export function useNotificationPreferences(userId: string) {
   const query = useQuery({
     queryKey: notificationPreferencesKey(userId),
-    queryFn: () => mockAccountSettingsRepository.getNotificationPreferences(userId),
+    queryFn: () => accountSettingsRepository.getNotificationPreferences(userId),
   });
   return { preferences: query.data ?? null, isLoading: query.isPending, isError: query.isError };
 }
@@ -26,7 +26,7 @@ export function useToggleNotificationPreference(userId: string) {
 
   return useMutation({
     mutationFn: (preferences: NotificationPreferences) =>
-      mockAccountSettingsRepository.updateNotificationPreferences(userId, preferences),
+      accountSettingsRepository.updateNotificationPreferences(userId, preferences),
     onMutate: async (preferences) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<NotificationPreferences>(key);

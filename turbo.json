@@ -18,6 +18,9 @@
     },
     "test": {
       "dependsOn": ["^build"]
+    },
+    "@42markets/db#typecheck": {
+      "dependsOn": ["^build", "@42markets/db#build"]
     }
   }
 }

@@ -10,7 +10,6 @@ import { RecipeDetailTemplate } from "./RecipeDetailTemplate";
 
 export interface RecipeDetailViewProps {
   slug: string;
-  now: Date;
 }
 
 function RecipeDetailSkeleton() {
@@ -22,14 +21,31 @@ function RecipeDetailSkeleton() {
   );
 }
 
-/** Mirrors `ProductDetailView`'s shape: the page.tsx already validated/404'd server-side for SEO — this re-fetches client-side for the query-cache-backed interactivity (favorites join, etc). */
-export function RecipeDetailView({ slug, now }: RecipeDetailViewProps) {
+/** Related recipes are picked from the latest published ones (same region first). */
+const RELATED_POOL_SIZE = 24;
+
+/** Mirrors `ProductDetailView`'s shape: the page.tsx already validated/404'd server-side for SEO — this re-fetches client-side for live stock/prices on the ingredients and the favorites join. */
+export function RecipeDetailView({ slug }: RecipeDetailViewProps) {
   const { recipe, isLoading, isError, refetch } = useRecipe(slug);
-  const { recipes: allRecipes } = useRecipes();
+  const related = useRecipes({ limit: RELATED_POOL_SIZE });
+  const totalRecipeCount =
+    related.regionCounts.find((entry) => entry.region === "all")?.count ??
+    related.totalCount;
 
   return (
-    <AsyncSection isLoading={isLoading} isError={isError} onRetry={refetch} skeleton={<RecipeDetailSkeleton />}>
-      {recipe && <RecipeDetailTemplate recipe={recipe} allRecipes={allRecipes} now={now} />}
+    <AsyncSection
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={refetch}
+      skeleton={<RecipeDetailSkeleton />}
+    >
+      {recipe && (
+        <RecipeDetailTemplate
+          recipe={recipe}
+          relatedRecipes={related.recipes}
+          totalRecipeCount={totalRecipeCount}
+        />
+      )}
     </AsyncSection>
   );
 }

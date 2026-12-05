@@ -12,13 +12,14 @@ export interface PickupPassCardProps {
 }
 
 const STATUS_MESSAGE: Partial<Record<FullOrder["status"], string>> = {
-  completed: "Cette commande a déjà été retirée — le QR code et le PIN ne sont plus valables.",
-  cancelled: "Cette commande a été annulée — aucun retrait n'est possible.",
+  COMPLETED: "Cette commande a déjà été retirée — le QR code et le PIN ne sont plus valables.",
+  CANCELLED: "Cette commande a été annulée — aucun retrait n'est possible.",
+  AWAITING_PAYMENT: "Votre QR code et votre PIN apparaîtront ici une fois le paiement par carte confirmé.",
 };
 
-/** S2 — the Click & Collect pass: reassurance tiles on the left, the live QR/PIN (or a status message once terminal) on the right. QR/PIN only shown while "preparing"/"ready" (rule: jamais un QR obsolète). */
+/** S2 — the Click & Collect pass: reassurance tiles on the left, the live QR/PIN (or a status message once terminal) on the right. QR/PIN only shown while PREPARING/READY (rule: jamais un QR obsolète). */
 export function PickupPassCard({ order, now }: PickupPassCardProps) {
-  const showPass = order.status === "preparing" || order.status === "ready";
+  const showPass = order.status === "PREPARING" || order.status === "READY";
 
   return (
     <Card variant="elevated">
@@ -39,8 +40,12 @@ export function PickupPassCard({ order, now }: PickupPassCardProps) {
             <p className="mt-1 text-sm text-muted-foreground">Présentez votre QR code ou votre PIN en caisse pour récupérer votre commande.</p>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            <InfoTile icon="shield" title="Chaîne du froid 100% préservée" subtitle="Casier réfrigéré 3°C" layout="tile" />
-            <InfoTile icon="zap" title="Retrait sans file d'attente" subtitle="File coupe-file Click & Collect" layout="tile" />
+            {order.payment.method === "online" ? (
+              <InfoTile icon="shield" title="Carte autorisée" subtitle="Débitée au retrait du montant réel" layout="tile" />
+            ) : (
+              <InfoTile icon="shield" title="Paiement au retrait" subtitle="Rien n'est débité en ligne" layout="tile" />
+            )}
+            <InfoTile icon="zap" title="Retrait gratuit" subtitle="Aucun frais de service" layout="tile" />
           </div>
         </div>
         <div className="flex items-center justify-center">

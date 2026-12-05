@@ -11,4 +11,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+/** Example handles only (the real accounts are still to be provided). */
+export const Default: Story = {
+  args: {
+    links: [
+      { label: "Instagram", href: "https://instagram.com/exemple", icon: "instagram" },
+      { label: "Facebook", href: "https://facebook.com/exemple", icon: "facebook" },
+    ],
+  },
+};

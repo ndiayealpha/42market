@@ -24,15 +24,15 @@ export function LoyaltyBanner({ ctaHref }: LoyaltyBannerProps) {
           Programme fidélité 42 Markets
         </Chip>
         <h2 className="mt-3 font-heading text-2xl font-extrabold text-white sm:text-[32px]">
-          Cumulez {LOYALTY_PROGRAM_CONFIG.cashbackPercent}% en cagnotte à chaque commande
+          {LOYALTY_PROGRAM_CONFIG.pointsPerEuro} point par euro, à chaque commande retirée
         </h2>
         <p className="mt-1 text-sm text-white/80">
-          Valable auprès de toutes les épiceries exotiques et indépendantes de votre agglomération. Débloquez vos bons d&apos;achat dès{" "}
-          {LOYALTY_PROGRAM_CONFIG.voucherThresholdAmount}€ cumulés.
+          Vos points s&apos;accumulent automatiquement sur votre compte, dans toutes les épiceries partenaires. Dès{" "}
+          {LOYALTY_PROGRAM_CONFIG.vipThresholdPoints} points, votre profil passe au statut VIP.
         </p>
       </div>
       <BannerCta href={ctaHref} className="shrink-0 self-start sm:self-center">
-        Activer ma carte fidélité
+        Voir mes points
       </BannerCta>
     </BannerSurface>
   );

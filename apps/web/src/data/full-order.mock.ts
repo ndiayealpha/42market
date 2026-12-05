@@ -19,9 +19,8 @@ const REFERENCE_STORE: FullOrder["store"] = {
   name: "LoirIvoire",
   street: "32 rue des docteurs Charcot",
   city: "42000 Saint-Étienne",
-  counterInfo: "Comptoir retrait prioritaire",
   phone: "04 77 32 19 80",
-  distanceMeters: 1200,
+  coordinates: { latitude: 45.4397, longitude: 4.3872 },
   openUntilLabel: "Ouvert aujourd'hui jusqu'à 19h30",
   isOpenNow: true,
   consigneNote: "Consigne réfrigérée active",
@@ -63,7 +62,7 @@ export const REFERENCE_ORDER: FullOrder = {
   id: "cmd-4289",
   ownerUserId: "1",
   reference: "#CMD-4289",
-  status: "preparing",
+  status: "PREPARING",
   createdAtIso: hoursAgo(2),
   lastUpdatedIso: minutesAgo(2),
   isExpress: true,
@@ -81,7 +80,7 @@ export const READY_ORDER: FullOrder = {
   ...REFERENCE_ORDER,
   id: "cmd-3104",
   reference: "#CMD-3104",
-  status: "ready",
+  status: "READY",
   pickupWindow: { startIso: minutesAgo(5), endIso: minutesFromNow(25) },
 };
 
@@ -89,7 +88,7 @@ export const COMPLETED_ORDER: FullOrder = {
   ...REFERENCE_ORDER,
   id: "cmd-2890",
   reference: "#CMD-2890",
-  status: "completed",
+  status: "COMPLETED",
   isExpress: false,
   pickupWindow: { startIso: hoursAgo(1), endIso: minutesAgo(30) },
 };
@@ -98,7 +97,7 @@ export const CANCELLED_ORDER: FullOrder = {
   ...REFERENCE_ORDER,
   id: "cmd-2771",
   reference: "#CMD-2771",
-  status: "cancelled",
+  status: "CANCELLED",
   isExpress: false,
   payment: { method: "online", cardLast4: "4242", isPaid: false },
 };

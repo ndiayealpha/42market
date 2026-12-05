@@ -1,5 +1,6 @@
 import type { IconName } from "@/src/components/atoms/Icon/Icon";
 import { formatPrice } from "@/src/lib/format";
+import { formatParisHour } from "@/src/lib/paris-time";
 
 export type PaymentMethodId = "online" | "onsite";
 
@@ -16,9 +17,9 @@ export const PAYMENT_METHOD_CONFIG: Record<PaymentMethodId, PaymentMethodConfig>
   online: {
     id: "online",
     icon: "credit-card",
-    label: "Paiement sécurisé en ligne",
-    mention: "CB • Stripe",
-    description: () => "Retrait direct au comptoir sur présentation du QR code sans manipulation d'argent.",
+    label: "Carte bancaire",
+    mention: "Débitée au retrait",
+    description: () => "Votre carte est autorisée maintenant (paiement sécurisé Stripe) ; seuls les articles remis sont débités au retrait.",
   },
   onsite: {
     id: "onsite",
@@ -139,12 +140,7 @@ export function applySlotSelection(slots: PickupSlot[], selectedSlotId: string |
 }
 
 export function formatPickupSlotLabel(slot: Extract<PickupSlot, { kind: "window" }>): string {
-  const format = (iso: string) => {
-    const date = new Date(iso);
-    const hours = date.getUTCHours();
-    const minutes = date.getUTCMinutes();
-    return minutes === 0 ? `${hours}h00` : `${hours}h${String(minutes).padStart(2, "0")}`;
-  };
+  const format = (iso: string) => formatParisHour(new Date(iso), { padZeroMinutes: true });
   return `${format(slot.startIso)} - ${format(slot.endIso)}`;
 }
 
@@ -183,14 +179,18 @@ export type PlaceOrderError =
   | { kind: "price-changed"; newTotal: number }
   | { kind: "out-of-stock"; productName: string }
   | { kind: "store-closed" }
-  | { kind: "payment-declined" };
+  | { kind: "payment-declined" }
+  /** apps/api refused the order and said why (French, user-facing): slot outside opening hours, stock, payment method… */
+  | { kind: "rejected"; message: string }
+  /** Network error or an unreadable answer. */
+  | { kind: "unknown" };
 
 export function formatPlaceOrderError(error: PlaceOrderError): string {
   switch (error.kind) {
     case "empty-cart":
       return "Votre cabas est vide.";
     case "slot-unavailable":
-      return "Ce créneau vient d'être réservé par un autre client. Choisissez-en un autre.";
+      return "Ce créneau n'est plus disponible. Choisissez-en un autre.";
     case "price-changed":
       return `Le prix de votre commande a changé (nouveau total : ${formatPrice(error.newTotal)}).`;
     case "out-of-stock":
@@ -199,6 +199,10 @@ export function formatPlaceOrderError(error: PlaceOrderError): string {
       return "Cette épicerie est fermée, la commande ne peut pas être validée.";
     case "payment-declined":
       return "Le paiement a été refusé. Vérifiez votre moyen de paiement.";
+    case "rejected":
+      return error.message;
+    case "unknown":
+      return "La commande n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.";
     default: {
       const exhaustive: never = error;
       throw new Error(`Unhandled place-order error: ${JSON.stringify(exhaustive)}`);
@@ -206,4 +210,5 @@ export function formatPlaceOrderError(error: PlaceOrderError): string {
   }
 }
 
-export type PlaceOrderResult = { ok: true; orderId: string } | { ok: false; error: PlaceOrderError };
+/** `checkoutUrl`: card payment — the Stripe page the customer must complete (the order waits for it). */
+export type PlaceOrderResult = { ok: true; orderId: string; checkoutUrl: string | null } | { ok: false; error: PlaceOrderError };

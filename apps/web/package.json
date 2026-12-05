@@ -15,6 +15,7 @@
     "icons:generate": "node scripts/generate-icomoon-icons.mjs"
   },
   "dependencies": {
+    "@42markets/contracts": "workspace:*",
     "@hookform/resolvers": "^5.9.1",
     "@tanstack/react-query": "^5.104.0",
     "next": "16.3.5",
@@ -27,7 +28,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@chromatic-com/storybook": "latest",
+    "@chromatic-com/storybook": "^5.6.1",
     "@storybook/addon-a11y": "^10.6.0",
     "@storybook/addon-docs": "^10.6.0",
     "@storybook/addon-mcp": "^10.6.0",
@@ -37,16 +38,16 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitest/browser-playwright": "latest",
-    "@vitest/coverage-v8": "latest",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
     "eslint-plugin-storybook": "^10.6.0",
-    "playwright": "latest",
+    "playwright": "^1.65.2",
     "storybook": "^10.6.0",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vite": "latest",
-    "vitest": "latest"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

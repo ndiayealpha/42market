@@ -4,6 +4,7 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { CardGrid } from "@/src/components/layout/CardGrid/CardGrid";
 import { Section } from "@/src/components/layout/Section/Section";
+import { routes } from "@/src/lib/routing/routes";
 import type { BestSeller } from "@/src/domain/store-merchandising";
 
 import { BestSellerCard } from "./BestSellerCard";
@@ -26,8 +27,8 @@ export function BestSellersSection({ bestSellers, storeSlug, isLoading, isError,
       title="Meilleures ventes de l'épicerie"
       subtitle="Les coups de cœur récurrents des Stéphanois"
       action={
-        // TODO: no "full ranking" route exists yet
-        <ButtonLink href="#" variant="soft" icon={<Icon name="arrow-right" size={16} />}>
+        // The whole catalog sorted by "populaires" (units actually ordered) is the full ranking.
+        <ButtonLink href={routes.main.epicerieRayons(storeSlug)} variant="soft" icon={<Icon name="arrow-right" size={16} />}>
           Voir le classement complet
         </ButtonLink>
       }

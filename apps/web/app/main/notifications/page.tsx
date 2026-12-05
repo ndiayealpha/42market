@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { NOTIFICATIONS_NOW } from "@/src/data/notifications.mock";
 import { parseNotificationCategoryFilter, parseNotificationStatusFilter } from "@/src/domain/notifications";
 import { verifySession } from "@/src/features/auth/server";
 import { NotificationsView } from "@/src/features/notifications/NotificationsView";
@@ -22,8 +21,8 @@ export default async function NotificationsPage({ searchParams }: PageProps) {
 
   return (
     <NotificationsView
-      // Frozen to match the fixture's authored dates (rule 6: "now" is injected, never read live) — the demo data would otherwise drift into the wrong "Aujourd'hui"/"Hier" bucket as real time passes, same latent limitation `FLASH_SALE`'s fixed date already has elsewhere in this prototype (see compte-rendu).
-      now={NOTIFICATIONS_NOW}
+      // Real time: notifications come from the database now, so "Aujourd'hui"/"Hier" must follow the real clock.
+      now={new Date()}
       userId={user.id}
       statusFilter={parseNotificationStatusFilter(statut)}
       categoryFilter={parseNotificationCategoryFilter(categorie)}

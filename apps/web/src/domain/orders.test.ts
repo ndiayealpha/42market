@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { getAutomaticReminderTime, getTrackingSteps, REMINDER_LEAD_MINUTES, type FullOrder } from "@/src/domain/orders";
+import { describeCancellation, describeCardPayment, getAutomaticReminderTime, getTrackingSteps, REMINDER_LEAD_MINUTES, type FullOrder } from "@/src/domain/orders";
 
 const BASE_ORDER: FullOrder = {
   id: "cmd-4289",
   ownerUserId: "1",
   reference: "#CMD-4289",
-  status: "preparing",
+  status: "PREPARING",
   createdAtIso: "2026-11-10T14:32:00Z",
   lastUpdatedIso: "2026-11-10T14:40:00Z",
   isExpress: true,
@@ -15,9 +15,8 @@ const BASE_ORDER: FullOrder = {
     name: "Épicerie LoirIvoire",
     street: "32 rue des docteurs Charcot",
     city: "42000 Saint-Étienne",
-    counterInfo: "Comptoir retrait",
     phone: "04 77 32 19 80",
-    distanceMeters: 1200,
+    coordinates: { latitude: 45.4397, longitude: 4.3872 },
     openUntilLabel: "Ouvert aujourd'hui jusqu'à 19h30",
     isOpenNow: true,
     consigneNote: "Consigne réfrigérée active",
@@ -37,8 +36,8 @@ describe("getTrackingSteps", () => {
   });
 
   it("advances as the order moves to ready, then completed", () => {
-    expect(getTrackingSteps({ ...BASE_ORDER, status: "ready" }).map((s) => s.status)).toEqual(["done", "done", "current", "upcoming"]);
-    expect(getTrackingSteps({ ...BASE_ORDER, status: "completed" }).map((s) => s.status)).toEqual(["done", "done", "done", "current"]);
+    expect(getTrackingSteps({ ...BASE_ORDER, status: "READY" }).map((s) => s.status)).toEqual(["done", "done", "current", "upcoming"]);
+    expect(getTrackingSteps({ ...BASE_ORDER, status: "COMPLETED" }).map((s) => s.status)).toEqual(["done", "done", "done", "current"]);
   });
 
   it("names the preparer when provided, falls back to a generic label otherwise", () => {
@@ -61,12 +60,32 @@ describe("getAutomaticReminderTime", () => {
 
   it("returns null for completed or cancelled orders — nothing left to remind about", () => {
     const now = new Date("2026-11-10T14:40:00Z");
-    expect(getAutomaticReminderTime({ ...BASE_ORDER, status: "completed" }, now)).toBeNull();
-    expect(getAutomaticReminderTime({ ...BASE_ORDER, status: "cancelled" }, now)).toBeNull();
+    expect(getAutomaticReminderTime({ ...BASE_ORDER, status: "COMPLETED" }, now)).toBeNull();
+    expect(getAutomaticReminderTime({ ...BASE_ORDER, status: "CANCELLED" }, now)).toBeNull();
   });
 
   it("still applies once the order is ready, right up until the reminder moment", () => {
     const now = new Date("2026-11-10T14:40:00Z");
-    expect(getAutomaticReminderTime({ ...BASE_ORDER, status: "ready" }, now)).not.toBeNull();
+    expect(getAutomaticReminderTime({ ...BASE_ORDER, status: "READY" }, now)).not.toBeNull();
+  });
+});
+
+describe("card payment", () => {
+  it("keeps the order at the first step while the card payment is pending", () => {
+    const steps = getTrackingSteps({ ...BASE_ORDER, status: "AWAITING_PAYMENT" });
+    expect(steps.map((step) => step.status)).toEqual(["current", "upcoming", "upcoming", "upcoming"]);
+    expect(steps[0].title).toBe("En attente du paiement par carte");
+  });
+
+  it("describes each card payment state, nothing for on-site payment", () => {
+    expect(describeCardPayment({ method: "onsite", isPaid: false })).toBeNull();
+    expect(describeCardPayment({ method: "online", isPaid: false, status: "AUTHORIZED" })?.title).toBe("Carte autorisée");
+    expect(describeCardPayment({ method: "online", isPaid: true, status: "CAPTURED" })?.title).toBe("Payé par carte");
+    expect(describeCardPayment({ method: "online", isPaid: false, status: "FAILED" })?.tone).toBe("danger");
+  });
+
+  it("explains a cancellation caused by an unfinished card payment", () => {
+    expect(describeCancellation({ cancelledBy: "SYSTEM", payment: { method: "online", isPaid: false, status: "FAILED" } })).toContain("paiement par carte n'a pas été finalisé");
+    expect(describeCancellation({ cancelledBy: "SYSTEM", payment: { method: "online", isPaid: false, status: "CANCELLED" } })).toContain("24 h après la fin du créneau");
   });
 });

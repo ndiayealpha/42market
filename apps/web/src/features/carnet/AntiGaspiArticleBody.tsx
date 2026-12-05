@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
+
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import type { ArticleLinkedProduct } from "@/src/domain/article";
-import { useAddRecipeToCart } from "@/src/hooks/useAddRecipeToCart";
-import { formatPrice } from "@/src/lib/format";
+import { routes } from "@/src/lib/routing/routes";
 
 import { ArticleLinkedProductCard } from "./ArticleLinkedProductCard";
 
@@ -17,45 +18,14 @@ const MATURITY_STAGES = [
   { stage: "Stade 3 : Peau noire", sugarPercent: "85% fructose", texture: "L'apothéose pour l'Alloco fondant. Texture caramélisée naturellement sans sucre ajouté." },
 ];
 
+/** Editorial ideas — the link searches the épiceries' real catalogs for the main ingredient (no invented product, price or stock). */
 const MINI_RECIPES = [
-  {
-    id: "alloco-croustillant",
-    title: "Alloco croustillant à la fleur de sel",
-    timeLabel: "15 min",
-    storeSlug: "saveurs-dafrique",
-    storeName: "Saveurs d'Afrique",
-    ingredients: [
-      { id: "alloco-plantains", name: "Plantains très mûrs", packagingLabel: "2 pièces", price: 1.2 },
-      { id: "alloco-huile", name: "Huile d'arachide & fleur de sel", packagingLabel: "lot", price: 1.1 },
-    ],
-  },
-  {
-    id: "klaklo-ivoirien",
-    title: "Klaklo ivoirien (beignets plantain, maïs & gingembre)",
-    timeLabel: "20 min",
-    storeSlug: "saveurs-dafrique",
-    storeName: "Saveurs d'Afrique",
-    ingredients: [
-      { id: "klaklo-plantains", name: "Plantains surmûris", packagingLabel: "3 pièces", price: 1.7 },
-      { id: "klaklo-farine", name: "Farine de maïs & gingembre râpé", packagingLabel: "lot", price: 1.4 },
-    ],
-  },
-  {
-    id: "coulis-mangue",
-    title: "Coulis de mangue épicé au piment végétarien",
-    timeLabel: "8 min",
-    storeSlug: "loirivoire",
-    storeName: "LoirIvoire",
-    ingredients: [
-      { id: "coulis-mangues", name: "Mangues Kent surmûries", packagingLabel: "2 pièces", price: 2.1 },
-      { id: "coulis-piment", name: "Piment végétarien & citron vert", packagingLabel: "lot", price: 0.9 },
-    ],
-  },
+  { id: "alloco-croustillant", title: "Alloco croustillant à la fleur de sel", timeLabel: "15 min", ingredients: ["Plantains très mûrs", "Huile d'arachide & fleur de sel"], searchTerm: "plantain" },
+  { id: "klaklo-ivoirien", title: "Klaklo ivoirien (beignets plantain, maïs & gingembre)", timeLabel: "20 min", ingredients: ["Plantains surmûris", "Farine de maïs & gingembre râpé"], searchTerm: "plantain" },
+  { id: "coulis-mangue", title: "Coulis de mangue épicé au piment végétarien", timeLabel: "8 min", ingredients: ["Mangues Kent surmûries", "Piment végétarien & citron vert"], searchTerm: "mangue" },
 ];
 
 export function AntiGaspiArticleBody({ flashProducts }: AntiGaspiArticleBodyProps) {
-  const { addRecipeToCart, dialog } = useAddRecipeToCart();
-
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
       <div className="flex flex-col gap-6">
@@ -78,44 +48,28 @@ export function AntiGaspiArticleBody({ flashProducts }: AntiGaspiArticleBodyProp
         </section>
 
         <section className="flex flex-col gap-4 border-t border-border pt-4">
-          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">Les 5 Pépites Dorées du Placard</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">Les Pépites Dorées du Placard</h2>
           <p className="text-sm text-ink-muted">Rapides et irrésistibles pour sublimer vos surplus de la semaine.</p>
           <div className="flex flex-col gap-3">
-            {MINI_RECIPES.map((recipe) => {
-              const total = recipe.ingredients.reduce((sum, ingredient) => sum + ingredient.price, 0);
-              return (
-                <div key={recipe.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-subtle p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 font-heading text-sm font-bold text-foreground-strong">
-                      <Icon name="clock" size={14} className="text-muted-foreground" />
-                      {recipe.title}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {recipe.timeLabel} · {recipe.ingredients.map((i) => i.name).join(" · ")}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addRecipeToCart({
-                        storeSlug: recipe.storeSlug,
-                        storeName: recipe.storeName,
-                        items: recipe.ingredients.map((ingredient) => ({
-                          id: ingredient.id,
-                          name: ingredient.name,
-                          packagingLabel: ingredient.packagingLabel,
-                          price: ingredient.price,
-                          image: { alt: ingredient.name },
-                        })),
-                      })
-                    }
-                    className="shrink-0 rounded-full bg-foreground-strong px-3 py-1.5 text-xs font-bold text-white hover:bg-catalog-cta-hover"
-                  >
-                    Ajouter les ingrédients ({formatPrice(total)})
-                  </button>
+            {MINI_RECIPES.map((recipe) => (
+              <div key={recipe.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-subtle p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-heading text-sm font-bold text-foreground-strong">
+                    <Icon name="clock" size={14} className="text-muted-foreground" />
+                    {recipe.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {recipe.timeLabel} · {recipe.ingredients.join(" · ")}
+                  </p>
                 </div>
-              );
-            })}
+                <Link
+                  href={`${routes.main.search}?q=${encodeURIComponent(recipe.searchTerm)}`}
+                  className="shrink-0 rounded-full bg-foreground-strong px-3 py-1.5 text-xs font-bold text-white hover:bg-catalog-cta-hover"
+                >
+                  Trouver les ingrédients
+                </Link>
+              </div>
+            ))}
           </div>
         </section>
       </div>
@@ -133,7 +87,6 @@ export function AntiGaspiArticleBody({ flashProducts }: AntiGaspiArticleBodyProp
           </div>
         </div>
       )}
-      {dialog}
     </div>
   );
 }

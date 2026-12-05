@@ -33,7 +33,12 @@ export interface Price {
 }
 
 interface OfferBase {
+  /** The product's slug — what the fiche produit link uses. */
   id: string;
+  /** The `products.id` a cart line must carry (absent on editorial baskets). */
+  productId?: string;
+  packagingLabel?: string;
+  storeName?: string;
   title: string;
   badge: string;
   price: Price;
@@ -62,7 +67,11 @@ export interface HighlightSegment {
 export type LimitedStockStatus = "in-stock" | "arrived-today" | "out-of-stock";
 
 export interface LimitedStockItem {
+  /** The product's slug — what the fiche produit link uses. */
   id: string;
+  /** The `products.id` a cart line must carry. */
+  productId?: string;
+  storeName?: string;
   name: string;
   subtitle: string;
   price: number;
@@ -80,7 +89,11 @@ export function getStockStatusLabel(item: Pick<LimitedStockItem, "status" | "rem
 }
 
 export interface BestSeller {
+  /** The product's slug — what the fiche produit link uses. */
   id: string;
+  /** The `products.id` a cart line must carry. */
+  productId?: string;
+  storeName?: string;
   rank: number;
   name: string;
   price: number;
@@ -89,19 +102,3 @@ export interface BestSeller {
   image: Media;
 }
 
-export interface SponsoredParcel {
-  origin: string;
-  destination: string;
-  departureDate: string;
-  pickupDeadline: string;
-  href: string;
-}
-
-export interface PromoBannerContent {
-  badge: string;
-  title: HighlightSegment[];
-  body: string;
-  ctaLabel: string;
-  ctaHref: string;
-  image: Media;
-}

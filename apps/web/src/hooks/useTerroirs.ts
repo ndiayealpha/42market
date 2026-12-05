@@ -2,12 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { mockProfileRepository } from "@/src/services/profile.repository";
+import { profileRepository } from "@/src/services/profile.repository";
 
 export function useTerroirs(userId: string) {
   const query = useQuery({
     queryKey: ["profile", "terroirs", userId],
-    queryFn: () => mockProfileRepository.getTerroirs(userId),
+    queryFn: () => profileRepository.getTerroirs(userId),
   });
   return {
     terroirs: query.data?.terroirs ?? [],

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { parseCatalogSort } from "@/src/domain/catalog";
 import { StoreCatalogView } from "@/src/features/catalog/StoreCatalogView";
 import { routes } from "@/src/lib/routing/routes";
-import { mockStoreDetailRepository } from "@/src/services/store-detail.repository";
+import { storeDetailRepository } from "@/src/services/store-detail.repository";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -13,7 +13,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const store = await mockStoreDetailRepository.getStore(slug);
+  const store = await storeDetailRepository.getStore(slug);
   return {
     title: store ? `Tous les rayons — ${store.name} | 42 Markets` : "Tous les rayons | 42 Markets",
     // Sort is a display preference, not a distinct page — keep it out of the canonical URL.
@@ -26,7 +26,7 @@ export default async function StoreCatalogPage({ params, searchParams }: PagePro
   const { slug } = await params;
   const { sort } = await searchParams;
 
-  const store = await mockStoreDetailRepository.getStore(slug);
+  const store = await storeDetailRepository.getStore(slug);
   if (!store) {
     notFound();
   }

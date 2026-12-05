@@ -1,6 +1,9 @@
+import type { ContactMotifDto, ContactRequestInput as ContactRequestInputDto } from "@42markets/contracts";
+
 import { isValidFrenchPhone } from "@/src/lib/validators";
 
-export type ContactMotif = "panier" | "produit-introuvable" | "commande" | "probleme" | "partenariat" | "autre";
+/** apps/api's vocabulary — `contactMotifSchema` in @42markets/contracts. */
+export type ContactMotif = ContactMotifDto;
 
 export const CONTACT_MOTIF_LABELS: Record<ContactMotif, string> = {
   panier: "Question sur un panier Click & Collect",
@@ -15,13 +18,8 @@ export function isContactMotif(value: string): value is ContactMotif {
   return value in CONTACT_MOTIF_LABELS;
 }
 
-export interface ContactRequestInput {
-  fullName: string;
-  phone: string;
-  motif: ContactMotif;
-  storeSlug?: string;
-  message: string;
-}
+/** The body of `POST /contact-requests` — `contactRequestSchema` in @42markets/contracts. */
+export type ContactRequestInput = ContactRequestInputDto;
 
 export interface ContactRequest extends ContactRequestInput {
   id: string;

@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
 
-import { SEARCH_CAMPAIGN, SEARCH_CITY_LABEL, SEARCH_GROUPS, SEARCH_TOTAL_RESULTS, SEARCH_TOTAL_STORES_WITH_RESULTS } from "@/src/data/search.mock";
+import { SEARCH_CITY_LABEL, SEARCH_GROUPS, SEARCH_TOTAL_RESULTS, SEARCH_TOTAL_STORES_WITH_RESULTS } from "@/src/data/search.mock";
 
 import { SearchResultsTemplate } from "./SearchResultsTemplate";
 
-const DEFAULT_FILTERS = { pickupWithin2h: false, promoOnly: false, bulkOnly: false, storeSlug: "all" as const, sort: "distance" as const };
+const DEFAULT_FILTERS = { promoOnly: false, storeSlug: "all" as const, sort: "distance" as const };
 
 const meta = {
   title: "Search/SearchResultsTemplate",
@@ -25,7 +25,6 @@ const meta = {
       totalResults: SEARCH_TOTAL_RESULTS,
       totalStoresWithResults: SEARCH_TOTAL_STORES_WITH_RESULTS,
       cityLabel: SEARCH_CITY_LABEL,
-      campaign: SEARCH_CAMPAIGN,
       groups: SEARCH_GROUPS,
       crossLinks: [],
     },

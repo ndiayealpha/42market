@@ -11,9 +11,8 @@ const READY_ORDER_PICKUP_CODE_STORE = {
   name: "Saveurs d'Afrique",
   street: "8 Avenue de la Libération",
   city: "Saint-Étienne",
-  counterInfo: "Comptoir 2",
   phone: "+33 4 77 00 00 00",
-  distanceMeters: 900,
+  coordinates: { latitude: 45.4397, longitude: 4.3872 },
 };
 
 /** 12 total — 8 returned by the first page (4 "Aujourd'hui" + 4 "Hier & Plus tôt"), 4 more behind `LoadMore` (rule 8's reference data). */
@@ -74,7 +73,7 @@ export const NOTIFICATIONS: Notification[] = [
     order: {
       id: "order-cmd-8492",
       reference: "#CMD-8492",
-      status: "ready",
+      status: "READY",
       pickupModeLabel: "Retrait 2h",
       etaLabel: "aujourd'hui",
       store: READY_ORDER_PICKUP_CODE_STORE,

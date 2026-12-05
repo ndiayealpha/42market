@@ -3,7 +3,7 @@ import type { ActiveOrder, OrderHistoryEntry } from "@/src/domain/orders";
 export const ACTIVE_ORDER: ActiveOrder = {
   id: "cmd-9021",
   reference: "#CMD-9021",
-  status: "preparing",
+  status: "PREPARING",
   pickupModeLabel: "Click & Collect 2h",
   etaLabel: "À 16h30",
   store: {
@@ -11,9 +11,8 @@ export const ACTIVE_ORDER: ActiveOrder = {
     name: "Épicerie Partenaire LoirIvoire",
     street: "32 rue des docteurs Charcot",
     city: "42000 Saint-Étienne",
-    counterInfo: "Comptoir retrait prioritaire",
     phone: "04 77 32 19 80",
-    distanceMeters: 650,
+    coordinates: { latitude: 45.4397, longitude: 4.3872 },
   },
   itemsSummary: "3 articles (Fonio précuit 500g, Feuilles d'oseille fraîche, Bissap rouge 1L)",
   totalAmount: 24.5,
@@ -28,7 +27,7 @@ export const ORDER_HISTORY: OrderHistoryEntry[] = [
     storeName: "Épicerie LoirIvoire",
     fulfillmentLabel: "Retiré avec succès",
     amount: 48.9,
-    status: "completed",
+    status: "COMPLETED",
   },
   {
     id: "cmd-8610",
@@ -37,17 +36,17 @@ export const ORDER_HISTORY: OrderHistoryEntry[] = [
     storeName: "Comptoir Saveurs du Sahel",
     fulfillmentLabel: "Livré en consigne",
     amount: 31.2,
-    status: "completed",
+    status: "COMPLETED",
   },
 ];
 
 export const ORDERS_TOTAL_COUNT = 12;
 
-/** Fixture for user id "2" ("Admin" test login) — a different active order (status "ready", to also cover that tone) and a shorter history. */
+/** Fixture for user id "2" ("Admin" test login) — a different active order (status READY, to also cover that tone) and a shorter history. */
 export const ADMIN_ACTIVE_ORDER: ActiveOrder = {
   id: "cmd-1042",
   reference: "#CMD-1042",
-  status: "ready",
+  status: "READY",
   pickupModeLabel: "Click & Collect 1h",
   etaLabel: "À 11h00",
   store: {
@@ -55,9 +54,8 @@ export const ADMIN_ACTIVE_ORDER: ActiveOrder = {
     name: "Comptoir Saveurs du Sahel",
     street: "14 avenue de la République",
     city: "42000 Saint-Étienne",
-    counterInfo: "Retrait au comptoir",
     phone: "04 77 00 00 00",
-    distanceMeters: 1200,
+    coordinates: { latitude: 45.4397, longitude: 4.3872 },
   },
   itemsSummary: "2 articles (Café Robusta 250g, Attiéké frais 500g)",
   totalAmount: 12.8,
@@ -72,7 +70,7 @@ export const ADMIN_ORDER_HISTORY: OrderHistoryEntry[] = [
     storeName: "Comptoir Saveurs du Sahel",
     fulfillmentLabel: "Retiré avec succès",
     amount: 9.9,
-    status: "completed",
+    status: "COMPLETED",
   },
 ];
 

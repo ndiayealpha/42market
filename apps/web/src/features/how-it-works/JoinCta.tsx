@@ -18,7 +18,7 @@ export function JoinCta() {
       <div>
         <h2 className="font-heading text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">Prêt à retrouver les saveurs de la maison ?</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-white/80">
-          Rejoignez des milliers de familles qui cuisinent leurs plats préférés sans compromis, tout en faisant vivre les commerçants de proximité.
+          Cuisinez vos plats préférés sans compromis, tout en faisant vivre les commerçants de proximité.
         </p>
       </div>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row">

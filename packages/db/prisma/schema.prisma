@@ -7,6 +7,9 @@ datasource db {
   provider = "postgresql"
 }
 
+/// Platform-level role only. Access to a shop's back-office is NOT decided
+/// here but by `ShopMember` (one account, personal + merchant spaces) —
+/// `MERCHANT` is kept for existing rows/tokens and no longer grants anything.
 enum UserRole {
   CUSTOMER
   MERCHANT
@@ -15,26 +18,350 @@ enum UserRole {
   @@map("user_role")
 }
 
-/// Minimal socle model — just enough to validate the chain end-to-end.
-/// The full domain model comes later, from an analysis of apps/web's mocks.
-model User {
-  id        String   @id
-  email     String   @unique
-  role      UserRole @default(CUSTOMER)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+enum OrderStatus {
+  /// Card payment started (Stripe Checkout) but not authorized yet: stock is
+  /// reserved, the shop doesn't see the order until the payment is authorized.
+  AWAITING_PAYMENT
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
 
-  shops Shop[]
+  @@map("order_status")
+}
+
+/// Why a shop refused an order (apps/web's `RefusalReasonId`).
+enum OrderRefusalReason {
+  PRODUITS_MANQUANTS
+  RUPTURE_STOCK
+  BOUTIQUE_FERMEE
+
+  @@map("order_refusal_reason")
+}
+
+/// Who moved an order — the customer, a shop member, or the platform itself (expiry).
+enum OrderActor {
+  CUSTOMER
+  MERCHANT
+  SYSTEM
+
+  @@map("order_actor")
+}
+
+enum OrderEventType {
+  PLACED
+  PREPARATION_STARTED
+  READY
+  COMPLETED
+  REFUSED
+  CANCELLED_BY_CUSTOMER
+  EXPIRED
+  PICKUP_PIN_REJECTED
+  /// The "your order closes soon" reminder went out (at most once per order).
+  PICKUP_REMINDER_SENT
+  PAYMENT_AUTHORIZED
+  PAYMENT_CAPTURED
+  PAYMENT_CANCELLED
+  PAYMENT_FAILED
+
+  @@map("order_event_type")
+}
+
+enum OrderPaymentMethod {
+  ONLINE
+  ONSITE
+
+  @@map("order_payment_method")
+}
+
+/// Card payments only (an ONSITE order stays NONE): the card is authorized
+/// at checkout and captured at pickup for what was actually handed over.
+enum PaymentStatus {
+  NONE
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  CANCELLED
+  FAILED
+
+  @@map("payment_status")
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  /// Hidden by the platform team (moderation); kept for the record.
+  HIDDEN
+
+  @@map("review_status")
+}
+
+enum FavoriteKind {
+  PRODUCT
+  STORE
+  RECIPE
+
+  @@map("favorite_kind")
+}
+
+/// Why a Session row was revoked — the refresh grace period (see
+/// AuthService.refresh()) only ever reads ROTATED rows; a security-sensitive
+/// revocation (logout, logout-all, password reset) must never become
+/// refreshable again, grace period or not.
+enum SessionRevokedReason {
+  ROTATED
+  LOGOUT
+  LOGOUT_ALL
+  PASSWORD_RESET
+  PASSWORD_CHANGED
+  ACCOUNT_DELETED
+
+  @@map("session_revoked_reason")
+}
+
+model User {
+  id                String    @id
+  email             String    @unique
+  passwordHash      String    @map("password_hash")
+  firstName         String    @map("first_name")
+  lastName          String    @map("last_name")
+  phoneCountryCode  String?   @map("phone_country_code")
+  phoneNumber       String?   @map("phone_number")
+  newsletterOptIn   Boolean   @default(false) @map("newsletter_opt_in")
+  emailOnOrderReady Boolean   @default(true) @map("email_on_order_ready")
+  webPushEnabled    Boolean   @default(false) @map("web_push_enabled")
+  role              UserRole  @default(CUSTOMER)
+  emailVerified     Boolean   @default(false) @map("email_verified")
+  emailVerifiedAt   DateTime? @map("email_verified_at")
+  isActive          Boolean   @default(true) @map("is_active")
+  /// Last password change (reset or from the account page) — null if never changed since signup.
+  passwordChangedAt DateTime? @map("password_changed_at")
+  /// Set when the user deleted their account (RGPD): the row stays, anonymized,
+  /// so their orders keep a customer for the shop's accounting records.
+  deletedAt         DateTime? @map("deleted_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  shopMemberships         ShopMember[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  sessions                Session[]
+  cart                    Cart?
+  orders                  Order[]
+  orderEvents             OrderEvent[]
+  reviewedApplications    MerchantApplication[]    @relation("ApplicationReviewer")
+  sentInvitations         ShopInvitation[]         @relation("InvitationSender")
+  favorites               Favorite[]
+  notifications           Notification[]
+  reviews                 Review[]
+  pushSubscriptions       PushSubscription[]
 
   @@map("users")
 }
 
+/// Single-use token for the `GET /auth/verify-email` flow. Only the SHA-256
+/// hash is stored — never the token itself (sent to the user by email only).
+model EmailVerificationToken {
+  id        String    @id
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+/// Single-use token for `POST /auth/forgot-password` → `POST /auth/reset-password`.
+model PasswordResetToken {
+  id        String    @id
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// A refresh-token session. Rotated on every `POST /auth/refresh`: the row
+/// used is revoked and a new one inserted — never updated in place, so a
+/// reused (already-revoked) refresh token is detectable.
+model Session {
+  id            String                @id
+  userId        String                @map("user_id")
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash     String                @unique @map("token_hash")
+  expiresAt     DateTime              @map("expires_at")
+  revokedAt     DateTime?             @map("revoked_at")
+  revokedReason SessionRevokedReason? @map("revoked_reason")
+  userAgent     String?               @map("user_agent")
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// PENDING = created by a merchant application (`POST /merchant-applications`),
+/// awaiting the team's review; only ACTIVE shops are listed publicly.
+enum ShopStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+
+  @@map("shop_status")
+}
+
+enum ShopImageFit {
+  COVER
+  CONTAIN
+
+  @@map("shop_image_fit")
+}
+
+/// Same vocabulary as apps/web's `BadgeTone` (src/domain/store.ts).
+enum BadgeTone {
+  PINK
+  GOLD
+  CREAM
+  ORANGE
+  WINE
+  DANGER
+  SUCCESS
+
+  @@map("badge_tone")
+}
+
+enum ShopCategoryVariant {
+  DEFAULT
+  DEALS
+
+  @@map("shop_category_variant")
+}
+
+/// What a member may do in a shop's back-office (enforced by apps/api's
+/// ShopAccessGuard — see shop-permissions.ts for the exact matrix):
+/// OWNER    everything, incl. the shop's profile; the creator of the shop
+/// MANAGER  profile, products/stock and orders
+/// MEMBER   orders only (prepare, refuse, hand over) + read the stock
+enum ShopMemberRole {
+  OWNER
+  MANAGER
+  MEMBER
+
+  @@map("shop_member_role")
+}
+
+/// User ↔ Shop, many-to-many: one account can run several shops and a shop
+/// can have several staff — replaces the former single `shops.owner_id`.
+model ShopMember {
+  id        String         @id
+  shopId    String         @map("shop_id")
+  shop      Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId    String         @map("user_id")
+  /// Restrict: a user who still belongs to a shop can't be deleted silently
+  /// (the shop would be left without its owner) — remove the membership first.
+  user      User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role      ShopMemberRole
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@unique([shopId, userId])
+  @@index([userId])
+  @@map("shop_members")
+}
+
+/// Editorial label on a product card (apps/web's `EditorialTag`).
+enum ProductTag {
+  FRAIS
+  MUR_A_POINT
+  FORT
+  ARRIVAGE
+  EN_CAS
+  TOP_VENTE
+  PARFUME_DOUX
+  ARTISANAL
+
+  @@map("product_tag")
+}
+
+/// One sellable article of one shop — what the customer catalog shows AND
+/// what the merchant's "Stocks" screen edits (a single source of truth).
+/// Derived states are computed, never stored: out of stock = quantity 0,
+/// low stock = quantity <= threshold, promo = compareAtPrice > price within
+/// the promo window, short-dated = expiresAt within 3 days, new = created
+/// within 14 days.
+model Product {
+  id                String       @id
+  shopId            String       @map("shop_id")
+  shop              Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  /// Restrict: an aisle that still holds products can't be deleted.
+  categoryId        String       @map("category_id")
+  category          ShopCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  slug              String
+  name              String
+  description       String       @default("")
+  /// "barquette 150g", "le kilo brut"…
+  packagingLabel    String       @map("packaging_label")
+  /// Euros, same float convention as the rest of the app (orders, carts).
+  price             Float
+  compareAtPrice    Float?       @map("compare_at_price")
+  imageUrl          String?      @map("image_url")
+  tag               ProductTag?
+  origin            String?
+  sku               String?
+  isActive          Boolean      @default(true) @map("is_active")
+  stockQuantity     Int          @default(0) @map("stock_quantity")
+  stockUnit         String       @default("pièces") @map("stock_unit")
+  lowStockThreshold Int          @default(5) @map("low_stock_threshold")
+  expiresAt         DateTime?    @map("expires_at")
+  promoStartsAt     DateTime?    @map("promo_starts_at")
+  promoEndsAt       DateTime?    @map("promo_ends_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at")
+
+  orderItems OrderItem[]
+  /// Recipe ingredients pointing at this product (add-to-cart from a recipe).
+  recipeIngredients RecipeIngredient[]
+
+  @@unique([shopId, slug])
+  @@index([categoryId])
+  @@map("products")
+}
+
 model Shop {
-  id      String @id
-  ownerId String @map("owner_id")
-  owner   User   @relation(fields: [ownerId], references: [id])
-  name    String
-  slug    String @unique
+  id     String     @id
+  name   String
+  slug   String     @unique
+  status ShopStatus @default(PENDING)
+
+  description   String       @default("")
+  imageUrl      String?      @map("image_url")
+  imageFit      ShopImageFit @default(COVER) @map("image_fit")
+  isIndependent Boolean      @default(true) @map("is_independent")
+  rating        Float        @default(0)
+  reviewCount   Int          @default(0) @map("review_count")
+  pickupMinutes Int          @default(15) @map("pickup_minutes")
+
+  /// Public counter phone — distinct from the applicant's own contact number
+  /// (MerchantApplication.phone), which is never exposed.
+  phone        String?
+  street       String?
+  postalCode   String? @map("postal_code")
+  city         String
+  /// Coarse listing filter tag ("Bellevue", "Carnot"…), set on activation.
+  neighborhood String?
+
+  /// `{ mon?: { open: "08:00", close: "19:30" }, … }` — validated by
+  /// `openingHoursSchema` in @42markets/contracts (same JSON-column approach
+  /// as `Cart.lines`).
+  openingHours Json @default("{}") @map("opening_hours")
+
+  promoLabel String?    @map("promo_label")
+  promoIcon  String?    @map("promo_icon")
+  promoTone  BadgeTone? @map("promo_tone")
 
   /// PostGIS geography point — Prisma has no native column type for it, so it's
   /// declared `Unsupported` (invisible to the generated Client; read/written only
@@ -43,6 +370,382 @@ model Shop {
   /// GIST index and the seed's two-step write pattern.
   location  Unsupported("geography(Point, 4326)")?
   createdAt DateTime                               @default(now()) @map("created_at")
+  updatedAt DateTime                               @default(now()) @updatedAt @map("updated_at")
 
+  /// Extra storefront photos shown on the merchant profile.
+  galleryImageUrls String[] @default([]) @map("gallery_image_urls")
+
+  members         ShopMember[]
+  invitations     ShopInvitation[]
+  categories      ShopCategory[]
+  products        Product[]
+  orders          Order[]
+  reviews         Review[]
+  contactRequests ContactRequest[]
+  application     MerchantApplication?
+
+  @@index([status])
   @@map("shops")
+}
+
+/// A shop's aisles ("rayons") — the store page's category rail and the
+/// `/epiceries/[slug]/rayons/[rayon]` routes.
+model ShopCategory {
+  id                String              @id
+  shopId            String              @map("shop_id")
+  shop              Shop                @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  slug              String
+  label             String
+  hint              String              @default("")
+  /// Long heading on the promo page ("Fruits & tubercules"); null = no promo section.
+  promoSectionTitle String?             @map("promo_section_title")
+  variant           ShopCategoryVariant @default(DEFAULT)
+  imageUrl          String?             @map("image_url")
+  position          Int                 @default(0)
+
+  products Product[]
+
+  @@unique([shopId, slug])
+  @@map("shop_categories")
+}
+
+/// The "Ouvrir ma boutique" form — one per shop it created. Holds the
+/// applicant-only data that never appears on the public shop page.
+model MerchantApplication {
+  id                      String                    @id
+  shopId                  String                    @unique @map("shop_id")
+  shop                    Shop                      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  managerName             String                    @map("manager_name")
+  email                   String
+  phone                   String
+  siret                   String                    @unique
+  specialties             String[]
+  services                String[]
+  estimatedReferenceCount Int                       @default(0) @map("estimated_reference_count")
+  plan                    String
+  /// File name as the applicant picked it (shown to the team).
+  kbisFileName            String                    @map("kbis_file_name")
+  /// Private storage key of the uploaded Kbis — null for applications sent
+  /// before uploads existed. Only the platform team can read it.
+  kbisStorageKey          String?                   @map("kbis_storage_key")
+  status                  MerchantApplicationStatus @default(PENDING)
+  reviewedAt              DateTime?                 @map("reviewed_at")
+  reviewedById            String?                   @map("reviewed_by_id")
+  reviewedBy              User?                     @relation("ApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  /// Shown to the applicant when the team turns the application down.
+  rejectionReason         String?                   @map("rejection_reason")
+  createdAt               DateTime                  @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("merchant_applications")
+}
+
+enum MerchantApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("merchant_application_status")
+}
+
+/// "Join my shop's team": single-use, e-mailed link (only the SHA-256 hash is
+/// stored), accepted by the signed-in account that owns the invited e-mail.
+model ShopInvitation {
+  id          String         @id
+  shopId      String         @map("shop_id")
+  shop        Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  email       String
+  role        ShopMemberRole
+  tokenHash   String         @unique @map("token_hash")
+  invitedById String?        @map("invited_by_id")
+  invitedBy   User?          @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: SetNull)
+  expiresAt   DateTime       @map("expires_at")
+  acceptedAt  DateTime?      @map("accepted_at")
+  revokedAt   DateTime?      @map("revoked_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  @@index([shopId])
+  @@index([email])
+  @@map("shop_invitations")
+}
+
+/// What the public "Contactez-nous" form is about (apps/web's `ContactMotif`).
+enum ContactMotif {
+  PANIER
+  PRODUIT_INTROUVABLE
+  COMMANDE
+  PROBLEME
+  PARTENARIAT
+  AUTRE
+
+  @@map("contact_motif")
+}
+
+/// NEW until someone on the team has dealt with it (the future admin page).
+enum ContactRequestStatus {
+  NEW
+  HANDLED
+
+  @@map("contact_request_status")
+}
+
+/// A message sent through the public contact form — persisted first, then
+/// emailed to the team inbox (an email failure never loses the message).
+/// No account required, so no user relation; `shopId` is the épicerie the
+/// message is about, if the sender picked one (kept if the shop goes away).
+model ContactRequest {
+  id        String               @id
+  fullName  String               @map("full_name")
+  phone     String
+  motif     ContactMotif
+  shopId    String?              @map("shop_id")
+  shop      Shop?                @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  message   String
+  status    ContactRequestStatus @default(NEW)
+  handledAt DateTime?            @map("handled_at")
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("contact_requests")
+}
+
+/// One per user — replaced in bulk on every mutation (no line-item join
+/// table: `lines` mirrors the frontend's own `CartLine[]` shape verbatim,
+/// see packages/contracts/src/cart.ts), not a relational model of its own.
+model Cart {
+  id        String   @id
+  userId    String   @unique @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeSlug String?  @map("store_slug")
+  storeName String?  @map("store_name")
+  lines     Json     @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("carts")
+}
+
+/// Mirrors the frontend's `FullOrder` (domain/orders.ts) — created once at
+/// checkout from the user's Cart, snapshotting line prices/labels so a later
+/// catalog change never alters an already-placed order.
+model Order {
+  id                   String              @id
+  userId               String              @map("user_id")
+  user                 User                @relation(fields: [userId], references: [id])
+  reference            String              @unique
+  /// Restrict: a shop with order history can't be hard-deleted (suspend it).
+  shopId               String              @map("shop_id")
+  shop                 Shop                @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  /// Snapshot of the shop's name at checkout, like the item snapshots below.
+  storeName            String              @map("store_name")
+  status               OrderStatus         @default(PREPARING)
+  /// Set only when the shop refuses the order (status CANCELLED).
+  refusalReason        OrderRefusalReason? @map("refusal_reason")
+  /// Free text left by the customer at checkout.
+  note                 String?
+  isExpress            Boolean             @map("is_express")
+  pickupStartAt        DateTime            @map("pickup_start_at")
+  pickupEndAt          DateTime            @map("pickup_end_at")
+  vatRatePercent       Float               @map("vat_rate_percent")
+  paymentMethod        OrderPaymentMethod  @map("payment_method")
+  isPaid               Boolean             @default(false) @map("is_paid")
+  qrToken              String              @unique @map("qr_token")
+  pin                  String
+  preparerFirstName    String?             @map("preparer_first_name")
+  /// When the shop started preparing (merchant "en préparation" step);
+  /// null while the order is still waiting in the "à préparer" queue.
+  preparationStartedAt DateTime?           @map("preparation_started_at")
+  /// Set with status CANCELLED: the shop refused it, the customer cancelled
+  /// it, or it expired uncollected (SYSTEM). Null on orders cancelled before
+  /// this column existed (they were all shop refusals).
+  cancelledBy          OrderActor?         @map("cancelled_by")
+  cancelledAt          DateTime?           @map("cancelled_at")
+  /// Card payments (paymentMethod ONLINE) — see PaymentStatus.
+  paymentStatus           PaymentStatus @default(NONE) @map("payment_status")
+  stripeCheckoutSessionId String?       @unique @map("stripe_checkout_session_id")
+  stripePaymentIntentId   String?       @unique @map("stripe_payment_intent_id")
+  /// Amount held on the card at checkout, in cents.
+  authorizedAmountCents   Int?          @map("authorized_amount_cents")
+  /// Amount actually charged at pickup (available items only), in cents.
+  capturedAmountCents     Int?          @map("captured_amount_cents")
+  review                  Review?
+  items                OrderItem[]
+  events               OrderEvent[]
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([shopId, status])
+  /// The expiry sweep: open orders whose pickup window ended long ago.
+  @@index([status, pickupEndAt])
+  @@map("orders")
+}
+
+/// Append-only history of an order: every transition, who made it, and
+/// rejected pickup codes — what support reads when a customer disputes one.
+model OrderEvent {
+  id          String         @id
+  orderId     String         @map("order_id")
+  order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type        OrderEventType
+  actor       OrderActor
+  /// The customer or shop member who acted; null for SYSTEM (and if the account is later deleted).
+  actorUserId String?        @map("actor_user_id")
+  actorUser   User?          @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  /// Extra context (refusal reason…).
+  data        Json?
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
+}
+
+model OrderItem {
+  id             String   @id
+  orderId        String   @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// SetNull: the line keeps its snapshot (name, price…) if the product is
+  /// later deleted from the catalog.
+  productId      String?  @map("product_id")
+  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name           String
+  packagingLabel String   @map("packaging_label")
+  quantity       Int
+  unitPrice      Float    @map("unit_price")
+  image          Json?
+  accrocheLabel  String?  @map("accroche_label")
+  /// Merchant-side preparation state ("À emballer" checklist).
+  isAvailable    Boolean  @default(true) @map("is_available")
+  isPacked       Boolean  @default(false) @map("is_packed")
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Favorite {
+  id        String       @id
+  userId    String       @map("user_id")
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      FavoriteKind
+  /// Polymorphic on purpose (product / store slug / recipe slug — recipes are
+  /// editorial content, not a table), so no FK; ids of products/shops that
+  /// disappear are filtered out when the favorites are read.
+  itemId    String       @map("item_id")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  @@unique([userId, kind, itemId])
+  @@index([userId])
+  @@map("favorites")
+}
+
+/// `type` matches the frontend's `NotificationType` union (domain/notifications.ts);
+/// `payload` holds whatever that variant's extra fields are — one flexible
+/// table instead of 9 near-identical ones.
+model Notification {
+  id        String   @id
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  payload   Json
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  /// The feed: newest first, per user.
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Stripe webhook events already processed — Stripe retries deliveries, the
+/// handler must run once per event id.
+model StripeWebhookEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("stripe_webhook_events")
+}
+
+/// One review per collected order: only a customer who picked up an order
+/// at the shop can rate it. A shop's rating is computed from PUBLISHED rows.
+model Review {
+  id                String       @id
+  shopId            String       @map("shop_id")
+  shop              Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId            String       @map("user_id")
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId           String       @unique @map("order_id")
+  order             Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// 1 to 5.
+  rating            Int
+  comment           String?
+  status            ReviewStatus @default(PUBLISHED)
+  merchantReply     String?      @map("merchant_reply")
+  merchantRepliedAt DateTime?    @map("merchant_replied_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  @@index([shopId, status, createdAt])
+  @@map("reviews")
+}
+
+/// Editorial recipes (were static content in apps/web). Listing/filter
+/// fields are columns; the long-form content (tips, steps) is JSON.
+model Recipe {
+  id              String             @id
+  slug            String             @unique
+  title           String
+  subtitle        String?
+  countries       String[]
+  flag            String?
+  region          String
+  durationMinutes Int                @map("duration_minutes")
+  servings        Int
+  difficulty      String
+  description     String
+  imageUrl        String?            @map("image_url")
+  imageAlt        String             @map("image_alt")
+  originTag       String?            @map("origin_tag")
+  originBadge     String?            @map("origin_badge")
+  /// { chefTipAuthor, chefTip, pairingTip, equipmentTip, substitutionTip, steps[] }
+  content         Json
+  isPublished     Boolean            @default(true) @map("is_published")
+  publishedAt     DateTime           @default(now()) @map("published_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  ingredients     RecipeIngredient[]
+
+  @@index([isPublished, publishedAt])
+  @@map("recipes")
+}
+
+model RecipeIngredient {
+  id            String   @id
+  recipeId      String   @map("recipe_id")
+  recipe        Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  position      Int
+  label         String
+  quantityLabel String   @map("quantity_label")
+  /// A real product a shop sells for this ingredient — null = shopping-list line only.
+  productId     String?  @map("product_id")
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([recipeId, position])
+  @@map("recipe_ingredients")
+}
+
+/// A browser that accepted web push for this user (one row per device/browser).
+model PushSubscription {
+  id         String    @id
+  userId     String    @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }

@@ -3,7 +3,7 @@ import { Chip } from "@/src/components/atoms/Chip/Chip";
 import { Flag } from "@/src/components/atoms/Flag/Flag";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
-import { RECIPE_DIFFICULTY_CONFIG, getRecipeRating, type Recipe } from "@/src/domain/recipe";
+import { RECIPE_DIFFICULTY_CONFIG, type Recipe } from "@/src/domain/recipe";
 import { formatDuration } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -12,7 +12,6 @@ export interface RecipeHeroProps {
 }
 
 export function RecipeHero({ recipe }: RecipeHeroProps) {
-  const rating = getRecipeRating(recipe);
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,11 +73,8 @@ export function RecipeHero({ recipe }: RecipeHeroProps) {
               <p className="text-sm font-bold text-foreground-strong">{recipe.servings} pers.</p>
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase text-muted-foreground">Note Gourmets</p>
-              <p className="flex items-center gap-1 text-sm font-bold text-foreground-strong">
-                <Icon name="star" size={14} className="text-warning" />
-                {rating ? rating.average : "—"}
-              </p>
+              <p className="text-[11px] font-semibold uppercase text-muted-foreground">Ingrédients</p>
+              <p className="text-sm font-bold text-foreground-strong">{recipe.detail.ingredients.length}</p>
             </div>
           </div>
 

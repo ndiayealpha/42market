@@ -7,7 +7,6 @@ import type { Category } from "@/src/domain/store-merchandising";
 import type { CatalogScope, CatalogSortOption, Product } from "@/src/domain/catalog";
 import type { StoreDetail } from "@/src/domain/store-detail";
 import { getOpeningStatus } from "@/src/domain/store-detail";
-import type { RecipeKit } from "@/src/domain/recipe-kit";
 import { CategoriesSection } from "@/src/features/store-page/CategoriesSection";
 import { StoreHeaderCard } from "@/src/features/store-page/StoreHeaderCard";
 import { routes } from "@/src/lib/routing/routes";
@@ -15,7 +14,6 @@ import { routes } from "@/src/lib/routing/routes";
 import { CatalogToolbar } from "./CatalogToolbar";
 import { LoadMore } from "./LoadMore";
 import { ProductGrid } from "./ProductGrid";
-import { RecipeKitCard } from "./RecipeKitCard";
 import { StoreContextBar } from "./StoreContextBar";
 
 export interface StoreCatalogTemplateProps {
@@ -36,8 +34,6 @@ export interface StoreCatalogTemplateProps {
   onLoadMoreProducts: () => void;
   sort: CatalogSortOption;
   onSortChange: (sort: CatalogSortOption) => void;
-  recipeKit: RecipeKit | null;
-  isRecipeKitLoading: boolean;
 }
 
 function ProductGridSkeleton() {
@@ -75,8 +71,6 @@ export function StoreCatalogTemplate({
   onLoadMoreProducts,
   sort,
   onSortChange,
-  recipeKit,
-  isRecipeKitLoading,
 }: StoreCatalogTemplateProps) {
   const openingStatus = getOpeningStatus(store.openingHours, now);
   const activeAisleId = scope.type === "rayon" ? scope.slug : undefined;
@@ -142,7 +136,6 @@ export function StoreCatalogTemplate({
         />
       )}
 
-      {!isRecipeKitLoading && recipeKit && <RecipeKitCard recipeKit={recipeKit} storeSlug={store.id} storeName={store.name} />}
 
       {/*
         Rule 4.1 C4 asks for this inline band "juste au-dessus du Footer".

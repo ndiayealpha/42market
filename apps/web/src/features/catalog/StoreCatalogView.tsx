@@ -6,7 +6,6 @@ import type { CatalogScope, CatalogSortOption } from "@/src/domain/catalog";
 import type { StoreDetail } from "@/src/domain/store-detail";
 import { useAisles } from "@/src/hooks/useAisles";
 import { useCatalogProducts } from "@/src/hooks/useCatalogProducts";
-import { useRecipeKit } from "@/src/hooks/useRecipeKit";
 import { routes } from "@/src/lib/routing/routes";
 
 import { StoreCatalogTemplate } from "./StoreCatalogTemplate";
@@ -24,7 +23,6 @@ export function StoreCatalogView({ store, now, scope, initialSort }: StoreCatalo
 
   const aislesQuery = useAisles(store.id);
   const productsQuery = useCatalogProducts(store.id, scope, initialSort);
-  const recipeKitQuery = useRecipeKit(store.id);
 
   function handleSortChange(sort: CatalogSortOption) {
     const target = scope.type === "all" ? routes.main.epicerieRayons(store.id) : routes.main.epicerieRayon(store.id, scope.slug);
@@ -50,8 +48,6 @@ export function StoreCatalogView({ store, now, scope, initialSort }: StoreCatalo
       onLoadMoreProducts={productsQuery.loadMore}
       sort={initialSort}
       onSortChange={handleSortChange}
-      recipeKit={recipeKitQuery.recipeKit}
-      isRecipeKitLoading={recipeKitQuery.isLoading}
     />
   );
 }

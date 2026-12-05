@@ -3,14 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { TRACKING_POLL_INTERVAL_MS, type FullOrder } from "@/src/domain/orders";
-import { mockOrderTrackingRepository } from "@/src/services/order-tracking.repository";
+import { orderTrackingRepository } from "@/src/services/order-tracking.repository";
 
 export function orderQueryKey(orderId: string): readonly ["order-tracking", string] {
   return ["order-tracking", orderId] as const;
 }
 
 function isTerminal(status: FullOrder["status"] | undefined): boolean {
-  return status === "completed" || status === "cancelled";
+  return status === "COMPLETED" || status === "CANCELLED";
 }
 
 /**
@@ -24,7 +24,7 @@ function isTerminal(status: FullOrder["status"] | undefined): boolean {
 export function useOrderTracking(orderId: string, initialOrder: FullOrder) {
   const query = useQuery({
     queryKey: orderQueryKey(orderId),
-    queryFn: () => mockOrderTrackingRepository.getOrderById(orderId),
+    queryFn: () => orderTrackingRepository.getOrderById(orderId),
     initialData: initialOrder,
     refetchIntervalInBackground: false,
     refetchInterval: (query) => (isTerminal(query.state.data?.status) ? false : TRACKING_POLL_INTERVAL_MS),

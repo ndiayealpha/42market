@@ -30,9 +30,7 @@ export function SearchResultsView({ query }: SearchResultsViewProps) {
   const searchParams = useSearchParams();
 
   const filters = parseSearchFilters({
-    retrait: searchParams.get("retrait") ?? undefined,
     promo: searchParams.get("promo") ?? undefined,
-    gros: searchParams.get("gros") ?? undefined,
     epicerie: searchParams.get("epicerie") ?? undefined,
     tri: searchParams.get("tri") ?? undefined,
   });
@@ -41,16 +39,12 @@ export function SearchResultsView({ query }: SearchResultsViewProps) {
 
   function buildHref(overrides: FilterOverrides): string {
     const next = {
-      pickupWithin2h: overrides.pickupWithin2h ?? filters.pickupWithin2h,
       promoOnly: overrides.promoOnly ?? filters.promoOnly,
-      bulkOnly: overrides.bulkOnly ?? filters.bulkOnly,
       storeSlug: overrides.storeSlug ?? filters.storeSlug,
       sort: overrides.sort ?? filters.sort,
     };
     const params = new URLSearchParams({ q: query });
-    if (next.pickupWithin2h) params.set("retrait", "2h");
     if (next.promoOnly) params.set("promo", "1");
-    if (next.bulkOnly) params.set("gros", "1");
     if (next.storeSlug !== "all") params.set("epicerie", next.storeSlug);
     if (next.sort !== "distance") params.set("tri", next.sort);
     return `${routes.main.search}?${params.toString()}`;

@@ -1,10 +1,10 @@
-export type UserRole = "customer" | "merchant";
+export type UserRole = "customer" | "merchant" | "admin";
 
 export interface SessionUser {
   id: string;
   name: string;
   email: string;
-  /** Gates the merchant back-office (`/commercant`) — see `verifyMerchantSession`. Defaults to "customer" for every pre-existing account. */
+  /** Platform role only — the merchant back-office is gated by shop membership, not by this (see `verifyMerchantSession`). */
   role: UserRole;
 }
 

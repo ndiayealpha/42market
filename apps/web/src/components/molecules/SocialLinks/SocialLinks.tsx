@@ -8,16 +8,9 @@ export interface SocialLink {
   icon: IconName;
 }
 
-const DEFAULT_LINKS: SocialLink[] = [
-  { label: "Instagram", href: "https://instagram.com", icon: "instagram" },
-  { label: "Facebook", href: "https://facebook.com", icon: "facebook" },
-  { label: "TikTok", href: "https://tiktok.com", icon: "tiktok" },
-  { label: "LinkedIn", href: "https://linkedin.com", icon: "linkedin" },
-  { label: "YouTube", href: "https://youtube.com", icon: "youtube" },
-];
-
 export interface SocialLinksProps {
-  links?: SocialLink[];
+  /** The brand's real account URLs — no defaults: generic network homepages are not "our" pages. Not rendered in the footer until they exist. */
+  links: SocialLink[];
   /** "outline" (default): desktop's bordered ring. "filled": mobile's pale-pink filled circle. */
   variant?: "outline" | "filled";
 }
@@ -28,7 +21,7 @@ const VARIANT_CLASSES: Record<NonNullable<SocialLinksProps["variant"]>, string> 
 };
 
 /** Row of circular social network links. Each is a real, labelled link. */
-export function SocialLinks({ links = DEFAULT_LINKS, variant = "outline" }: SocialLinksProps) {
+export function SocialLinks({ links, variant = "outline" }: SocialLinksProps) {
   return (
     <ul className="flex flex-wrap items-center justify-center gap-3">
       {links.map((link) => (

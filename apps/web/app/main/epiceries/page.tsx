@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getStoreNeighborhoods, parseStoreListingNeighborhood, parseStoreListingSort, parseStoreListingToggle } from "@/src/domain/store-listing";
 import { EpiceriesListingView } from "@/src/features/stores/EpiceriesListingView";
 import { routes } from "@/src/lib/routing/routes";
-import { mockCatalogRepository } from "@/src/services/catalog.repository";
+import { catalogRepository } from "@/src/services/catalog.repository";
 
 export const metadata: Metadata = {
   title: "Toutes les épiceries | 42 Markets",
@@ -18,7 +18,7 @@ interface PageProps {
 /** PUBLIC — the discovery funnel's CTAs need an anonymous visitor to reach this page, same reasoning as `epicerieDetail`. */
 export default async function EpiceriesPage({ searchParams }: PageProps) {
   const { quartier, ouvert, retrait, promos, tri, vue } = await searchParams;
-  const stores = await mockCatalogRepository.getAllStores();
+  const stores = await catalogRepository.getAllStores();
   const neighborhoods = getStoreNeighborhoods(stores);
 
   return (

@@ -1,3 +1,5 @@
+import { PICKUP_RULES } from "@42markets/contracts";
+
 import type { PickupSlot } from "@/src/domain/checkout";
 import { buildPickupSlots } from "@/src/domain/checkout";
 import type { StoreDetail } from "@/src/domain/store-detail";
@@ -10,25 +12,21 @@ import { buildDayWindow, buildPickupDays, type DayWindow } from "./pickup-schedu
  * `src/domain/checkout.test.ts`) — defined once so `PickupSlotPicker` and
  * `CheckoutView` (which needs the same slots to resolve the id the user
  * picked, and to know whether "under 2h" is promisable today) can never
- * disagree on how a slot list is built.
+ * disagree on how a slot list is built. The values are apps/api's own
+ * `PICKUP_RULES` (@42markets/contracts): the API refuses any other slot.
  */
 export const SLOT_PARAMS = {
-  pickupDelayMinutes: 20,
-  slotDurationMinutes: 60,
-  closingMarginMinutes: 15,
-  expressReadyMinutes: 15,
-  expressLockMinutes: 30,
+  pickupDelayMinutes: PICKUP_RULES.leadMinutes,
+  slotDurationMinutes: PICKUP_RULES.slotDurationMinutes,
+  closingMarginMinutes: PICKUP_RULES.closingMarginMinutes,
+  expressReadyMinutes: PICKUP_RULES.expressReadyMinutes,
+  expressLockMinutes: PICKUP_RULES.expressLockMinutes,
 } as const;
 
-/**
- * Express has no domain-level availability rule of its own (`buildPickupSlots`
- * takes `isExpressAvailable` as a caller-supplied flag) — this app treats it
- * as "today only, and only while there's still enough time before closing to
- * prepare it", a reasonable invented heuristic, not a rule from the brief.
- */
-function isExpressAvailable(day: ReturnType<typeof buildPickupDays>[number], window: DayWindow, now: Date): boolean {
+/** Express = today, while the shop is open, with time to prepare before closing — the same rule apps/api enforces at checkout. */
+export function isExpressAvailable(day: ReturnType<typeof buildPickupDays>[number], window: DayWindow, now: Date): boolean {
   const minutesUntilClose = (new Date(window.closeIso).getTime() - now.getTime()) / 60_000;
-  return day.isToday && minutesUntilClose > SLOT_PARAMS.expressReadyMinutes;
+  return day.isToday && now.getTime() >= new Date(window.openIso).getTime() && minutesUntilClose >= SLOT_PARAMS.expressReadyMinutes;
 }
 
 /** Every pickup slot for one day, or `[]` when that weekday has no opening hours (defensive). */

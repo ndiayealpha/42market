@@ -1,3 +1,5 @@
+import type { MerchantStockItemDto } from "@42markets/contracts";
+
 import type { Media } from "@/src/domain/store-merchandising";
 
 /**
@@ -23,7 +25,8 @@ export function parseStockFilter(value: string | undefined): StockFilter {
   return "actifs";
 }
 
-export type StockStatus = "active" | "low-stock" | "out-of-stock";
+/** Computed by apps/api — `merchantStockItemDtoSchema.status` in @42markets/contracts. */
+export type StockStatus = MerchantStockItemDto["status"];
 
 /** A short colored callout on the card — e.g. "Urgent", "À vendre aujourd'hui", "Arrivage matin". Never fabricated: absent when the item has nothing urgent to say. */
 export interface StockBadge {
@@ -61,7 +64,6 @@ export interface MerchantStockItem {
   isNew: boolean;
   expirationDateIso?: string;
   arrivalLabel?: string;
-  substituteItemId?: string;
   /** "Alloué à l'offre" on the fiche produit — out of `stockQuantity`. */
   allocatedQuantity?: number;
   promoStartIso?: string;

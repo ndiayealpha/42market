@@ -9,7 +9,8 @@ export interface ChefTipsSectionProps {
 
 /** The 3 tips shown are real recipe-detail content, not standalone copy — one per recipe, never fabricated independently of the data that backs the fiche recette itself. */
 export function ChefTipsSection({ recipes }: ChefTipsSectionProps) {
-  const tips = recipes.slice(0, 3);
+  const tips = recipes.filter((recipe) => recipe.detail.chefTip && recipe.detail.chefTipAuthor).slice(0, 3);
+  if (tips.length === 0) return null;
   if (tips.length === 0) return null;
 
   return (

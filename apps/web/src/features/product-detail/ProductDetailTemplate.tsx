@@ -9,6 +9,7 @@ import { ProductInfoAccordions } from "./ProductInfoAccordions";
 import { ProductPurchaseBox } from "./ProductPurchaseBox";
 import { PriceCard } from "./PriceCard";
 import { SimilarProductsSection } from "./SimilarProductsSection";
+import { FREE_PICKUP_LABEL } from "@/src/domain/pickup-promise";
 
 export interface ProductDetailTemplateProps {
   viewModel: ProductDetailViewModel;
@@ -42,7 +43,7 @@ export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps)
             bioCertificationCode={product.bioCertificationCode}
             discountPercent={discountPercent}
             isOutOfStock={product.stockCount <= 0}
-            pickupLabel="Retrait en boutique sans frais sous 2h"
+            pickupLabel={FREE_PICKUP_LABEL}
           />
           <ProductFactsStrip facts={facts} />
         </div>

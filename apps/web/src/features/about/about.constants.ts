@@ -57,8 +57,9 @@ export interface AboutStat {
 }
 
 export const ABOUT_STATS: AboutStat[] = [
-  { value: "500+", label: "Épiceries partenaires", description: "Commerces indépendants référencés et vérifiés par l'équipe." },
-  { value: "10 000+", label: "Produits authentiques", description: "Légumes frais, féculents, épices pures, condiments et poissons fumés." },
-  { value: "100%", label: "Click & Collect gratuit", description: "Aucun frais caché ni commission abusive sur votre panier." },
-  { value: "0 km", label: "De frustration", description: "Stock vérifié en temps réel avant même de vous déplacer." },
+  // How the service works today (see PICKUP_RULES / ORDER_EXPIRY_GRACE_HOURS in @42markets/contracts) — no invented audience figures.
+  { value: "0 €", label: "Frais de retrait", description: "Le Click & Collect est gratuit : vous réglez vos produits directement à l'épicerie, au retrait." },
+  { value: "15 min", label: "Retrait express", description: "Quand l'épicerie est ouverte, une commande express est prête en un quart d'heure environ." },
+  { value: "Réservé", label: "Votre stock", description: "Les produits sont mis de côté dès la commande : ils vous attendent au comptoir." },
+  { value: "24 h", label: "De marge", description: "Un imprévu ? Votre commande reste gardée 24 h après la fin de votre créneau." },
 ];

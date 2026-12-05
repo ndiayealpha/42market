@@ -15,9 +15,8 @@ export function OrderUtilityBar({ order }: OrderUtilityBarProps) {
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground-strong">
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
-            Retrait express garanti
+            Commande express
           </span>
-          <span className="text-muted-foreground">{order.store.city.replace(/^\d+\s*/, "")} Centre • Traitement prioritaire</span>
         </p>
       ) : (
         <span />

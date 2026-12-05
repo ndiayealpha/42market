@@ -27,7 +27,7 @@ function ArticleDetailSkeleton() {
 export function ArticleDetailView({ slug, now }: ArticleDetailViewProps) {
   const { article, isLoading, isError, refetch } = useArticle(slug);
   const { articles: allArticles } = useArticles();
-  const { recipe: linkedRecipe } = useRecipe(article?.linkedRecipeSlug ?? "__none__");
+  const { recipe: linkedRecipe } = useRecipe(article?.linkedRecipeSlug ?? null);
   const { stores } = useStorePromos();
 
   const linkedProductStoreSlug = article?.linkedProducts?.[0]?.storeSlug;

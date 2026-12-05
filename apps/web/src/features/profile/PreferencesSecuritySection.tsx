@@ -6,8 +6,7 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { SettingsListItem } from "@/src/components/molecules/SettingsListItem/SettingsListItem";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
-import type { SecuritySummary } from "@/src/domain/account-settings";
-import { formatSecurityLabel } from "@/src/domain/account-settings";
+import { type AccountSettingsSummary, formatSecurityLabel } from "@/src/domain/account-settings";
 import { useNotificationPreferences, useToggleNotificationPreference } from "@/src/hooks/useNotificationPreferences";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -15,7 +14,8 @@ import { PREFERENCES_SECTION_ID } from "./preferences-section-id";
 
 export interface PreferencesSecuritySectionProps {
   userId: string;
-  security: SecuritySummary | null;
+  /** Null while the settings load (or if they failed). */
+  security: Pick<AccountSettingsSummary, "passwordChangedAtIso"> | null;
   isSecurityLoading: boolean;
   isSecurityError: boolean;
 }
@@ -47,7 +47,7 @@ export function PreferencesSecuritySection({ userId, security, isSecurityLoading
                 <SettingsListItem
                   icon="shield"
                   title="Sécurité du compte"
-                  description={formatSecurityLabel(security)}
+                  description={formatSecurityLabel(security.passwordChangedAtIso)}
                   trailing="action"
                   actionLabel="Gérer"
                   href={routes.main.security}

@@ -7,9 +7,8 @@ import { useState } from "react";
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Flag } from "@/src/components/atoms/Flag/Flag";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { RatingBadge } from "@/src/components/atoms/RatingBadge/RatingBadge";
-import { RECIPE_DIFFICULTY_CONFIG, getRecipeRating, getRecipeStartingPrice, type Recipe } from "@/src/domain/recipe";
-import { formatDuration, formatPrice } from "@/src/lib/format";
+import { RECIPE_DIFFICULTY_CONFIG, getAvailableIngredientProducts, type Recipe } from "@/src/domain/recipe";
+import { formatDuration } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface RecipeCardProps {
@@ -25,7 +24,7 @@ export interface RecipeCardProps {
  */
 export function RecipeCard({ recipe }: RecipeCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
-  const rating = getRecipeRating(recipe);
+  const inStockCount = getAvailableIngredientProducts(recipe).length;
 
   return (
     <article className="group relative flex h-full w-[80vw] max-w-[320px] shrink-0 flex-col overflow-hidden rounded-xl border border-catalog-line bg-surface shadow-card transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(0,0,0,0.1)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[240px] xl:w-[275px]">
@@ -65,15 +64,17 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
               {recipe.title}
             </Link>
           </h3>
-          {rating && <RatingBadge value={rating.average} size="sm" className="shrink-0" />}
         </div>
         <p className="mt-2 line-clamp-3 text-xs leading-4 text-catalog-text-secondary">{recipe.description}</p>
       </div>
 
       <div className="mt-auto flex items-center justify-between border-t border-catalog-line-light px-4 pt-3 pb-4">
         <div>
-          <p className="text-[10px] font-bold tracking-[0.06em] text-catalog-text-secondary uppercase">Panier dès</p>
-          <p className="text-base font-bold text-foreground-strong">{formatPrice(getRecipeStartingPrice(recipe))}</p>
+          <p className="text-[10px] font-bold tracking-[0.06em] text-catalog-text-secondary uppercase">Ingrédients</p>
+          <p className="text-sm font-bold text-foreground-strong">
+            {recipe.detail.ingredients.length}
+            {inStockCount > 0 && <span className="font-medium text-catalog-text-secondary"> · {inStockCount} en rayon</span>}
+          </p>
         </div>
         <ButtonLink
           href={routes.main.recipeDetail(recipe.slug)}

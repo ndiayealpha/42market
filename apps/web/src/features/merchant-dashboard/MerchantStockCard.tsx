@@ -31,11 +31,10 @@ export interface MerchantStockCardProps {
   onAdjustStock: (id: string, stockQuantity: number) => void;
   onRestock: (id: string, addedQuantity: number) => void;
   onQuickFlashSale: (id: string) => void;
-  onStub: (message: string) => void;
 }
 
 /** One merchant inventory row, reused across every "Stocks" filter tab — only the footer action row changes per `filter` (rule O: no per-screen duplicate card). */
-export function MerchantStockCard({ item, filter, onToggleActive, onAdjustStock, onRestock, onQuickFlashSale, onStub }: MerchantStockCardProps) {
+export function MerchantStockCard({ item, filter, onToggleActive, onAdjustStock, onRestock, onQuickFlashSale }: MerchantStockCardProps) {
   return (
     <Card variant="outlined" className="flex flex-col gap-3">
       <div className="flex gap-3">
@@ -103,19 +102,14 @@ export function MerchantStockCard({ item, filter, onToggleActive, onAdjustStock,
               aria-valuetext={`${item.stockQuantity} sur ${item.lowStockThreshold}`}
             />
           )}
-          <RestockRow item={item} onRestock={onRestock} onStub={onStub} />
+          <RestockRow item={item} onRestock={onRestock} />
         </>
       )}
 
       {filter === "promo" && (
-        <div className="flex gap-2">
-          <Button variant="soft" className="flex-1 justify-center" onClick={() => onStub("Modification du prix barré — à venir")}>
-            Modifier prix barré
-          </Button>
-          <Button variant="soft" className="flex-1 justify-center" onClick={() => onStub("Affiche vitrine — à venir")}>
-            Affiche vitrine
-          </Button>
-        </div>
+        <Link href={routes.commercant.stockDetail(item.id)} className="flex items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-semibold text-foreground-strong">
+          Modifier la promotion
+        </Link>
       )}
 
       {filter === "date-courte" && (
@@ -130,20 +124,15 @@ export function MerchantStockCard({ item, filter, onToggleActive, onAdjustStock,
       )}
 
       {filter === "nouveautes" && (
-        <div className="flex gap-2">
-          <Button variant="soft" className="flex-1 justify-center" onClick={() => onStub("Publication en story — à venir")}>
-            Publier en story
-          </Button>
-          <Button variant="soft" className="flex-1 justify-center" onClick={() => onStub("Impression d'étiquette prix — à venir")}>
-            Étiquette prix
-          </Button>
-        </div>
+        <Link href={routes.commercant.stockDetail(item.id)} className="flex items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-semibold text-foreground-strong">
+          Compléter la fiche produit
+        </Link>
       )}
     </Card>
   );
 }
 
-function RestockRow({ item, onRestock, onStub }: { item: MerchantStockItem; onRestock: (id: string, addedQuantity: number) => void; onStub: (message: string) => void }) {
+function RestockRow({ item, onRestock }: { item: MerchantStockItem; onRestock: (id: string, addedQuantity: number) => void }) {
   const [draft, setDraft] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -171,11 +160,6 @@ function RestockRow({ item, onRestock, onStub }: { item: MerchantStockItem; onRe
       <Button type="submit" variant="primary-md">
         Valider
       </Button>
-      {item.substituteItemId && (
-        <Button variant="soft" onClick={() => onStub("Substitut appliqué — à venir")}>
-          Substitut
-        </Button>
-      )}
     </form>
   );
 }

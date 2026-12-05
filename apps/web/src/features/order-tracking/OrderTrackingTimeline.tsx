@@ -1,7 +1,7 @@
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProgressTimeline } from "@/src/components/molecules/ProgressTimeline/ProgressTimeline";
-import { getTrackingSteps, type FullOrder } from "@/src/domain/orders";
+import { describeCancellation, getTrackingSteps, type FullOrder } from "@/src/domain/orders";
 import { formatRelativeTime } from "@/src/lib/format";
 
 export interface OrderTrackingTimelineProps {
@@ -11,10 +11,10 @@ export interface OrderTrackingTimelineProps {
 
 /** S4 — live tracking. Wraps `ProgressTimeline` in `aria-live="polite"` so a status change on poll is announced. A cancelled order shows a notice instead of a 4-step progress that no longer makes sense. */
 export function OrderTrackingTimeline({ order, now }: OrderTrackingTimelineProps) {
-  if (order.status === "cancelled") {
+  if (order.status === "CANCELLED") {
     return (
       <Card variant="elevated">
-        <p className="text-sm text-muted-foreground">Cette commande a été annulée, il n&apos;y a pas de suivi de préparation à afficher.</p>
+        <p className="text-sm text-muted-foreground">{describeCancellation(order)}</p>
       </Card>
     );
   }

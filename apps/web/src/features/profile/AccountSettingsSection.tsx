@@ -4,7 +4,6 @@ import { Section } from "@/src/components/layout/Section/Section";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { SettingsListItem } from "@/src/components/molecules/SettingsListItem/SettingsListItem";
 import type { AccountSettingsSummary, SettingsRow } from "@/src/domain/account-settings";
-import { formatAddressesLabel, formatPaymentMethodLabel } from "@/src/domain/account-settings";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface AccountSettingsSectionProps {
@@ -19,25 +18,9 @@ function buildRows(settings: AccountSettingsSummary): SettingsRow[] {
       id: "personal-info",
       icon: "user",
       title: "Informations personnelles",
-      description: `${settings.email} • ${settings.phone}`,
+      description: settings.phone ? `${settings.email} • ${settings.phone}` : settings.email,
       trailing: "chevron",
       href: routes.main.profileEdit,
-    },
-    {
-      id: "payment",
-      icon: "credit-card",
-      title: "Modes de paiement",
-      description: formatPaymentMethodLabel(settings.payment),
-      trailing: "chevron",
-      href: routes.main.paymentMethods,
-    },
-    {
-      id: "addresses",
-      icon: "location",
-      title: "Adresses enregistrées",
-      description: formatAddressesLabel(settings.addresses),
-      trailing: "chevron",
-      href: routes.main.addresses,
     },
     {
       id: "support",
@@ -53,7 +36,7 @@ function buildRows(settings: AccountSettingsSummary): SettingsRow[] {
 function AccountSettingsSkeleton() {
   return (
     <div className="flex flex-col gap-2">
-      {Array.from({ length: 4 }).map((_, index) => (
+      {Array.from({ length: 2 }).map((_, index) => (
         <Skeleton key={index} height={56} radius="xl" />
       ))}
     </div>

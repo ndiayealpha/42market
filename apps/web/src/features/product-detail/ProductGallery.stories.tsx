@@ -41,12 +41,23 @@ export const SinglePhotoNoThumbnails: Story = {
   args: { media: [RIZ.media[0]] },
 };
 
-export const ClickingDocumentThumbnailOpensDialog: Story = {
+/** A document/guide opens its real file in a new tab — never an "à venir" placeholder dialog. */
+export const ClickingDocumentThumbnailOpensFile: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Vue sac 4 kg" }));
-    await expect(canvas.getByRole("dialog")).toBeInTheDocument();
-    await expect(canvas.getByText(/à venir/)).toBeInTheDocument();
+    const opened: unknown[][] = [];
+    const original = window.open;
+    window.open = (...args: unknown[]) => {
+      opened.push(args);
+      return null;
+    };
+    try {
+      await userEvent.click(canvas.getByRole("button", { name: "Vue sac 4 kg" }));
+    } finally {
+      window.open = original;
+    }
+    await expect(opened).toHaveLength(1);
+    await expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
   },
 };
 

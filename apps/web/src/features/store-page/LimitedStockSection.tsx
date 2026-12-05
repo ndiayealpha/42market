@@ -4,6 +4,7 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { CardGrid } from "@/src/components/layout/CardGrid/CardGrid";
 import { Section } from "@/src/components/layout/Section/Section";
+import { routes } from "@/src/lib/routing/routes";
 import type { LimitedStockItem } from "@/src/domain/store-merchandising";
 
 import { StockProductCard } from "./StockProductCard";
@@ -35,8 +36,8 @@ export function LimitedStockSection({ items, storeSlug, isLoading, isError, onRe
         </span>
       }
       action={
-        // TODO: no "all arrivals" route exists yet
-        <ButtonLink href="#" variant="soft" icon={<Icon name="arrow-right" size={16} />}>
+        // The shop's catalog, newest first.
+        <ButtonLink href={`${routes.main.epicerieRayons(storeSlug)}?sort=nouveautes`} variant="soft" icon={<Icon name="arrow-right" size={16} />}>
           Voir tous les arrivages
         </ButtonLink>
       }

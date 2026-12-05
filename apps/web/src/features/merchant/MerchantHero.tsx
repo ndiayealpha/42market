@@ -3,7 +3,7 @@ import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
 
 const TRUST_BADGES: { icon: IconName; label: string }[] = [
   { icon: "tag", label: "0€ d'installation" },
-  { icon: "refresh", label: "Reversé à J+7" },
+  { icon: "refresh", label: "Paiement direct en boutique" },
   { icon: "headset", label: "Support humain" },
 ];
 
@@ -17,7 +17,7 @@ export function MerchantHero() {
         </h1>
         <p className="mt-3 text-sm text-ink-muted sm:text-base">
           42 Markets accompagne les épiciers ethniques, afro-exotiques. Pas besoin d&apos;être un expert du numérique : développez votre chiffre
-          d&apos;affaires sans abonnement contraignant. Mise en ligne de votre boutique en moins de 48 heures chrono.
+          d&apos;affaires sans abonnement contraignant. Votre boutique est mise en ligne dès que notre équipe a validé votre dossier.
         </p>
       </div>
 

@@ -1,8 +1,12 @@
+import { PICKUP_REMINDER_LEAD_MINUTES, type OrderStatusDto, type PaymentStatusDto } from "@42markets/contracts";
+
 import type { IconName } from "@/src/components/atoms/Icon/Icon";
+import type { Coordinates } from "@/src/domain/geolocation";
 import type { Media } from "@/src/domain/store-merchandising";
 import { formatTime } from "@/src/lib/format";
 
-export type OrderStatus = "preparing" | "ready" | "completed" | "cancelled";
+/** The API's own vocabulary (`orderStatusSchema` in @42markets/contracts) — no translation layer that could drift. */
+export type OrderStatus = OrderStatusDto;
 
 export interface OrderStatusConfig {
   label: string;
@@ -11,10 +15,11 @@ export interface OrderStatusConfig {
 
 /** Table, not a switch — adding a status means adding one line here (rule O). */
 export const ORDER_STATUS_CONFIG: Record<OrderStatus, OrderStatusConfig> = {
-  preparing: { label: "En préparation chez l'artisan", tone: "warning" },
-  ready: { label: "Prêt à retirer", tone: "info" },
-  completed: { label: "Retiré avec succès", tone: "success" },
-  cancelled: { label: "Annulée", tone: "danger" },
+  AWAITING_PAYMENT: { label: "Paiement en attente", tone: "warning" },
+  PREPARING: { label: "En préparation chez l'artisan", tone: "warning" },
+  READY: { label: "Prêt à retirer", tone: "info" },
+  COMPLETED: { label: "Retiré avec succès", tone: "success" },
+  CANCELLED: { label: "Annulée", tone: "danger" },
 };
 
 export function getOrderStatusConfig(status: OrderStatus): OrderStatusConfig {
@@ -27,9 +32,9 @@ export interface PickupStore {
   name: string;
   street: string;
   city: string;
-  counterInfo: string;
   phone: string;
-  distanceMeters: number;
+  /** For a real distance from the visitor (`UserDistance`); null when the shop couldn't be loaded. */
+  coordinates: Coordinates | null;
 }
 
 export interface ActiveOrder {
@@ -70,6 +75,40 @@ export interface FullOrderLine {
   unitPrice: number;
   image: Media;
   accrocheLabel?: string;
+  /** False when the shop marked it missing: shown, but not handed over nor charged. Omitted = available. */
+  isAvailable?: boolean;
+}
+
+/** The lines the customer actually pays for — a missing item is never charged. */
+export function chargedLines<T extends Pick<FullOrderLine, "isAvailable">>(lines: T[]): T[] {
+  return lines.filter((line) => line.isAvailable !== false);
+}
+
+export type OrderCancelledBy = "CUSTOMER" | "MERCHANT" | "SYSTEM";
+export type OrderRefusalReason = "PRODUITS_MANQUANTS" | "RUPTURE_STOCK" | "BOUTIQUE_FERMEE";
+
+const REFUSAL_LABELS: Record<OrderRefusalReason, string> = {
+  PRODUITS_MANQUANTS: "des produits manquaient",
+  RUPTURE_STOCK: "un produit est en rupture de stock",
+  BOUTIQUE_FERMEE: "la boutique est fermée",
+};
+
+/** Why a CANCELLED order was cancelled, in the customer's words — the tracking page's only explanation. */
+export function describeCancellation(order: Pick<FullOrder, "cancelledBy" | "refusalReason"> & { payment?: FullOrder["payment"] }): string {
+  // Card payment never completed (page expired, abandoned or declined).
+  if (order.cancelledBy === "SYSTEM" && order.payment?.status === "FAILED") {
+    return "Le paiement par carte n'a pas été finalisé à temps : la commande a été annulée et les articles remis en rayon. Rien ne vous a été débité.";
+  }
+  switch (order.cancelledBy) {
+    case "CUSTOMER":
+      return "Vous avez annulé cette commande. Rien ne vous a été facturé.";
+    case "SYSTEM":
+      return "Cette commande n'a pas été retirée à temps : elle a été annulée automatiquement 24 h après la fin du créneau. Rien ne vous a été facturé.";
+    default:
+      return order.refusalReason
+        ? `L'épicerie n'a pas pu préparer cette commande : ${REFUSAL_LABELS[order.refusalReason]}. Rien ne vous a été facturé.`
+        : "L'épicerie n'a pas pu préparer cette commande. Rien ne vous a été facturé.";
+  }
 }
 
 export interface FullOrderStore extends PickupStore {
@@ -93,10 +132,18 @@ export interface FullOrder {
   pickupWindow: { startIso: string; endIso: string };
   lines: FullOrderLine[];
   vatRatePercent: number;
-  payment: { method: "online" | "onsite"; cardLast4?: string; isPaid: boolean };
+  /**
+   * `status`/amounts: card payments (authorized at checkout, captured at
+   * pickup for the items handed over). Optional — absent means "NONE".
+   */
+  payment: { method: "online" | "onsite"; cardLast4?: string; isPaid: boolean; status?: PaymentStatusDto; authorizedAmount?: number | null; capturedAmount?: number | null };
   qrToken: string;
   pin: string;
   preparerFirstName?: string;
+  /** The shop hasn't started preparing it yet: the customer can still cancel. */
+  canCancel?: boolean;
+  cancelledBy?: OrderCancelledBy;
+  refusalReason?: OrderRefusalReason;
 }
 
 export interface OrderStatusHeroConfig {
@@ -106,28 +153,35 @@ export interface OrderStatusHeroConfig {
   description: (storeName: string) => string;
 }
 
-/** Only "preparing" is maquetted (S1) — the other 3 derive from this same table/vocabulary rather than being invented ad hoc (flagged in the compte-rendu). */
+/** Only PREPARING is maquetted (S1) — the other 3 derive from this same table/vocabulary rather than being invented ad hoc (flagged in the compte-rendu). */
 export const ORDER_STATUS_HERO_CONFIG: Record<OrderStatus, OrderStatusHeroConfig> = {
-  preparing: {
+  AWAITING_PAYMENT: {
+    icon: "credit-card",
+    tone: "warning",
+    title: "Paiement en attente",
+    description: (storeName) =>
+      `Votre commande chez ${storeName} sera transmise à l'épicerie dès que le paiement par carte sera confirmé. Vos articles sont réservés en attendant.`,
+  },
+  PREPARING: {
     icon: "check-circle",
     tone: "warning",
     title: "Commande validée ! Votre panier est en cours de préparation",
     description: (storeName) =>
       `Merci pour votre commande chez ${storeName}. Vous recevrez une notification e-mail dès que votre sac sera scellé au comptoir.`,
   },
-  ready: {
+  READY: {
     icon: "bell",
     tone: "info",
     title: "Votre commande est prête à être retirée !",
     description: (storeName) => `Votre panier vous attend au comptoir de ${storeName}. Présentez votre QR code pour le récupérer.`,
   },
-  completed: {
+  COMPLETED: {
     icon: "check-circle",
     tone: "success",
     title: "Commande retirée, merci !",
     description: (storeName) => `Votre commande a bien été retirée chez ${storeName}. À très bientôt !`,
   },
-  cancelled: {
+  CANCELLED: {
     icon: "close",
     tone: "danger",
     title: "Commande annulée",
@@ -145,11 +199,30 @@ export interface TrackingStep {
   status: TrackingStepStatus;
 }
 
-const TRACKING_STAGE_INDEX: Record<Exclude<OrderStatus, "cancelled">, number> = { preparing: 1, ready: 2, completed: 3 };
+const TRACKING_STAGE_INDEX: Record<Exclude<OrderStatus, "CANCELLED">, number> = { AWAITING_PAYMENT: 0, PREPARING: 1, READY: 2, COMPLETED: 3 };
+
+/** Card payment state, in the customer's words (null for an on-site payment). */
+export function describeCardPayment(payment: FullOrder["payment"]): { title: string; detail: string; tone: OrderStatusConfig["tone"] } | null {
+  if (payment.method !== "online") return null;
+  switch (payment.status) {
+    case "PENDING":
+      return { title: "Paiement en attente", detail: "Finalisez le paiement par carte pour transmettre la commande.", tone: "warning" };
+    case "AUTHORIZED":
+      return { title: "Carte autorisée", detail: "Débitée au retrait du montant réel (articles remis uniquement).", tone: "info" };
+    case "CAPTURED":
+      return { title: "Payé par carte", detail: "Montant débité au retrait pour les articles remis.", tone: "success" };
+    case "FAILED":
+      return { title: "Paiement non abouti", detail: "Rien n'a été débité.", tone: "danger" };
+    case "CANCELLED":
+      return { title: "Autorisation levée", detail: "Rien n'a été débité sur votre carte.", tone: "info" };
+    default:
+      return null;
+  }
+}
 
 /** Pure, tested — the 4 steps and their statuses derive entirely from `order.status`/`order.preparerFirstName`, never from component state. */
 export function getTrackingSteps(order: FullOrder): TrackingStep[] {
-  const current = order.status === "cancelled" ? 0 : TRACKING_STAGE_INDEX[order.status];
+  const current = order.status === "CANCELLED" ? 0 : TRACKING_STAGE_INDEX[order.status];
   const preparerLabel = order.preparerFirstName ? `${order.preparerFirstName} de l'épicerie` : "l'épicier";
 
   const statusFor = (stepIndex: number): TrackingStepStatus => {
@@ -161,8 +234,11 @@ export function getTrackingSteps(order: FullOrder): TrackingStep[] {
   return [
     {
       id: "transmitted",
-      title: "Commande transmise & validée",
-      description: "Règlement enregistré avec succès. Le bon de préparation a été imprimé en boutique.",
+      title: order.status === "AWAITING_PAYMENT" ? "En attente du paiement par carte" : "Commande transmise & validée",
+      description:
+        order.status === "AWAITING_PAYMENT"
+          ? "La commande sera transmise à l'épicerie dès la confirmation du paiement."
+          : "Le bon de préparation a été transmis à l'épicerie.",
       timeLabel: formatTime(order.createdAtIso),
       status: statusFor(0),
     },
@@ -190,22 +266,17 @@ export function getTrackingSteps(order: FullOrder): TrackingStep[] {
 
 export const TRACKING_POLL_INTERVAL_MS = 20_000;
 
-/** How long before the pickup window closes the automatic reminder is scheduled for. */
-export const REMINDER_LEAD_MINUTES = 30;
+/** How long before the pickup window closes the automatic reminder goes out — the server's own rule. */
+export const REMINDER_LEAD_MINUTES = PICKUP_REMINDER_LEAD_MINUTES;
 
 /**
- * N5 (2026-11-17 UAT): replaces the old manual "Activer le rappel" toggle —
- * every active order now gets an automatic e-mail reminder, scheduled this
- * long before the pickup window closes; no opt-in, nothing for the client
- * to click. Returns `null` once the order is no longer active (nothing left
- * to remind about) or once the reminder moment has already passed.
- *
- * Pure/presentational only: actually delivering the e-mail at this instant
- * needs a real scheduled job (cron) on the server, which doesn't exist in
- * this mock project — flagged in the compte-rendu (same gap as N1/N3).
+ * When apps/worker reminds the customer (in-app, and by e-mail unless they
+ * turned "commande prête" e-mails off): this long before the pickup window
+ * closes, for an order that is ready by then. Returns `null` once the
+ * order is no longer open or the moment has passed.
  */
 export function getAutomaticReminderTime(order: FullOrder, now: Date): Date | null {
-  if (order.status !== "preparing" && order.status !== "ready") return null;
+  if (order.status !== "PREPARING" && order.status !== "READY") return null;
   const reminderAt = new Date(new Date(order.pickupWindow.endIso).getTime() - REMINDER_LEAD_MINUTES * 60_000);
   return reminderAt > now ? reminderAt : null;
 }

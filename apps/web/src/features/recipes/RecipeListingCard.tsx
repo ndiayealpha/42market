@@ -5,9 +5,9 @@ import { FavoriteButton } from "@/src/components/atoms/FavoriteButton/FavoriteBu
 import { Flag } from "@/src/components/atoms/Flag/Flag";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
-import { getAllIngredientIds, getPrimaryStoreOption, getRecipeBasketTotal, type Recipe } from "@/src/domain/recipe";
+import { getAvailableIngredientProducts, type Recipe } from "@/src/domain/recipe";
 import { useFavorites } from "@/src/hooks/useFavorites";
-import { formatDistance, formatDuration, formatPrice } from "@/src/lib/format";
+import { formatDuration } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface RecipeListingCardProps {
@@ -16,10 +16,10 @@ export interface RecipeListingCardProps {
 
 export function RecipeListingCard({ recipe }: RecipeListingCardProps) {
   const { favoriteIds } = useFavorites("recipe");
-  const isFavorite = favoriteIds.has(recipe.id);
-  const primaryStore = getPrimaryStoreOption(recipe);
-  const basketTotal = getRecipeBasketTotal(recipe, primaryStore.storeSlug, getAllIngredientIds(recipe));
+  // Recipe favorites are keyed by slug.
+  const isFavorite = favoriteIds.has(recipe.slug);
   const ingredientCount = recipe.detail.ingredients.length;
+  const inStockCount = getAvailableIngredientProducts(recipe).length;
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-surface shadow-card">
@@ -36,7 +36,7 @@ export function RecipeListingCard({ recipe }: RecipeListingCardProps) {
         }
         topRight={
           <FavoriteButton
-            itemId={recipe.id}
+            itemId={recipe.slug}
             isFavorite={isFavorite}
             label={isFavorite ? `Retirer ${recipe.title} des favoris` : `Ajouter ${recipe.title} aux favoris`}
             kind="recipe"
@@ -60,24 +60,14 @@ export function RecipeListingCard({ recipe }: RecipeListingCardProps) {
         </h3>
         <p className="line-clamp-2 text-xs text-ink-muted">{recipe.description}</p>
 
-        <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Icon name="basket" size={14} decorative />
-            Panier ({ingredientCount} ingrédients)
-          </span>
-          <span className="font-bold text-foreground-strong">{formatPrice(basketTotal)}</span>
-        </div>
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Icon name="store" size={14} decorative />
-          Épicerie{" "}
-          <Link href={routes.main.epicerieDetail(primaryStore.storeSlug)} className="relative z-10 font-semibold text-foreground-strong underline underline-offset-2">
-            {primaryStore.storeName}
-          </Link>
-          <span>· {formatDistance(primaryStore.distanceMeters)}</span>
+        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+          <Icon name="basket" size={14} decorative />
+          {ingredientCount} ingrédient{ingredientCount > 1 ? "s" : ""}
+          {inStockCount > 0 && <span className="font-semibold text-foreground-strong">· {inStockCount} en rayon</span>}
         </p>
 
         <ButtonLink href={routes.main.recipeDetail(recipe.slug)} variant="primary-md" className="relative z-10 mt-auto w-full justify-center">
-          Voir la recette &amp; panier
+          Voir la recette
         </ButtonLink>
       </div>
     </div>

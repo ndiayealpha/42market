@@ -1,9 +1,11 @@
+import type { FavoriteKindDto } from "@42markets/contracts";
+
 import type { RecipeDifficulty } from "@/src/domain/recipe";
 import type { Media } from "@/src/domain/store-merchandising";
 import type { TerroirRegionSlug } from "@/src/domain/terroir";
 import { computeUnitPricePerKg, formatPrice, formatUnitPrice } from "@/src/lib/format";
 
-export type FavoriteKind = "product" | "store" | "recipe";
+export type FavoriteKind = FavoriteKindDto;
 
 export type StockStatus = "in-stock" | "low-stock" | "out-of-stock" | "unknown";
 
@@ -32,7 +34,8 @@ export interface FavoriteProduct {
   storeSlug: string;
   storeName: string;
   stockStatus: StockStatus;
-  terroirRegion: TerroirRegionSlug;
+  /** Derived from the product's origin; absent when it has none (never guessed). */
+  terroirRegion?: TerroirRegionSlug;
   image: Media;
   /** Omitted for non-weighed items (e.g. "la botte") — `formatFavoriteUnitPrice` falls back to "Prix unitaire". */
   unitBasis?: FavoriteProductUnitBasis;
@@ -57,11 +60,11 @@ export interface FavoriteRecipe {
   id: string;
   name: string;
   servings: number;
-  totalPrice: number;
   image: Media;
   href: string;
-  storeSlug: string;
-  storeName: string;
+  ingredientCount: number;
+  /** Ingredients linked to a real product that's in stock right now. */
+  inStockCount: number;
   durationMinutes: number;
   difficulty: RecipeDifficulty;
   terroirRegion: TerroirRegionSlug;
@@ -224,7 +227,7 @@ export function getFavoritesTabIntro(tab: FavoritesTab): string {
     case "produits":
       return "Retrouvez vos produits sauvegardés et réassortissez-les en un clic pour votre prochaine commande Click & Collect dans vos épiceries de quartier.";
     case "epiceries":
-      return "Retrouvez vos articles sauvegardés et terroirs d'ailleurs pour préparer votre commande Click & Collect en 2h auprès de vos épiceries indépendantes de Saint-Étienne.";
+      return "Retrouvez vos articles sauvegardés et terroirs d'ailleurs pour préparer votre commande Click & Collect auprès de vos épiceries indépendantes de Saint-Étienne.";
     case "recettes":
       return "Retrouvez vos recettes du terroir sauvegardées et cuisinez les saveurs authentiques du monde avec les ingrédients frais disponibles en Click & Collect dans vos épiceries de quartier.";
     default: {

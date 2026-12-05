@@ -1,54 +1,119 @@
-import type { AuthResult, Credentials, SessionUser } from "../types/session.types";
+import {
+  authApiErrorResponseSchema,
+  loginResponseSchema,
+  registerResponseSchema,
+} from "../schemas/auth.dto.schema";
+import type { AuthResult, Credentials, SessionUser, UserRole } from "../types/session.types";
+import { setRefreshTokenCookie } from "./backend-session";
 
 /**
- * Mock authentication provider. This is the single seam to swap for a
- * real backend/auth service later — see the `authenticate`/`findById`
- * signatures below; nothing else in the app should change.
- *
- * TODO(real-backend): replace the in-memory MOCK_USERS store and the
- * body of `authenticate`/`findById` with calls to the real auth API.
+ * Real backend integration — this file is the seam the `TODO(real-backend)`
+ * comment (previously here) pointed at. Server-only (uses `fetch` directly,
+ * no React), called from Server Actions (`auth.actions.ts`) and `auth.api.ts`,
+ * never from the browser — so the backend is never reachable cross-origin
+ * and its own CORS/cookies are irrelevant here (see apps/api's main.ts).
  */
-const MOCK_USERS: Array<SessionUser & { password: string }> = [
-  { id: "1", name: "Jane Doe", email: "jane@example.com", password: "password123", role: "customer" },
-  { id: "2", name: "Admin", email: "admin@example.com", password: "password123", role: "customer" },
-  /** Demo merchant account — logs straight into `/commercant` (see `loginAction`). */
-  { id: "3", name: "LoirIvoire", email: "commercant@example.com", password: "password123", role: "merchant" },
-];
+const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function mapRole(role: "CUSTOMER" | "MERCHANT" | "ADMIN"): UserRole {
+  if (role === "MERCHANT") return "merchant";
+  if (role === "ADMIN") return "admin";
+  return "customer";
 }
 
-function toSessionUser(user: SessionUser & { password: string }): SessionUser {
-  return { id: user.id, name: user.name, email: user.email, role: user.role };
+async function readErrorMessage(response: Response): Promise<string> {
+  const json: unknown = await response.json().catch(() => null);
+  const parsed = authApiErrorResponseSchema.safeParse(json);
+  return parsed.success ? parsed.data.message : "Impossible de contacter le serveur. Réessayez.";
 }
+
+const UNREACHABLE_ERROR = "Impossible de contacter le serveur. Réessayez.";
 
 export const authProvider = {
   async authenticate({ email, password }: Credentials): Promise<AuthResult> {
-    await delay(300); // simulate network latency
-    const found = MOCK_USERS.find((user) => user.email === email);
-    if (!found || found.password !== password) {
-      return { error: "Invalid email or password." };
+    const response = await fetch(`${BACKEND_URL}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+      cache: "no-store",
+    }).catch(() => null);
+
+    if (!response) {
+      return { error: UNREACHABLE_ERROR };
     }
-    return { user: toSessionUser(found) };
+    if (!response.ok) {
+      return { error: await readErrorMessage(response) };
+    }
+
+    const parsed = loginResponseSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      return { error: "Réponse du serveur invalide." };
+    }
+
+    const { user, refreshToken } = parsed.data.data;
+    await setRefreshTokenCookie(refreshToken);
+
+    return {
+      user: {
+        id: user.id,
+        name: `${user.firstName} ${user.lastName}`.trim(),
+        email: user.email,
+        role: mapRole(user.role),
+      },
+    };
   },
 
-  async findById(id: string): Promise<SessionUser | null> {
-    const found = MOCK_USERS.find((user) => user.id === id);
-    return found ? toSessionUser(found) : null;
+  /**
+   * Unused today — nothing in the app calls this (the active session is
+   * read from the signed `42m_session` cookie, see `session.ts`/`dal.ts`,
+   * never re-fetched by id). The real backend also has no "get any user by
+   * id" endpoint (an IDOR risk, deliberately not built) to back a real
+   * implementation with. Kept only so this module's exported shape doesn't
+   * change for whoever still imports it.
+   */
+  async findById(): Promise<SessionUser | null> {
+    return null;
   },
 
   async register(input: RegisterInput): Promise<RegisterResult> {
-    await delay(400); // simulate network latency
-    const exists = MOCK_USERS.some((user) => user.email === input.email);
-    if (exists) {
-      return { error: "EMAIL_TAKEN", message: "Cette adresse e-mail est déjà utilisée." };
+    const response = await fetch(`${BACKEND_URL}/api/v1/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        firstName: input.firstName,
+        lastName: input.lastName,
+        email: input.email,
+        password: input.password,
+      }),
+      cache: "no-store",
+    }).catch(() => null);
+
+    if (!response) {
+      return { error: "UNREACHABLE", message: UNREACHABLE_ERROR };
+    }
+    if (!response.ok) {
+      const json: unknown = await response.json().catch(() => null);
+      const parsed = authApiErrorResponseSchema.safeParse(json);
+      return {
+        error: parsed.success ? parsed.data.code : "ERROR",
+        message: parsed.success ? parsed.data.message : "Impossible de contacter le serveur. Réessayez.",
+      };
     }
 
-    const id = String(MOCK_USERS.length + 1);
-    const name = `${input.firstName} ${input.lastName}`.trim();
-    MOCK_USERS.push({ id, name, email: input.email, password: input.password, role: "customer" });
-    return { user: { id, name, email: input.email, role: "customer" } };
+    const parsed = registerResponseSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      return { error: "INVALID_RESPONSE", message: "Réponse du serveur invalide." };
+    }
+
+    const { user } = parsed.data.data;
+    return {
+      user: {
+        id: user.id,
+        name: `${user.firstName} ${user.lastName}`.trim(),
+        email: user.email,
+        role: mapRole(user.role),
+      },
+    };
   },
 };
 
@@ -59,4 +124,4 @@ export interface RegisterInput {
   password: string;
 }
 
-export type RegisterResult = { user: SessionUser } | { error: "EMAIL_TAKEN"; message: string };
+export type RegisterResult = { user: SessionUser } | { error: string; message: string };

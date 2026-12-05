@@ -2,13 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { mockMerchantProfileRepository } from "@/src/services/merchant-profile.repository";
+import { merchantProfileRepository } from "@/src/services/merchant-profile.repository";
 
 /** The store profile shown on the dashboard header (greeting, open status) and edited on the Profil screen — one record, same split as `useMerchantStock`. */
 export function useMerchantProfile() {
   const query = useQuery({
     queryKey: ["merchant-profile"],
-    queryFn: () => mockMerchantProfileRepository.getProfile(),
+    queryFn: () => merchantProfileRepository.getProfile(),
   });
 
   return {

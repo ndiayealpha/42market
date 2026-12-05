@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { isContactMotif } from "@/src/domain/contact";
 import { ContactTemplate } from "@/src/features/contact/ContactTemplate";
 import { routes } from "@/src/lib/routing/routes";
-import { mockCatalogRepository } from "@/src/services/catalog.repository";
+import { catalogRepository } from "@/src/services/catalog.repository";
 
 export const metadata: Metadata = {
   title: "Contactez-nous | 42 Markets",
@@ -18,7 +18,7 @@ interface PageProps {
 /** Public, crawlable page — same `PROTECTED_EXCEPTIONS` treatment as `howItWorks`/`faq`. Accepts `?motif=` (e.g. from Footer's "Signaler un problème") and `?epicerie=` (from a store page's "Signaler un problème avec cette épicerie") to prefill the form. */
 export default async function ContactPage({ searchParams }: PageProps) {
   const { motif, epicerie } = await searchParams;
-  const stores = await mockCatalogRepository.getAllStores();
+  const stores = await catalogRepository.getAllStores();
   const storeOptions = stores.map((store) => ({ value: store.id, label: store.name }));
 
   return (

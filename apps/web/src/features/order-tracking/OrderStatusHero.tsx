@@ -21,7 +21,7 @@ export function OrderStatusHero({ order, now }: OrderStatusHeroProps) {
   const reminderAt = getAutomaticReminderTime(order, now);
   const description = heroConfig.description(order.store.name);
   const [before, after] = description.split(order.store.name);
-  const showPaymentPastille = order.payment.method === "online" && order.payment.isPaid;
+  const showPaymentPastille = order.payment.method === "online" && order.payment.status === "AUTHORIZED";
 
   return (
     <Card variant="elevated" className="bg-surface-subtle">
@@ -46,7 +46,7 @@ export function OrderStatusHero({ order, now }: OrderStatusHeroProps) {
               {showPaymentPastille && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-success-subtle px-3 py-1 text-xs font-semibold text-success">
                   <Icon name="shield" size={14} decorative />
-                  Transaction CB 3D Secure approuvée
+                  Carte autorisée — débitée au retrait
                 </span>
               )}
             </div>
@@ -55,7 +55,7 @@ export function OrderStatusHero({ order, now }: OrderStatusHeroProps) {
         {reminderAt && (
           <div className="flex shrink-0 items-center gap-1.5 self-start rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-foreground-strong sm:self-auto">
             <Icon name="bell" size={14} decorative />
-            Rappel automatique par e-mail à {formatTime(reminderAt.toISOString())}
+            Rappel automatique à {formatTime(reminderAt.toISOString())}
           </div>
         )}
       </div>

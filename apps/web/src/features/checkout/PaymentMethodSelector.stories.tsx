@@ -25,6 +25,11 @@ export const OnsiteSelected: Story = {
   args: { value: "onsite" as PaymentMethodId, onChange: () => {} },
 };
 
-export const OnlineSelected: Story = {
-  args: { value: "online" as PaymentMethodId, onChange: () => {} },
+/** No Stripe keys on the API: the card option is shown greyed out ("Bientôt disponible"). */
+export const CardComingSoon: Story = {
+  args: { value: "onsite" as PaymentMethodId, cardPaymentEnabled: false, onChange: () => {} },
+};
+
+export const CardEnabled: Story = {
+  args: { value: "online" as PaymentMethodId, cardPaymentEnabled: true, onChange: () => {} },
 };
