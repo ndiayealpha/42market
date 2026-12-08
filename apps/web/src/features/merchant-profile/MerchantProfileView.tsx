@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { Container } from "@/src/components/layout/Container/Container";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
-import type { MerchantStoreProfile } from "@/src/domain/merchant-profile";
+import { getOpeningStatus, type MerchantStoreProfile, validateWeeklyHours } from "@/src/domain/merchant-profile";
 import { useMerchantProfile } from "@/src/hooks/useMerchantProfile";
 import { useUpdateMerchantProfile } from "@/src/hooks/useUpdateMerchantProfile";
 import { useToast } from "@/src/providers/toast-provider";
@@ -20,6 +20,9 @@ export function MerchantProfileView() {
   const updateProfile = useUpdateMerchantProfile();
   const toast = useToast();
   const [isUploading, setIsUploading] = useState(false);
+  const [hoursError, setHoursError] = useState<string | null>(null);
+  // Real wall-clock time, frozen for the render (same as the dashboard's pill).
+  const [now] = useState(() => new Date());
 
   const [draft, setDraft] = useState<MerchantStoreProfile | null>(null);
   // Seeds the editable draft the first time the profile query resolves — "adjusting state when a prop changes"
@@ -31,6 +34,7 @@ export function MerchantProfileView() {
   }
 
   function patchDraft(patch: Partial<MerchantStoreProfile>) {
+    if (patch.weeklyHours) setHoursError(null);
     setDraft((current) => (current ? { ...current, ...patch } : current));
   }
 
@@ -63,34 +67,54 @@ export function MerchantProfileView() {
 
   function handleSubmit() {
     if (!draft) return;
+    const invalidHours = validateWeeklyHours(draft.weeklyHours);
+    if (invalidHours) {
+      setHoursError(invalidHours);
+      document.getElementById("horaires")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     updateProfile.mutate(draft, { onSuccess: () => toast.show("Profil enregistré.", "success") });
   }
 
+  // The header pill reads the saved hours (what customers see), not the unsaved draft.
+  const openingStatus = profile ? getOpeningStatus(profile.weeklyHours, now) : null;
+  const isPristine = Boolean(draft && seededProfile && JSON.stringify(draft) === JSON.stringify(seededProfile));
+
   return (
-    <Container className="flex flex-col gap-4 py-2 md:max-w-2xl md:mx-auto">
-      <MerchantPageHeader title="Profil épicerie" backHref={null} />
+    <Container className="flex flex-col gap-6 py-6 pb-24 md:pb-6 xl:py-8">
+      <MerchantPageHeader
+        title="Profil de l'épicerie"
+        backHref={null}
+        pill={openingStatus ? { label: openingStatus.isOpen ? "Boutique ouverte" : "Boutique fermée", tone: openingStatus.isOpen ? "success" : "danger" } : null}
+      />
       <AsyncSection
         isLoading={isLoading || !draft}
         isError={isError}
         onRetry={refetch}
         skeleton={
-          <div className="flex flex-col gap-3">
-            <Skeleton width="100%" height={180} radius="xl" />
-            <Skeleton width="100%" height={48} radius="lg" />
-            <Skeleton width="100%" height={48} radius="lg" />
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_304px]">
+            <div className="flex flex-col gap-6">
+              <Skeleton width="100%" height={288} />
+              <Skeleton width="100%" height={385} />
+            </div>
+            <Skeleton width="100%" height={374} />
           </div>
         }
       >
-        {draft && (
+        {draft && profile && (
           <MerchantProfileTemplate
             draft={draft}
+            savedAddress={profile.address}
+            savedNeighborhood={profile.neighborhood}
             onChange={patchDraft}
             onChangeCoverPhoto={handleChangeCoverPhoto}
             onAddGalleryPhoto={handleAddGalleryPhoto}
             onRemoveGalleryPhoto={handleRemoveGalleryPhoto}
             onSubmit={handleSubmit}
             isSaving={updateProfile.isPending}
+            isPristine={isPristine}
             isUploading={isUploading}
+            hoursError={hoursError}
           />
         )}
       </AsyncSection>

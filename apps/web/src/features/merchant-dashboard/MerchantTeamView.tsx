@@ -15,7 +15,6 @@ import { FormSelectField } from "@/src/components/molecules/FormSelectField/Form
 import { SHOP_ROLE_LABELS } from "@/src/features/merchant-space/my-shops.types";
 import { merchantApi, MerchantApiError } from "@/src/lib/backend/merchant-api";
 import { formatLongDate } from "@/src/lib/format";
-import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
 
 import { MerchantPageHeader } from "./MerchantPageHeader";
@@ -59,7 +58,7 @@ export function MerchantTeamView() {
 
   return (
     <Container className="flex flex-col gap-4 py-2 pb-24 md:mx-auto md:max-w-2xl md:pb-12">
-      <MerchantPageHeader title="Équipe" backHref={routes.commercant.root} />
+      <MerchantPageHeader title="Équipe" backHref={null} />
       <AsyncSection
         isLoading={team.isLoading}
         isError={team.isError}

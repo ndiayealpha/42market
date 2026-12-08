@@ -10,7 +10,7 @@ import { PushService } from "../push/push.service.js";
  * What happened to a customer's order that they need to hear about. A
  * customer cancelling their own order is not one: they did it.
  */
-export type OrderNotice = "ready" | "reminder" | "refused" | "expired";
+export type OrderNotice = "ready" | "reminder" | "refused" | "expired" | "items-unavailable";
 
 /** The in-app card each notice becomes — `type` is one of apps/web's `NotificationType`s. */
 export const NOTIFICATION_TYPE_BY_NOTICE: Record<OrderNotice, "pickup-reminder" | "order-cancelled"> = {
@@ -18,9 +18,14 @@ export const NOTIFICATION_TYPE_BY_NOTICE: Record<OrderNotice, "pickup-reminder" 
   reminder: "pickup-reminder",
   refused: "order-cancelled",
   expired: "order-cancelled",
+  // Same card as a pickup update: a bell and "Voir ma commande".
+  "items-unavailable": "pickup-reminder",
 };
 
-type NoticeOrder = Pick<Order, "id" | "userId" | "reference" | "storeName" | "pickupEndAt" | "refusalReason" | "paymentMethod">;
+type NoticeOrder = Pick<Order, "id" | "userId" | "reference" | "storeName" | "pickupEndAt" | "refusalReason" | "paymentMethod"> & {
+  /** "items-unavailable" only: the articles the shop can't hand over. */
+  unavailableItemNames?: string[];
+};
 
 const REFUSAL_LABELS: Record<OrderRefusalReason, string> = {
   PRODUITS_MANQUANTS: "des produits de votre commande manquent",
@@ -84,6 +89,23 @@ function contentOf(order: NoticeOrder, notice: OrderNotice): NoticeContent {
           byCard
             ? `${nothingPaid} Vous pouvez repasser commande chez cette épicerie ou une autre.`
             : "Vous n'avez rien payé : le règlement se fait au retrait. Vous pouvez repasser commande chez cette épicerie ou une autre.",
+        ],
+        ctaLabel: "Voir ma commande",
+      };
+    }
+    case "items-unavailable": {
+      const names = order.unavailableItemNames ?? [];
+      const list = names.join(", ");
+      const several = names.length > 1;
+      const notCharged = byCard
+        ? `${several ? "Ils ne seront pas débités" : "Il ne sera pas débité"} : seuls les articles remis sont prélevés sur votre carte.`
+        : `${several ? "Ils ne vous seront pas facturés" : "Il ne vous sera pas facturé"} au retrait.`;
+      return {
+        title: `Commande ${order.reference} : ${several ? "des articles sont indisponibles" : "un article est indisponible"}`,
+        description: `${order.storeName} n'a plus : ${list}. ${notCharged}`,
+        paragraphs: [
+          `${order.storeName} prépare votre commande ${order.reference}, mais ${several ? "ces articles sont indisponibles" : "cet article est indisponible"} : ${list}.`,
+          `${notCharged} Le reste de votre commande est préparé comme prévu.`,
         ],
         ctaLabel: "Voir ma commande",
       };

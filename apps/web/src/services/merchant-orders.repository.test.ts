@@ -52,6 +52,43 @@ describe("merchantOrderRepository", () => {
     await expect(merchantOrderRepository.updateOrder("o1", { status: "pret" })).rejects.toThrow("Tous les articles disponibles doivent être emballés.");
   });
 
+  it("sends the filters panel and maps the new order fields", async () => {
+    const fetchMock = vi.fn(async () =>
+      json({
+        data: {
+          orders: [{ ...ORDER, status: "pret", readyAtIso: "2026-12-02T14:00:00Z", closedAtIso: null, handedOverBy: null, packingPhotoUrl: "/media/p.jpg", packingPhotoAtIso: "2026-12-02T13:50:00Z" }],
+          nextCursor: null,
+          totalCount: 1,
+          slotCounts: { tous: 1, aujourdhui: 1, demain: 0, urgent: 0 },
+        },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await merchantOrderRepository.getOrdersPage({ filter: "pret", slot: "aujourdhui", states: ["pret-photo", "incident"], cursor: 10, limit: 10 });
+    expect(fetchMock).toHaveBeenCalledWith("/api/merchant/orders?filtre=pret&cursor=10&creneau=aujourdhui&etat=pret-photo%2Cincident&limit=10", expect.anything());
+    expect(page.slotCounts).toEqual({ tous: 1, aujourdhui: 1, demain: 0, urgent: 0 });
+    expect(page.orders[0]).toMatchObject({ readyAtIso: "2026-12-02T14:00:00Z", closedAtIso: undefined, packingPhoto: { src: "/media/p.jpg", takenAtIso: "2026-12-02T13:50:00Z" } });
+  });
+
+  it("checks a pickup code and marks articles unavailable through their own routes", async () => {
+    const fetchMock = vi.fn(async () => json({ data: ORDER }));
+    vi.stubGlobal("fetch", fetchMock);
+    await merchantOrderRepository.checkPickup({ pin: "123456" });
+    await merchantOrderRepository.markItemsUnavailable("o1", ["i1"]);
+    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
+    expect(calls[0][0]).toBe("/api/merchant/orders/pickup-check");
+    expect(JSON.parse(calls[0][1].body as string)).toEqual({ pin: "123456" });
+    expect(calls[1][0]).toBe("/api/merchant/orders/o1/unavailable-items");
+    expect(JSON.parse(calls[1][1].body as string)).toEqual({ itemIds: ["i1"] });
+  });
+
+  it("refuses a non-image packing photo before uploading", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(merchantOrderRepository.uploadPackingPhoto("o1", new File(["x"], "a.pdf", { type: "application/pdf" }))).rejects.toThrow("JPEG, PNG ou WebP");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("resolves a missing order to null", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ code: "ORDER_NOT_FOUND" }, 404)));
     expect(await merchantOrderRepository.getOrder("nope")).toBeNull();

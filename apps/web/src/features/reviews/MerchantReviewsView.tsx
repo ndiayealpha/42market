@@ -13,7 +13,6 @@ import { MerchantPageHeader } from "@/src/features/merchant-dashboard/MerchantPa
 import { LoadMore } from "@/src/features/catalog/LoadMore";
 import { formatRating, formatReviewCount } from "@/src/domain/reviews";
 import { merchantApi } from "@/src/lib/backend/merchant-api";
-import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
 
 import { ReviewItem } from "./ReviewItem";
@@ -34,7 +33,7 @@ export function MerchantReviewsView() {
 
   return (
     <Container className="flex flex-col gap-4 py-2 md:mx-auto md:max-w-3xl">
-      <MerchantPageHeader title="Avis clients" backHref={routes.commercant.root} />
+      <MerchantPageHeader title="Avis clients" backHref={null} />
 
       <AsyncSection
         isLoading={query.isPending}

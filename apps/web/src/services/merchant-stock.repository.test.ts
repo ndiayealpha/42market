@@ -5,9 +5,12 @@ import { merchantStockRepository, toStockItem, toStockPatch } from "./merchant-s
 
 const ITEM: MerchantStockItem = {
   id: "p1",
+  slug: "mangue",
   name: "Mangue",
   image: { alt: "Mangue" },
   category: "Fruits",
+  aisleSlug: "fruits",
+  createdAtIso: "2026-11-01T09:00:00Z",
   packagingLabel: "la pièce",
   price: 4,
   isActive: true,
@@ -42,6 +45,12 @@ describe("toStockPatch", () => {
   it("sends a new photo, or removes it", () => {
     expect(toStockPatch(ITEM, { image: { src: "/media/public/shops/s/p.png", alt: "Mangue" } })).toEqual({ imageUrl: "/media/public/shops/s/p.png" });
     expect(toStockPatch(ITEM, { image: { alt: "Mangue" } })).toEqual({ imageUrl: null });
+  });
+
+  it("sets or clears the badge, the expiry and the promo window", () => {
+    expect(toStockPatch(ITEM, { tag: "arrivage" })).toEqual({ tag: "arrivage" });
+    expect(toStockPatch(ITEM, { tag: undefined })).toEqual({ tag: null });
+    expect(toStockPatch(ITEM, { expirationDateIso: undefined, promoEndIso: undefined })).toEqual({ expiresAtIso: null, promoEndsAtIso: null });
   });
 
   it("never sends derived fields", () => {
@@ -88,10 +97,20 @@ describe("merchantStockRepository.getPage", () => {
 
   it("asks apps/api for one page of a chip, searched, and keeps the chips' counts", async () => {
     const counts = { actifs: 30, "stock-bas": 2, rupture: 1, promo: 0, "date-courte": 0, nouveautes: 4 };
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { items: [], nextCursor: 24, totalCount: 30, counts } }), { status: 200 }));
+    const summary = { productCount: 31, activeProductCount: 30, activeAisleCount: 4, stockValue: 120.5, restockCount: 3 };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { items: [], nextCursor: 24, totalCount: 30, counts, summary } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const page = await merchantStockRepository.getPage({ filter: "actifs", search: " mangue ", cursor: 0 });
     expect(fetchMock).toHaveBeenCalledWith("/api/merchant/products?filtre=actifs&cursor=0&q=mangue", expect.objectContaining({ method: "GET" }));
-    expect(page).toEqual({ items: [], nextCursor: 24, totalCount: 30, counts });
+    expect(page).toEqual({ items: [], nextCursor: 24, totalCount: 30, counts, summary });
+  });
+
+  it("passes the inventory filters (aisle, badge, sort) — the default sort stays implicit", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { items: [], nextCursor: null, totalCount: 0, counts: {}, summary: {} } }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await merchantStockRepository.getPage({ filter: "promo", rayon: "fruits", tag: "arrivage", sort: "urgence" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/merchant/products?filtre=promo&cursor=0&rayon=fruits&tag=arrivage&tri=urgence", expect.anything());
+    await merchantStockRepository.getPage({ filter: "actifs", sort: "rayon" });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/merchant/products?filtre=actifs&cursor=0", expect.anything());
   });
 });

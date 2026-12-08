@@ -4,6 +4,10 @@ import {
   type CreateMerchantStockItemRequest,
   createMerchantStockItemSchema,
   merchantActivityQuerySchema,
+  type MerchantOrderUnavailableItemsRequest,
+  merchantOrderUnavailableItemsSchema,
+  type MerchantPickupCheckRequest,
+  merchantPickupCheckSchema,
   type MerchantOrdersQuery,
   type MerchantStockQuery,
   merchantStockQuerySchema,
@@ -18,6 +22,7 @@ import {
   updateMerchantStockItemSchema,
 } from "@42markets/contracts";
 
+import { throttleLimit } from "../auth/auth.controller.js";
 import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import type { AccessTokenPayload } from "../auth/token.service.js";
@@ -25,10 +30,14 @@ import { AppExceptionFilter } from "../common/app-exception.filter.js";
 import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { fileInterceptor } from "../storage/uploads.controller.js";
 import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
+import { MerchantDashboardService } from "./merchant-dashboard.service.js";
 import { MerchantOrdersService } from "./merchant-orders.service.js";
 import { MerchantProfileService } from "./merchant-profile.service.js";
 import { MerchantStockService } from "./merchant-stock.service.js";
 import { CurrentShop, RequireShopPermission, type ShopAccess, ShopAccessGuard } from "./shop-access.js";
+
+// See app.module.ts's comment on this same dynamic import.
+const { Throttle } = await import("@nestjs/throttler");
 
 /** The signed-in user's own memberships — no shop id needed, so no ShopAccessGuard. */
 @Controller("api/v1/me")
@@ -57,7 +66,8 @@ export class MerchantController {
     private readonly profiles: MerchantProfileService,
     private readonly stock: MerchantStockService,
     private readonly orders: MerchantOrdersService,
-    private readonly uploads: UploadsService
+    private readonly uploads: UploadsService,
+    private readonly dashboard: MerchantDashboardService
   ) {}
 
   @Get("aisles")
@@ -162,6 +172,22 @@ export class MerchantController {
     return { success: true, message: "OK", data: await this.orders.stats(access) };
   }
 
+  /** Dashboard "Top produits": best sellers over the last 7 days. */
+  @Get("top-products")
+  @RequireShopPermission("orders:manage")
+  async topProducts(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "OK", data: await this.dashboard.topProducts(access) };
+  }
+
+  /** Declared before `orders/:orderId` routes; a code typed without an order is matched against the ready ones — throttled so codes can't be tried in bulk. */
+  @Post("orders/pickup-check")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("orders:manage")
+  @Throttle({ default: { limit: throttleLimit(20), ttl: 60_000 } })
+  async checkPickup(@CurrentShop() access: ShopAccess, @Body(new ZodValidationPipe(merchantPickupCheckSchema)) body: MerchantPickupCheckRequest) {
+    return { success: true, message: "Code reconnu.", data: await this.orders.checkPickup(access, body) };
+  }
+
   @Get("orders/:orderId")
   @RequireShopPermission("orders:manage")
   async getOrder(@CurrentShop() access: ShopAccess, @Param("orderId") orderId: string) {
@@ -176,6 +202,31 @@ export class MerchantController {
     @Body(new ZodValidationPipe(updateMerchantOrderSchema)) body: UpdateMerchantOrderRequest
   ) {
     return { success: true, message: "Commande mise à jour.", data: await this.orders.update(access, orderId, body) };
+  }
+
+  @Post("orders/:orderId/unavailable-items")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("orders:manage")
+  async markItemsUnavailable(
+    @CurrentShop() access: ShopAccess,
+    @Param("orderId") orderId: string,
+    @Body(new ZodValidationPipe(merchantOrderUnavailableItemsSchema)) body: MerchantOrderUnavailableItemsRequest
+  ) {
+    return { success: true, message: "Client informé.", data: await this.orders.markItemsUnavailable(access, orderId, body.itemIds) };
+  }
+
+  @Post("orders/:orderId/packing-photo")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("orders:manage")
+  @UseInterceptors(fileInterceptor(IMAGE_UPLOAD_RULES.maxBytes))
+  async setPackingPhoto(@CurrentShop() access: ShopAccess, @Param("orderId") orderId: string, @UploadedFile() file?: UploadedFileLike) {
+    return { success: true, message: "Photo du colis enregistrée.", data: await this.orders.setPackingPhoto(access, orderId, file) };
+  }
+
+  @Delete("orders/:orderId/packing-photo")
+  @RequireShopPermission("orders:manage")
+  async removePackingPhoto(@CurrentShop() access: ShopAccess, @Param("orderId") orderId: string) {
+    return { success: true, message: "Photo retirée.", data: await this.orders.removePackingPhoto(access, orderId) };
   }
 
   @Patch("orders/:orderId/items/:itemId")

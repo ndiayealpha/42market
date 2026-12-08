@@ -6,6 +6,7 @@ import { routes } from "@/src/lib/routing/routes";
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ etape?: string }>;
 }
 
 export const metadata: Metadata = {
@@ -13,9 +14,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function MerchantOrderRefusalPage({ params }: PageProps) {
+export default async function MerchantOrderRefusalPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const { etape } = await searchParams;
   await verifyMerchantSession(routes.commercant.orderRefusal(id));
 
-  return <MerchantOrderRefusalView orderId={id} />;
+  return <MerchantOrderRefusalView orderId={id} initialStep={etape === "articles" ? "items" : "reason"} />;
 }

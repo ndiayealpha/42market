@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/** The pickup flow with this order preselected (its "Valider la remise" button). */
 export default async function MerchantOrderPickupPage({ params }: PageProps) {
   const { id } = await params;
   await verifyMerchantSession(routes.commercant.orderPickup(id));

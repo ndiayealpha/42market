@@ -7,7 +7,10 @@ import {
   type MerchantOrderFilterDto,
   type MerchantOrdersPageResponse,
   type MerchantOrdersQuery,
+  type MerchantOrderSlotDto,
+  type MerchantOrderStateDto,
   type MerchantOrderStatusDto,
+  type MerchantPickupCheckRequest,
   type MerchantStatsResponse,
   type UpdateMerchantOrderItemRequest,
   type UpdateMerchantOrderRequest,
@@ -20,6 +23,7 @@ import { OrderNotifier } from "../notifications/order-notifier.js";
 import { PaymentsService } from "../payments/payments.service.js";
 import { recordOrderEvent, releaseStock } from "../orders/order-lifecycle.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
 import type { ShopAccess } from "./shop-access.js";
 
 /** Wrong pickup codes allowed per order in PIN_WINDOW_MINUTES before the counter is locked out. */
@@ -35,7 +39,21 @@ function pinMatches(expected: string, given: string): boolean {
 /** An order still waiting this close to its pickup is flagged "urgent" on the board. */
 const URGENT_WITHIN_MINUTES = 30;
 
-type OrderWithRelations = Order & { items: OrderItem[]; user: { firstName: string; lastName: string } };
+/** Everything a merchant order DTO is built from: lines, customer name, and the READY / COMPLETED events (when, by whom). */
+const ORDER_INCLUDE = {
+  items: { orderBy: { name: "asc" } },
+  user: { select: { firstName: true, lastName: true } },
+  events: {
+    where: { type: { in: ["READY", "COMPLETED"] } },
+    select: { type: true, createdAt: true, actorUser: { select: { firstName: true } } },
+    orderBy: { createdAt: "asc" },
+  },
+} satisfies Prisma.OrderInclude;
+
+type OrderWithRelations = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
+
+/** "Retraits urgents" of the filters panel: open orders due within this many minutes (or already late). */
+const URGENT_SLOT_MINUTES = 60;
 
 const REFUSAL_TO_DB: Record<"produits-manquants" | "rupture-stock" | "boutique-fermee", OrderRefusalReason> = {
   "produits-manquants": "PRODUITS_MANQUANTS",
@@ -54,6 +72,31 @@ const FILTER_WHERE: Record<MerchantOrderFilterDto, Prisma.OrderWhereInput> = {
   "a-preparer": { status: "PREPARING" },
   pret: { status: "READY" },
   termine: { status: { in: ["COMPLETED", "CANCELLED"] } },
+};
+
+/** Orders whose pickup starts on that Paris day. */
+function dayWhere(dateIso: string): Prisma.OrderWhereInput {
+  return { pickupStartAt: { gte: parisInstant(dateIso, "00:00"), lt: parisInstant(shiftDate(dateIso, 1), "00:00") } };
+}
+
+function slotWhere(slot: MerchantOrderSlotDto, now: Date): Prisma.OrderWhereInput {
+  const today = parisDate(now).dateIso;
+  switch (slot) {
+    case "tous":
+      return {};
+    case "aujourdhui":
+      return dayWhere(today);
+    case "demain":
+      return dayWhere(shiftDate(today, 1));
+    case "urgent":
+      return { status: { in: ["PREPARING", "READY"] }, pickupStartAt: { lte: new Date(now.getTime() + URGENT_SLOT_MINUTES * 60_000) } };
+  }
+}
+
+const STATE_WHERE: Record<MerchantOrderStateDto, Prisma.OrderWhereInput> = {
+  "a-preparer": { status: "PREPARING" },
+  "pret-photo": { status: "READY", packingPhotoUrl: { not: null } },
+  incident: { OR: [{ items: { some: { isAvailable: false } } }, { status: "CANCELLED", cancelledBy: "MERCHANT" }] },
 };
 
 /** Open orders: the next pickup first. Closed or mixed lists: the most recent first. */
@@ -114,7 +157,8 @@ export class MerchantOrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifier: OrderNotifier,
-    private readonly payments: PaymentsService
+    private readonly payments: PaymentsService,
+    private readonly uploads: UploadsService
   ) {}
 
   private get db() {
@@ -132,22 +176,31 @@ export class MerchantOrdersService {
           ],
         }
       : {};
-    const where: Prisma.OrderWhereInput = { shopId: access.shopId, ...FILTER_WHERE[query.filtre], ...search };
-    const [orders, totalCount] = await Promise.all([
+    const now = new Date();
+    // The chip and the search; then the panel's "créneau" and "statut" filters on top.
+    const base: Prisma.OrderWhereInput[] = [{ shopId: access.shopId }, FILTER_WHERE[query.filtre], search];
+    const states = query.etat.length > 0 ? [{ OR: query.etat.map((state) => STATE_WHERE[state]) }] : [];
+    const where: Prisma.OrderWhereInput = { AND: [...base, slotWhere(query.creneau, now), ...states] };
+    const countSlot = (slot: MerchantOrderSlotDto) => this.db.order.count({ where: { AND: [...base, slotWhere(slot, now)] } });
+    const [orders, totalCount, tous, aujourdhui, demain, urgent] = await Promise.all([
       this.db.order.findMany({
         where,
-        include: { items: { orderBy: { name: "asc" } }, user: { select: { firstName: true, lastName: true } } },
+        include: ORDER_INCLUDE,
         orderBy: [...FILTER_ORDER[query.filtre], { id: "asc" }],
         skip: query.cursor,
         take: query.limit,
       }),
       this.db.order.count({ where }),
+      countSlot("tous"),
+      countSlot("aujourdhui"),
+      countSlot("demain"),
+      countSlot("urgent"),
     ]);
-    const now = new Date();
     return {
       orders: orders.map((order) => toMerchantOrderDto(order, now)),
       nextCursor: nextCursorOf(query.cursor, query.limit, totalCount),
       totalCount,
+      slotCounts: { tous, aujourdhui, demain, urgent },
     };
   }
 
@@ -362,6 +415,76 @@ export class MerchantOrdersService {
   }
 
   /**
+   * "Produits indisponibles" → "Informer le client": the selected articles
+   * won't be handed over (nor charged), the customer is told which, and the
+   * rest of the order goes on. Their units stay off the shelf — the shop
+   * doesn't have them. Every article missing is a refusal, not this.
+   */
+  async markItemsUnavailable(access: ShopAccess, orderId: string, itemIds: string[]): Promise<MerchantOrderDto> {
+    const order = await this.findOwned(access.shopId, orderId);
+    if (order.status !== "PREPARING") throw AppError.conflict("ORDER_NOT_EDITABLE", "Cette commande n'est plus en préparation.");
+    const selected = order.items.filter((item) => itemIds.includes(item.id));
+    if (selected.length !== new Set(itemIds).size) throw AppError.notFound("ORDER_ITEM_NOT_FOUND", "Article introuvable.");
+    const newlyMissing = selected.filter((item) => item.isAvailable);
+    if (newlyMissing.length === 0) throw AppError.badRequest("NOTHING_TO_UPDATE", "Ces articles sont déjà signalés indisponibles.");
+    if (order.items.every((item) => !item.isAvailable || itemIds.includes(item.id))) {
+      throw AppError.conflict("ORDER_EMPTY", "Aucun article ne resterait disponible : refusez la commande plutôt.");
+    }
+    const names = newlyMissing.map((item) => item.name);
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.orderItem.updateMany({
+        where: { id: { in: newlyMissing.map((item) => item.id) }, order: { status: "PREPARING" } },
+        data: { isAvailable: false, isPacked: false },
+      });
+      if (updated.count !== newlyMissing.length) throw AppError.conflict("ORDER_CHANGED", "Cette commande a changé entre-temps (annulée par le client ?). Rechargez la page.");
+      await recordOrderEvent(tx, { orderId: order.id, type: "ITEMS_UNAVAILABLE", actor: "MERCHANT", actorUserId: access.userId, data: { items: names } });
+      await this.notifier.recordInApp(tx, { ...order, unavailableItemNames: names }, "items-unavailable");
+    });
+    await this.notifier.email({ ...order, unavailableItemNames: names }, "items-unavailable");
+    return this.get(access, orderId);
+  }
+
+  /**
+   * "Saisir le code de retrait": checks the customer's code before the
+   * handover screen (the handover sends it again). For a given order, the
+   * attempts count against that order's cap; without one, the code must
+   * match exactly one of the shop's ready orders (the route is throttled).
+   */
+  async checkPickup(access: ShopAccess, body: MerchantPickupCheckRequest): Promise<MerchantOrderDto> {
+    if (body.orderId) {
+      const order = await this.findOwned(access.shopId, body.orderId);
+      if (order.status !== "READY") throw AppError.conflict("ORDER_NOT_READY", "Cette commande n'est pas prête à être remise.");
+      await this.checkPickupCode(access, order, body.pin);
+      return toMerchantOrderDto(order, new Date());
+    }
+    const matches = await this.db.order.findMany({ where: { shopId: access.shopId, status: "READY" }, include: ORDER_INCLUDE });
+    const found = matches.filter((order) => pinMatches(order.pin, body.pin));
+    if (found.length === 0) {
+      throw AppError.badRequest("PICKUP_CODE_INVALID", "Aucune commande prête ne correspond à ce code.", [{ field: "pin", message: "Code inconnu." }]);
+    }
+    if (found.length > 1) {
+      throw AppError.conflict("PICKUP_CODE_AMBIGUOUS", "Plusieurs commandes prêtes ont ce code : sélectionnez celle du client dans la liste.");
+    }
+    return toMerchantOrderDto(found[0], new Date());
+  }
+
+  /** The optional photo of the packed order, while it's being prepared or waiting at the counter. */
+  async setPackingPhoto(access: ShopAccess, orderId: string, file: UploadedFileLike | undefined): Promise<MerchantOrderDto> {
+    const order = await this.findOwned(access.shopId, orderId);
+    if (order.status !== "PREPARING" && order.status !== "READY") throw AppError.conflict("ORDER_NOT_EDITABLE", "Cette commande est déjà clôturée.");
+    const { url } = await this.uploads.saveOrderPhoto(access.shopId, file);
+    await this.db.order.update({ where: { id: order.id }, data: { packingPhotoUrl: url, packingPhotoAt: new Date() } });
+    return this.get(access, orderId);
+  }
+
+  async removePackingPhoto(access: ShopAccess, orderId: string): Promise<MerchantOrderDto> {
+    const order = await this.findOwned(access.shopId, orderId);
+    if (order.status !== "PREPARING" && order.status !== "READY") throw AppError.conflict("ORDER_NOT_EDITABLE", "Cette commande est déjà clôturée.");
+    await this.db.order.update({ where: { id: order.id }, data: { packingPhotoUrl: null, packingPhotoAt: null } });
+    return this.get(access, orderId);
+  }
+
+  /**
    * The customer shows a 6-digit code (or its QR) at the counter: no code,
    * no handover. Failed attempts are logged on the order and capped, so the
    * code can't be guessed by trying them all.
@@ -384,7 +507,7 @@ export class MerchantOrdersService {
   private async findOwned(shopId: string, orderId: string): Promise<OrderWithRelations> {
     const order = await this.db.order.findFirst({
       where: { id: orderId, shopId, status: { not: "AWAITING_PAYMENT" } },
-      include: { items: { orderBy: { name: "asc" } }, user: { select: { firstName: true, lastName: true } } },
+      include: ORDER_INCLUDE,
     });
     if (!order) throw AppError.notFound("ORDER_NOT_FOUND", "Commande introuvable.");
     return order;
@@ -395,6 +518,9 @@ export function toMerchantOrderDto(order: OrderWithRelations, now: Date): Mercha
   const status = toMerchantStatus(order);
   const minutesToPickup = (order.pickupStartAt.getTime() - now.getTime()) / 60_000;
   const refusal = order.refusalReason ? (order.refusalReason.toLowerCase().replaceAll("_", "-") as MerchantOrderDto["refusalReasonId"]) : null;
+  // The latest of each (an order can only be marked ready / handed over once, but stay safe).
+  const ready = order.events.findLast((event) => event.type === "READY");
+  const completed = order.events.findLast((event) => event.type === "COMPLETED");
   return {
     id: order.id,
     number: order.reference,
@@ -420,5 +546,10 @@ export function toMerchantOrderDto(order: OrderWithRelations, now: Date): Mercha
     cancelledBy: order.cancelledBy,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
+    readyAtIso: ready?.createdAt.toISOString() ?? null,
+    closedAtIso: (completed?.createdAt ?? (order.status === "CANCELLED" ? order.cancelledAt : null))?.toISOString() ?? null,
+    handedOverBy: completed?.actorUser?.firstName ?? null,
+    packingPhotoUrl: order.packingPhotoUrl,
+    packingPhotoAtIso: order.packingPhotoAt?.toISOString() ?? null,
   };
 }

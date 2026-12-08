@@ -2,9 +2,10 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { StockFilter } from "@/src/domain/merchant-stock";
+import type { CreateMerchantStockItemInput } from "@42markets/contracts";
 
-import { merchantStockRepository } from "@/src/services/merchant-stock.repository";
+import type { StockFilter } from "@/src/domain/merchant-stock";
+import { merchantStockRepository, type StockListFilters } from "@/src/services/merchant-stock.repository";
 import { useToast } from "@/src/providers/toast-provider";
 
 /**
@@ -12,10 +13,12 @@ import { useToast } from "@/src/providers/toast-provider";
  * loads when the list's end scrolls into view). Keys live under
  * "merchant-stock", so any product update refreshes them.
  */
-export function useMerchantStockPage(filter: StockFilter, search = "", options: { limit?: number } = {}) {
+export function useMerchantStockPage(filter: StockFilter, search = "", options: { limit?: number; enabled?: boolean } & StockListFilters = {}) {
+  const { limit, enabled = true, rayon, tag, sort } = options;
   const query = useInfiniteQuery({
-    queryKey: ["merchant-stock", "list", filter, search.trim(), options.limit ?? null],
-    queryFn: ({ pageParam }) => merchantStockRepository.getPage({ filter, search, cursor: pageParam, limit: options.limit }),
+    queryKey: ["merchant-stock", "list", filter, search.trim(), limit ?? null, rayon ?? null, tag ?? null, sort ?? "rayon"],
+    queryFn: ({ pageParam }) => merchantStockRepository.getPage({ filter, search, cursor: pageParam, limit, rayon, tag, sort }),
+    enabled,
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
@@ -24,6 +27,7 @@ export function useMerchantStockPage(filter: StockFilter, search = "", options: 
     items: query.data?.pages.flatMap((page) => page.items) ?? [],
     totalCount: query.data?.pages[0]?.totalCount ?? 0,
     counts: query.data?.pages[0]?.counts ?? null,
+    summary: query.data?.pages[0]?.summary ?? null,
     isLoading: query.isPending,
     isError: query.isError,
     hasMore: Boolean(query.hasNextPage),
@@ -38,6 +42,7 @@ export function useMerchantStockItem(id: string) {
   const query = useQuery({
     queryKey: ["merchant-stock", "item", id],
     queryFn: () => merchantStockRepository.getItem(id),
+    enabled: id.length > 0,
   });
 
   return {
@@ -69,4 +74,29 @@ export function useMerchantAntiGaspi(options: { enabled?: boolean } = {}) {
     onError: (error) => toast.show(error.message, "error"),
   });
   return { summary: summary.data ?? null, sendAlert: () => alert.mutate(), isSending: alert.isPending };
+}
+
+/** The shop's aisles with their product counts (Stocks filters, product creation). */
+export function useMerchantAisles(options: { enabled?: boolean } = {}) {
+  const query = useQuery({ queryKey: ["merchant-stock", "aisles"], queryFn: () => merchantStockRepository.getAisles(), enabled: options.enabled ?? true });
+  return { aisles: query.data ?? [], isLoading: query.isPending && (options.enabled ?? true), isError: query.isError };
+}
+
+export function useCreateMerchantStockItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateMerchantStockItemInput) => merchantStockRepository.createItem(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["merchant-stock"] }),
+  });
+}
+
+/** "Supprimer du catalogue" — the API refuses while the product sits in an open order. */
+export function useDeleteMerchantStockItem() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (id: string) => merchantStockRepository.deleteItem(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["merchant-stock"] }),
+    onError: (error) => toast.show(error.message, "error"),
+  });
 }

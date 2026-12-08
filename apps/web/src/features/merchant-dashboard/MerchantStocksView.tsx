@@ -1,77 +1,184 @@
 "use client";
 
-import { useState } from "react";
+import type { MyShopDto, ProductTagDto } from "@42markets/contracts";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 
-import type { StockFilter, StockFilterCounts } from "@/src/domain/merchant-stock";
-import { useMerchantAntiGaspi, useMerchantStockPage } from "@/src/hooks/useMerchantStock";
+import { buildProductShareText, buildWhatsAppShareUrl, type MerchantStockItem, type StockFilter, type StockFilterCounts, type StockSort } from "@/src/domain/merchant-stock";
+import { useDeleteMerchantStockItem, useMerchantAisles, useMerchantAntiGaspi, useMerchantStockPage } from "@/src/hooks/useMerchantStock";
 import { useUpdateMerchantStockItem } from "@/src/hooks/useUpdateMerchantStockItem";
 import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
 
+import { MerchantProductAddSheet } from "./MerchantProductAddSheet";
+import { MerchantPromoConfigurator } from "./MerchantPromoConfigurator";
+import { MerchantShortDatePickerSheet } from "./MerchantShortDatePickerSheet";
+import { MerchantStockFiltersSheet, type StockPanelSelection } from "./MerchantStockFiltersSheet";
+import { MerchantStockOptionsSheet } from "./MerchantStockOptionsSheet";
+import { MerchantStockQuantityDialog, type StockQuantityMode } from "./MerchantStockQuantityDialog";
 import { MerchantStocksTemplate } from "./MerchantStocksTemplate";
 
 export interface MerchantStocksViewProps {
   activeFilter: StockFilter;
+  /** Inventory filters panel, from the URL (`?rayon=&badge=&tri=`). */
+  rayon?: string;
+  tag?: ProductTagDto;
+  sort: StockSort;
+  /** Promotions: product preselected in the offer configurator (`?produit=`). */
+  productId?: string;
+  /** Server-resolved: false for a MEMBER (no `stock:write`) or a suspended shop. apps/api enforces it anyway. */
+  canWrite: boolean;
+  shop: Pick<MyShopDto, "slug" | "name" | "status"> | null;
 }
 
 const NO_COUNTS: StockFilterCounts = { actifs: 0, "stock-bas": 0, rupture: 0, promo: 0, "date-courte": 0, nouveautes: 0 };
 
-/** Thin container: one chip at a time, paged and searched by apps/api (infinite scroll), handed to the pure `MerchantStocksTemplate`. */
-export function MerchantStocksView({ activeFilter }: MerchantStocksViewProps) {
+export function stocksHref(selection: StockPanelSelection & { productId?: string }): string {
+  const params = new URLSearchParams();
+  params.set("filtre", selection.filter);
+  if (selection.rayon) params.set("rayon", selection.rayon);
+  if (selection.tag) params.set("badge", selection.tag);
+  if (selection.sort !== "rayon") params.set("tri", selection.sort);
+  if (selection.productId) params.set("produit", selection.productId);
+  return `${routes.commercant.stocks}?${params.toString()}`;
+}
+
+/** Container: one chip at a time, paged/searched/filtered by apps/api, plus the overlays (options ⋮, filters, add products, quantity, new short-date alert). */
+export function MerchantStocksView({ activeFilter, rayon, tag, sort, productId, canWrite, shop }: MerchantStocksViewProps) {
+  const router = useRouter();
+  const toast = useToast();
   const [search, setSearch] = useState("");
-  const page = useMerchantStockPage(activeFilter, search);
-  const antiGaspi = useMerchantAntiGaspi({ enabled: activeFilter === "date-courte" });
+  const page = useMerchantStockPage(activeFilter, search, { rayon, tag, sort });
+  const antiGaspi = useMerchantAntiGaspi({ enabled: activeFilter === "date-courte" || activeFilter === "nouveautes" });
+  const aisles = useMerchantAisles();
+  const updateItem = useUpdateMerchantStockItem();
+  const deleteItem = useDeleteMerchantStockItem();
   // Wall-clock time, frozen for the render (same pattern as the other merchant screens).
   const [now] = useState(() => new Date());
-  const { items } = page;
-  const updateItem = useUpdateMerchantStockItem();
-  const toast = useToast();
 
+  const [optionsItem, setOptionsItem] = useState<MerchantStockItem | null>(null);
+  const [quantity, setQuantity] = useState<{ item: MerchantStockItem; mode: StockQuantityMode } | null>(null);
+  const [isFiltersOpen, setFiltersOpen] = useState(false);
+  const [isAddOpen, setAddOpen] = useState(false);
+  const [isPickerOpen, setPickerOpen] = useState(false);
+  const promoProductRef = useRef<HTMLSelectElement>(null);
 
-  function getFilterHref(filter: StockFilter): string {
-    return `${routes.commercant.stocks}?filtre=${filter}`;
+  const selection: StockPanelSelection = { filter: activeFilter, rayon, tag, sort };
+  const activePanelFilterCount = [rayon, tag, sort !== "rayon" ? sort : undefined].filter(Boolean).length;
+  const activeAisle = aisles.aisles.find((aisle) => aisle.slug === rayon);
+
+  function share(item: MerchantStockItem) {
+    if (!shop) return;
+    const url = `${window.location.origin}${routes.main.epicerieProduit(shop.slug, item.slug)}`;
+    window.open(buildWhatsAppShareUrl(buildProductShareText(item, shop.name, url)), "_blank", "noopener,noreferrer");
   }
 
   return (
-    <MerchantStocksTemplate
-      items={items}
-      totalCount={page.totalCount}
-      counts={page.counts ?? NO_COUNTS}
-      activeFilter={activeFilter}
-      getFilterHref={getFilterHref}
-      searchValue={search}
-      onSearchChange={setSearch}
-      isLoading={page.isLoading}
-      isError={page.isError}
-      onRetry={page.refetch}
-      hasMore={page.hasMore}
-      isLoadingMore={page.isLoadingMore}
-      isLoadMoreError={page.isLoadMoreError}
-      onLoadMore={page.loadMore}
-      onToggleActive={(id, isActive) => updateItem.mutate({ id, patch: { isActive, status: isActive ? "active" : "out-of-stock" } })}
-      onAdjustStock={(id, stockQuantity) => updateItem.mutate({ id, patch: { stockQuantity } })}
-      onRestock={(id, addedQuantity) => {
-        const item = items.find((candidate) => candidate.id === id);
-        if (!item) return;
-        const stockQuantity = item.stockQuantity + addedQuantity;
-        updateItem.mutate(
-          { id, patch: { stockQuantity, isActive: true, status: "active" } },
-          { onSuccess: () => toast.show(`Stock mis à jour : +${addedQuantity} ${item.stockUnit}.`, "success") }
-        );
-      }}
-      onQuickFlashSale={(id) => {
-        const item = items.find((candidate) => candidate.id === id);
-        if (!item) return;
-        updateItem.mutate(
-          // -50% off the current reference price (the crossed-out one if a promo already runs).
-          { id, patch: { isPromo: true, discountPercent: 50, compareAtPrice: item.compareAtPrice ?? item.price } },
-          { onSuccess: () => toast.show("Vente flash activée immédiatement.", "success") }
-        );
-      }}
-      antiGaspi={antiGaspi.summary}
-      onSendFlashAlert={antiGaspi.sendAlert}
-      isSendingFlashAlert={antiGaspi.isSending}
-      now={now}
-    />
+    <>
+      <MerchantStocksTemplate
+        items={page.items}
+        totalCount={page.totalCount}
+        counts={page.counts ?? NO_COUNTS}
+        summary={page.summary}
+        activeFilter={activeFilter}
+        getFilterHref={(filter) => stocksHref({ ...selection, filter })}
+        searchValue={search}
+        onSearchChange={setSearch}
+        onOpenFilters={() => setFiltersOpen(true)}
+        activePanelFilterCount={activePanelFilterCount}
+        activeAisleLabel={activeAisle?.label ?? rayon}
+        onClearAisle={() => router.push(stocksHref({ ...selection, rayon: undefined }))}
+        isLoading={page.isLoading}
+        isError={page.isError}
+        onRetry={page.refetch}
+        hasMore={page.hasMore}
+        isLoadingMore={page.isLoadingMore}
+        isLoadMoreError={page.isLoadMoreError}
+        onLoadMore={page.loadMore}
+        canWrite={canWrite}
+        onAddProduct={() => setAddOpen(true)}
+        onAdjust={(item) => setQuantity({ item, mode: "adjust" })}
+        onRestock={(item) => setQuantity({ item, mode: "restock" })}
+        onOpenOptions={setOptionsItem}
+        onShare={share}
+        antiGaspi={antiGaspi.summary}
+        onSendFlashAlert={antiGaspi.sendAlert}
+        isSendingFlashAlert={antiGaspi.isSending}
+        onSignalShortDate={() => setPickerOpen(true)}
+        posterHref={activeFilter === "promo" && page.items[0] ? routes.commercant.stockPoster(page.items[0].id) : null}
+        onCreatePromo={() => {
+          promoProductRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          promoProductRef.current?.focus();
+        }}
+        promoConfigurator={<MerchantPromoConfigurator key={productId ?? "none"} ref={promoProductRef} initialProductId={productId} canWrite={canWrite} />}
+        shopStatus={shop?.status ?? null}
+        now={now}
+      />
+
+      <MerchantStockOptionsSheet
+        item={optionsItem}
+        onClose={() => setOptionsItem(null)}
+        canWrite={canWrite}
+        onAdjust={(item) => {
+          setOptionsItem(null);
+          setQuantity({ item, mode: "adjust" });
+        }}
+        onToggleActive={(item) =>
+          updateItem.mutate(
+            { id: item.id, patch: { isActive: !item.isActive } },
+            {
+              onSuccess: () => {
+                setOptionsItem(null);
+                toast.show(item.isActive ? `« ${item.name} » est masqué aux clients.` : `« ${item.name} » est de nouveau en rayon.`, "success");
+              },
+            }
+          )
+        }
+        onDelete={(item) =>
+          deleteItem.mutate(item.id, {
+            onSuccess: () => {
+              setOptionsItem(null);
+              toast.show(`« ${item.name} » a été retiré du catalogue.`, "success");
+            },
+          })
+        }
+        isDeleting={deleteItem.isPending}
+        promoHref={(item) => stocksHref({ filter: "promo", sort: "rayon", productId: item.id })}
+      />
+
+      <MerchantStockQuantityDialog
+        item={quantity?.item ?? null}
+        mode={quantity?.mode ?? "adjust"}
+        onClose={() => setQuantity(null)}
+        isSaving={updateItem.isPending}
+        onSubmit={(item, values) => {
+          const restock = quantity?.mode === "restock";
+          updateItem.mutate(
+            { id: item.id, patch: restock ? { stockQuantity: values.stockQuantity, isActive: true } : { stockQuantity: values.stockQuantity, lowStockThreshold: values.lowStockThreshold } },
+            {
+              onSuccess: () => {
+                setQuantity(null);
+                toast.show(restock ? `Stock mis à jour : ${values.stockQuantity} ${item.stockUnit}.` : "Stock ajusté.", "success");
+              },
+            }
+          );
+        }}
+      />
+
+      <MerchantStockFiltersSheet
+        open={isFiltersOpen}
+        onClose={() => setFiltersOpen(false)}
+        initial={selection}
+        search={search}
+        aisles={aisles.aisles}
+        counts={page.counts ?? NO_COUNTS}
+        onApply={(next) => {
+          setFiltersOpen(false);
+          router.push(stocksHref(next));
+        }}
+      />
+      <MerchantProductAddSheet open={isAddOpen} onClose={() => setAddOpen(false)} />
+      <MerchantShortDatePickerSheet open={isPickerOpen} onClose={() => setPickerOpen(false)} now={now} />
+    </>
   );
 }

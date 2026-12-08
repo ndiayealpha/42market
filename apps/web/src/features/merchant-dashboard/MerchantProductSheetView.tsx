@@ -1,62 +1,50 @@
 "use client";
 
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { applyDiscountPercent, type MerchantStockItem } from "@/src/domain/merchant-stock";
-import { useMerchantStockItem } from "@/src/hooks/useMerchantStock";
+import { draftFromStockItem, draftToStockPatch, type MerchantProductSheetDraft } from "@/src/domain/merchant-stock";
+import { useDeleteMerchantStockItem, useMerchantStockItem, useMerchantStockPage } from "@/src/hooks/useMerchantStock";
 import { useUpdateMerchantStockItem } from "@/src/hooks/useUpdateMerchantStockItem";
+import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
 import { uploadsRepository } from "@/src/services/uploads.repository";
 
-import { MerchantProductSheetTemplate, type MerchantProductSheetDraft } from "./MerchantProductSheetTemplate";
+import { MerchantProductSheetTemplate } from "./MerchantProductSheetTemplate";
+import { stocksHref } from "./MerchantStocksView";
 
 export interface MerchantProductSheetViewProps {
   itemId: string;
+  /** Server-resolved `stock:write` (see `canEditStock`). */
+  canWrite: boolean;
 }
 
-function draftFromItem(item: MerchantStockItem): MerchantProductSheetDraft {
-  return {
-    isActive: item.isActive,
-    price: item.price,
-    compareAtPrice: item.compareAtPrice,
-    discountPercent: item.discountPercent,
-    isPromo: item.isPromo,
-    allocatedQuantity: item.allocatedQuantity,
-  };
-}
-
-/** Thin container: loads the one stock item, owns its own draft (not saved until "Enregistrer"), and saves via a single patch mutation. */
-export function MerchantProductSheetView({ itemId }: MerchantProductSheetViewProps) {
+/** Container: loads the product, owns its draft (nothing saved before "Enregistrer"), saves it in one patch. */
+export function MerchantProductSheetView({ itemId, canWrite }: MerchantProductSheetViewProps) {
   const { item, isLoading } = useMerchantStockItem(itemId);
+  // Only for the chips' counts on top of the sheet.
+  const chips = useMerchantStockPage("actifs", "", { limit: 1 });
   const updateItem = useUpdateMerchantStockItem();
+  const deleteItem = useDeleteMerchantStockItem();
   const toast = useToast();
+  const router = useRouter();
+  const [now] = useState(() => new Date());
   const [draft, setDraft] = useState<MerchantProductSheetDraft | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  // Render-time state adjustment (not an effect, see PickupSlotPicker's
-  // own doc comment for the same pattern): seed the draft the instant the
-  // item first loads, without a render/flash of the un-seeded form.
+  const [isDeleted, setIsDeleted] = useState(false);
+  // Render-time state adjustment (not an effect): seed the draft the instant the item loads.
   const [seededItemId, setSeededItemId] = useState<string | null>(null);
   if (item && item.id !== seededItemId) {
-    setDraft(draftFromItem(item));
+    setDraft(draftFromStockItem(item));
     setSeededItemId(item.id);
   }
 
+  if (isDeleted) return null;
   if (!isLoading && item === null) notFound();
   if (!item || !draft) return null;
-
   const stockItem = item;
 
-  function patchDraft(patch: Partial<MerchantProductSheetDraft>) {
-    setDraft((current) => (current ? { ...current, ...patch } : current));
-  }
-
-  function applyQuickDiscount(percent: number) {
-    const basePrice = draft?.compareAtPrice ?? stockItem.price;
-    patchDraft({ price: applyDiscountPercent(basePrice, percent), compareAtPrice: basePrice, discountPercent: percent, isPromo: true });
-  }
-
-  /** A photo is saved on its own, straight away — the rest of the sheet still waits for "Enregistrer". */
   async function handleChangePhoto(file: File) {
     setIsUploadingPhoto(true);
     try {
@@ -71,10 +59,50 @@ export function MerchantProductSheetView({ itemId }: MerchantProductSheetViewPro
 
   function handleSave() {
     if (!draft) return;
-    updateItem.mutate({ id: stockItem.id, patch: draft }, { onSuccess: () => toast.show("Fiche produit enregistrée.", "success") });
+    const result = draftToStockPatch(draft);
+    if ("error" in result) {
+      setSaveError(result.error);
+      return;
+    }
+    setSaveError(null);
+    updateItem.mutate(
+      { id: stockItem.id, patch: result.patch },
+      {
+        onSuccess: (saved) => {
+          setDraft(draftFromStockItem(saved));
+          toast.show("Fiche produit enregistrée.", "success");
+        },
+      }
+    );
   }
 
   return (
-    <MerchantProductSheetTemplate item={stockItem} draft={draft} onDraftChange={patchDraft} onQuickDiscount={applyQuickDiscount} onSave={handleSave} isSaving={updateItem.isPending} onChangePhoto={handleChangePhoto} isUploadingPhoto={isUploadingPhoto} />
+    <MerchantProductSheetTemplate
+      item={stockItem}
+      draft={draft}
+      onDraftChange={(patch) => {
+        setSaveError(null);
+        setDraft((current) => (current ? { ...current, ...patch } : current));
+      }}
+      onSave={handleSave}
+      isSaving={updateItem.isPending}
+      saveError={saveError}
+      onChangePhoto={handleChangePhoto}
+      isUploadingPhoto={isUploadingPhoto}
+      onDelete={() =>
+        deleteItem.mutate(stockItem.id, {
+          onSuccess: () => {
+            setIsDeleted(true);
+            toast.show(`« ${stockItem.name} » a été retiré du catalogue.`, "success");
+            router.push(routes.commercant.stocks);
+          },
+        })
+      }
+      isDeleting={deleteItem.isPending}
+      canWrite={canWrite}
+      counts={chips.counts}
+      getFilterHref={(filter) => stocksHref({ filter, sort: "rayon" })}
+      now={now}
+    />
   );
 }

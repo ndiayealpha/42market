@@ -27,6 +27,16 @@ export function applyDailyWindow(hours: OpeningHoursDto, window: { opensAt: stri
   return next;
 }
 
+/** Mon→Sun key order, closed days dropped — a stable JSON shape whatever order the client sent. */
+export function orderedWeek(hours: OpeningHoursDto): OpeningHoursDto {
+  const next: OpeningHoursDto = {};
+  for (const day of WEEKDAYS) {
+    const window = hours[day];
+    if (window) next[day] = { open: window.open, close: window.close };
+  }
+  return next;
+}
+
 @Injectable()
 export class MerchantProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -64,7 +74,10 @@ export class MerchantProfileService {
       storeName: shop.name,
       slogan: shop.description || null,
       address: { street: shop.street, city: shop.city, postalCode: shop.postalCode, country: "France" },
+      neighborhood: shop.neighborhood,
+      phone: shop.phone,
       openingHours: hours.success ? firstDailyWindow(hours.data) : null,
+      weeklyHours: hours.success ? orderedWeek(hours.data) : {},
       coverPhotoUrl: shop.imageUrl,
       galleryPhotoUrls: shop.galleryImageUrls,
     };
@@ -87,7 +100,13 @@ export class MerchantProfileService {
               ...(patch.address.street !== undefined ? { street: patch.address.street } : {}),
             }
           : {}),
-        ...(patch.openingHours ? { openingHours: applyDailyWindow(hours.success ? hours.data : {}, patch.openingHours) } : {}),
+        ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+        // The full table wins over the legacy single window when both are sent.
+        ...(patch.weeklyHours
+          ? { openingHours: orderedWeek(patch.weeklyHours) }
+          : patch.openingHours
+            ? { openingHours: applyDailyWindow(hours.success ? hours.data : {}, patch.openingHours) }
+            : {}),
         ...(patch.coverPhotoUrl !== undefined ? { imageUrl: patch.coverPhotoUrl } : {}),
         ...(patch.galleryPhotoUrls !== undefined ? { galleryImageUrls: patch.galleryPhotoUrls } : {}),
       },

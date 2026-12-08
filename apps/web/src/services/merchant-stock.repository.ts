@@ -1,7 +1,15 @@
-import type { MerchantAntiGaspiSummaryDto, MerchantFlashAlertResponse, MerchantStockItemDto, MerchantStockPageResponse } from "@42markets/contracts";
+import type {
+  CreateMerchantStockItemInput,
+  MerchantAisleDto,
+  MerchantAntiGaspiSummaryDto,
+  MerchantFlashAlertResponse,
+  MerchantStockItemDto,
+  MerchantStockPageResponse,
+  ProductTagDto,
+} from "@42markets/contracts";
 
 import { formatEditorialTag } from "@/src/domain/catalog";
-import type { MerchantStockItem, StockBadge, StockFilter, StockFilterCounts } from "@/src/domain/merchant-stock";
+import type { MerchantStockItem, StockBadge, StockFilter, StockFilterCounts, StockSort } from "@/src/domain/merchant-stock";
 import { merchantApi, MerchantApiError } from "@/src/lib/backend/merchant-api";
 
 export interface MerchantStockPage {
@@ -10,11 +18,28 @@ export interface MerchantStockPage {
   totalCount: number;
   /** Every chip's count over the whole catalog. */
   counts: StockFilterCounts;
+  /** The Stocks header figures (products, aisles, stock value, restock alerts). */
+  summary: MerchantStockSummary;
+}
+
+export type MerchantStockSummary = MerchantStockPageResponse["summary"];
+
+/** The inventory filters panel's choices, on top of the chip and the search. */
+export interface StockListFilters {
+  /** Aisle slug. */
+  rayon?: string;
+  tag?: ProductTagDto;
+  sort?: StockSort;
 }
 
 export interface MerchantStockRepository {
   /** One page of a Stocks chip, filtered (and searched by name/SKU) by apps/api. */
-  getPage(params: { filter: StockFilter; search?: string; cursor?: number; limit?: number }): Promise<MerchantStockPage>;
+  getPage(params: { filter: StockFilter; search?: string; cursor?: number; limit?: number } & StockListFilters): Promise<MerchantStockPage>;
+  /** The shop's aisles, with how many products each holds. */
+  getAisles(): Promise<MerchantAisleDto[]>;
+  createItem(input: CreateMerchantStockItemInput): Promise<MerchantStockItem>;
+  /** Refused by apps/api while the product is in an open order (deactivate it instead). */
+  deleteItem(id: string): Promise<void>;
   getItem(id: string): Promise<MerchantStockItem | null>;
   /** The "Date courte" banner's figures, over the whole catalog. */
   getAntiGaspiSummary(): Promise<MerchantAntiGaspiSummaryDto>;
@@ -38,9 +63,11 @@ export function toStockItem(dto: MerchantStockItemDto): MerchantStockItem {
   const discountPercent = dto.isPromo && dto.compareAtPrice ? Math.round((1 - dto.price / dto.compareAtPrice) * 100) : undefined;
   return {
     id: dto.id,
+    slug: dto.slug,
     name: dto.name,
     image: { src: dto.imageUrl ?? undefined, alt: dto.name },
     category: dto.aisleLabel,
+    aisleSlug: dto.aisleSlug,
     origin: dto.origin ?? undefined,
     detail: dto.description || undefined,
     sku: dto.sku ?? undefined,
@@ -55,6 +82,7 @@ export function toStockItem(dto: MerchantStockItemDto): MerchantStockItem {
     status: dto.status,
     badge: deriveBadge(dto),
     tags: dto.tag ? [formatEditorialTag(dto.tag)] : [],
+    tag: dto.tag ?? undefined,
     isPromo: dto.isPromo,
     isShortDated: dto.isShortDated,
     isNew: dto.isNew,
@@ -62,6 +90,7 @@ export function toStockItem(dto: MerchantStockItemDto): MerchantStockItem {
     allocatedQuantity: dto.allocatedQuantity,
     promoStartIso: dto.promoStartsAtIso ?? undefined,
     promoEndIso: dto.promoEndsAtIso ?? undefined,
+    createdAtIso: dto.createdAtIso,
   };
 }
 
@@ -81,7 +110,8 @@ export function toStockPatch(current: MerchantStockItem, patch: Partial<Merchant
   if (patch.price !== undefined) body.price = patch.price;
   if ("compareAtPrice" in patch) body.compareAtPrice = patch.compareAtPrice ?? null;
   if (patch.image !== undefined) body.imageUrl = patch.image.src ?? null;
-  if (patch.expirationDateIso !== undefined) body.expiresAtIso = new Date(patch.expirationDateIso).toISOString();
+  if ("expirationDateIso" in patch) body.expiresAtIso = patch.expirationDateIso ? new Date(patch.expirationDateIso).toISOString() : null;
+  if ("tag" in patch) body.tag = patch.tag ?? null;
 
   if (patch.isPromo === false) {
     body.compareAtPrice = null;
@@ -95,19 +125,34 @@ export function toStockPatch(current: MerchantStockItem, patch: Partial<Merchant
       body.promoEndsAtIso = null;
     }
   }
-  if (patch.promoStartIso !== undefined) body.promoStartsAtIso = patch.promoStartIso;
-  if (patch.promoEndIso !== undefined) body.promoEndsAtIso = patch.promoEndIso;
+  if ("promoStartIso" in patch) body.promoStartsAtIso = patch.promoStartIso ?? null;
+  if ("promoEndIso" in patch) body.promoEndsAtIso = patch.promoEndIso ?? null;
   return body;
 }
 
 /** The active shop's products (`/api/merchant/products*` → apps/api) — the same rows the customer catalog shows. */
 export const merchantStockRepository: MerchantStockRepository = {
-  async getPage({ filter, search, cursor = 0, limit }) {
+  async getPage({ filter, search, cursor = 0, limit, rayon, tag, sort }) {
     const params = new URLSearchParams({ filtre: filter, cursor: String(cursor) });
     if (search?.trim()) params.set("q", search.trim());
     if (limit) params.set("limit", String(limit));
+    if (rayon) params.set("rayon", rayon);
+    if (tag) params.set("tag", tag);
+    if (sort && sort !== "rayon") params.set("tri", sort);
     const data = await merchantApi<MerchantStockPageResponse>(`products?${params.toString()}`);
-    return { items: data.items.map(toStockItem), nextCursor: data.nextCursor, totalCount: data.totalCount, counts: data.counts };
+    return { items: data.items.map(toStockItem), nextCursor: data.nextCursor, totalCount: data.totalCount, counts: data.counts, summary: data.summary };
+  },
+
+  async getAisles() {
+    return (await merchantApi<{ aisles: MerchantAisleDto[] }>("aisles")).aisles;
+  },
+
+  async createItem(input) {
+    return toStockItem(await merchantApi<MerchantStockItemDto>("products", { method: "POST", body: input }));
+  },
+
+  async deleteItem(id) {
+    await merchantApi<unknown>(`products/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
 
   async getAntiGaspiSummary() {

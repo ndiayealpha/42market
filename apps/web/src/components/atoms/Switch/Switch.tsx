@@ -5,6 +5,8 @@ export interface SwitchProps {
   /** Required accessible name — this control has no visible text of its own. */
   "aria-label": string;
   className?: string;
+  /** "success": the merchant back-office's green track (Figma Profil épicerie) with an outlined off state. Defaults to the original brown look. */
+  tone?: "default" | "success";
 }
 
 /**
@@ -12,7 +14,9 @@ export interface SwitchProps {
  * (styled as a checkbox, not a switch track) — Phase 0 audit found no
  * Switch anywhere, so this is new, not an extension.
  */
-export function Switch({ checked, onChange, disabled, "aria-label": ariaLabel, className = "" }: SwitchProps) {
+export function Switch({ checked, onChange, disabled, "aria-label": ariaLabel, className = "", tone = "default" }: SwitchProps) {
+  const track =
+    tone === "success" ? (checked ? "bg-catalog-success border border-catalog-success" : "bg-surface border border-catalog-line-strong") : checked ? "bg-foreground" : "bg-catalog-chip";
   return (
     <button
       type="button"
@@ -21,9 +25,7 @@ export function Switch({ checked, onChange, disabled, "aria-label": ariaLabel, c
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info disabled:opacity-50 ${
-        checked ? "bg-foreground" : "bg-catalog-chip"
-      } ${className}`}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info disabled:opacity-50 ${track} ${className}`}
     >
       <span
         aria-hidden

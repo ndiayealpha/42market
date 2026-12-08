@@ -1,8 +1,8 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
-import type { OrderFilter } from "@/src/domain/merchant-orders";
+import type { OrderFilter, OrderListFilters } from "@/src/domain/merchant-orders";
 import { merchantOrderRepository } from "@/src/services/merchant-orders.repository";
 
 /**
@@ -31,6 +31,30 @@ export function useMerchantOrdersPage(filter: OrderFilter, search = "", options:
   };
 }
 
+/**
+ * One numbered page of the Commandes screen (chip + search + filters
+ * panel), paged by apps/api — the previous page stays on screen while the
+ * next one loads.
+ */
+export function useMerchantOrdersPaged(filter: OrderFilter, search: string, filters: OrderListFilters, page: number, pageSize: number) {
+  const query = useQuery({
+    queryKey: ["merchant-orders", "paged", filter, search.trim(), filters.slot, filters.states.join(","), page, pageSize],
+    queryFn: () =>
+      merchantOrderRepository.getOrdersPage({ filter, search, slot: filters.slot, states: filters.states, cursor: (page - 1) * pageSize, limit: pageSize }),
+    placeholderData: keepPreviousData,
+  });
+
+  return {
+    orders: query.data?.orders ?? [],
+    totalCount: query.data?.totalCount ?? 0,
+    slotCounts: query.data?.slotCounts ?? null,
+    isLoading: query.isPending,
+    isFetching: query.isFetching,
+    isError: query.isError,
+    refetch: query.refetch,
+  };
+}
+
 /** Chip counts, today's revenue and the low-stock count — computed server-side over the whole shop. */
 export function useMerchantStats(options: { enabled?: boolean } = {}) {
   const query = useQuery({
@@ -47,9 +71,10 @@ export function useMerchantStats(options: { enabled?: boolean } = {}) {
   };
 }
 
-export function useMerchantOrder(id: string) {
+export function useMerchantOrder(id: string, options: { enabled?: boolean } = {}) {
   const query = useQuery({
     queryKey: ["merchant-orders", "item", id],
+    enabled: (options.enabled ?? true) && id !== "",
     queryFn: () => merchantOrderRepository.getOrder(id),
   });
 

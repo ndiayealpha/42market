@@ -57,6 +57,8 @@ enum OrderEventType {
   CANCELLED_BY_CUSTOMER
   EXPIRED
   PICKUP_PIN_REJECTED
+  /// The shop marked articles unavailable and told the customer (the rest of the order goes on).
+  ITEMS_UNAVAILABLE
   /// The "your order closes soon" reminder went out (at most once per order).
   PICKUP_REMINDER_SENT
   PAYMENT_AUTHORIZED
@@ -568,6 +570,9 @@ model Order {
   authorizedAmountCents   Int?          @map("authorized_amount_cents")
   /// Amount actually charged at pickup (available items only), in cents.
   capturedAmountCents     Int?          @map("captured_amount_cents")
+  /// Photo of the closed bag, taken by the shop while packing (public "/media/…" URL, unguessable key) — optional proof shown at handover.
+  packingPhotoUrl         String?       @map("packing_photo_url")
+  packingPhotoAt          DateTime?     @map("packing_photo_at")
   review                  Review?
   items                OrderItem[]
   events               OrderEvent[]

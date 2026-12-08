@@ -4,6 +4,7 @@ import { AuthModule } from "../auth/auth.module.js";
 import { NotificationsModule } from "../notifications/notifications.module.js";
 import { PrismaModule } from "../prisma/prisma.module.js";
 import { PushModule } from "../push/push.module.js";
+import { MerchantDashboardService } from "./merchant-dashboard.service.js";
 import { MerchantOrdersService } from "./merchant-orders.service.js";
 import { MeController, MerchantController } from "./merchant.controller.js";
 import { MerchantProfileService } from "./merchant-profile.service.js";
@@ -15,6 +16,6 @@ import { ShopAccessGuard } from "./shop-access.js";
 @Module({
   imports: [PrismaModule, AuthModule, NotificationsModule, PushModule],
   controllers: [MeController, MerchantController, TeamController, InvitationController],
-  providers: [MerchantProfileService, MerchantStockService, MerchantOrdersService, ShopAccessGuard, TeamService],
+  providers: [MerchantProfileService, MerchantDashboardService, MerchantStockService, MerchantOrdersService, ShopAccessGuard, TeamService],
 })
 export class MerchantModule {}

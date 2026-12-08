@@ -1,4 +1,4 @@
-import type { MerchantOrderDto, MerchantOrderStatusDto } from "@42markets/contracts";
+import type { MerchantOrderDto, MerchantOrderSlotDto, MerchantOrderStateDto, MerchantOrderStatusDto } from "@42markets/contracts";
 
 import type { Media } from "@/src/domain/store-merchandising";
 
@@ -13,8 +13,67 @@ export const ORDER_FILTER_CONFIG: Record<OrderFilter, { label: string; pageTitle
   toutes: { label: "Toutes", pageTitle: "Nos commandes" },
   "a-preparer": { label: "À préparer", pageTitle: "Commandes à préparer" },
   pret: { label: "Prêt", pageTitle: "Commandes prêtes" },
-  termine: { label: "Terminé", pageTitle: "Commandes terminées" },
+  termine: { label: "Terminé", pageTitle: "Commandes passées" },
 };
+
+/** "Créneau de retrait" of the filters panel — apps/api's `merchantOrderSlotSchema`. */
+export type OrderSlot = MerchantOrderSlotDto;
+/** "Statut de préparation" of the filters panel — apps/api's `merchantOrderStateSchema`. */
+export type OrderState = MerchantOrderStateDto;
+export type OrderSlotCounts = Record<OrderSlot, number>;
+
+export const ORDER_SLOT_LABELS: Record<OrderSlot, string> = {
+  aujourdhui: "Aujourd'hui",
+  demain: "Demain",
+  urgent: "Retraits urgents (< 1h)",
+  tous: "Toutes les dates",
+};
+
+export const ORDER_STATE_LABELS: Record<OrderState, string> = {
+  "a-preparer": "À préparer en priorité",
+  "pret-photo": "Prêt avec preuve photo validée",
+  incident: "Commandes avec incident / manquant",
+};
+
+const SLOTS = Object.keys(ORDER_SLOT_LABELS) as OrderSlot[];
+const STATES = Object.keys(ORDER_STATE_LABELS) as OrderState[];
+
+export interface OrderListFilters {
+  slot: OrderSlot;
+  states: OrderState[];
+}
+
+export const DEFAULT_ORDER_LIST_FILTERS: OrderListFilters = { slot: "tous", states: [] };
+
+/** URL → filters panel state (`?creneau=aujourdhui&etat=a-preparer,incident`); unknown values are dropped. */
+export function parseOrderListFilters(creneau: string | undefined, etat: string | undefined): OrderListFilters {
+  const slot = SLOTS.includes(creneau as OrderSlot) ? (creneau as OrderSlot) : "tous";
+  const states = STATES.filter((state) => (etat ?? "").split(",").includes(state));
+  return { slot, states };
+}
+
+/** How many panel filters differ from the defaults (the filter button's badge). */
+export function countActiveOrderListFilters(filters: OrderListFilters): number {
+  return (filters.slot === "tous" ? 0 : 1) + filters.states.length;
+}
+
+/** The Commandes URL for a tab + panel filters, dropping defaults. */
+export function buildOrdersHref(base: string, filter: OrderFilter, filters: OrderListFilters): string {
+  const params = new URLSearchParams();
+  if (filter !== "toutes") params.set("filtre", filter);
+  if (filters.slot !== "tous") params.set("creneau", filters.slot);
+  if (filters.states.length > 0) params.set("etat", filters.states.join(","));
+  const query = params.toString();
+  return query ? `${base}?${query}` : base;
+}
+
+/** The page numbers to show around the current one ("1 2 3", "1 … 4 5 6 … 12"); null = an ellipsis. */
+export function paginationRange(current: number, pageCount: number): Array<number | null> {
+  if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1);
+  const pages = new Set([1, pageCount, current - 1, current, current + 1].filter((page) => page >= 1 && page <= pageCount));
+  const sorted = [...pages].sort((a, b) => a - b);
+  return sorted.flatMap((page, index) => (index > 0 && page - sorted[index - 1] > 1 ? [null, page] : [page]));
+}
 
 export function parseOrderFilter(value: string | undefined): OrderFilter {
   if (value && value in ORDER_FILTER_CONFIG) return value as OrderFilter;
@@ -93,11 +152,20 @@ export interface MerchantOrder {
   /** Absent = on-site payment (older fixtures). */
   paymentMethod?: MerchantOrderDto["paymentMethod"];
   paymentStatus?: MerchantOrderDto["paymentStatus"];
+  /** When it was marked ready. */
+  readyAtIso?: string;
+  /** When it was handed over or cancelled. */
+  closedAtIso?: string;
+  /** First name of the member who handed it over. */
+  handedOverBy?: string;
+  /** The shop's photo of the packed order (optional proof). */
+  packingPhoto?: { src: string; takenAtIso: string };
 }
 
 /** What the counter must know about payment: card orders are charged automatically at handover (available items only). */
-export function merchantPaymentLabel(order: Pick<MerchantOrder, "paymentMethod" | "paymentStatus">): string {
-  if (order.paymentMethod !== "ONLINE") return "À régler sur place";
+export function merchantPaymentLabel(order: Pick<MerchantOrder, "paymentMethod" | "paymentStatus"> & { status?: OrderStatus }): string {
+  // Handed over = settled at the counter (apps/api marks it paid).
+  if (order.paymentMethod !== "ONLINE") return order.status === "termine" ? "Réglé sur place" : "À régler sur place";
   switch (order.paymentStatus) {
     case "CAPTURED":
       return "Payé par carte";
@@ -159,14 +227,47 @@ export function computeOrderTotal(order: Pick<MerchantOrder, "items">): number {
   return order.items.reduce((total, item) => (item.isAvailable ? total + item.quantity * item.unitPrice : total), 0);
 }
 
+/** "Aujourd'hui, 14h30" / "Hier, 17h45" / "Demain, 9h00" / "24 oct., 16h45" — Paris days, `now` injected. */
+export function formatOrderDayTime(iso: string, now: Date): string {
+  const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  const date = new Date(iso);
+  const diff = Math.round((Date.parse(day(date)) - Date.parse(day(now))) / 86_400_000);
+  const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(date).replace(":", "h");
+  const label =
+    diff === 0
+      ? "Aujourd'hui"
+      : diff === -1
+        ? "Hier"
+        : diff === 1
+          ? "Demain"
+          : new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short" }).format(date);
+  return `${label}, ${time}`;
+}
+
+/** Articles of the order (lines) and units (quantities) — "4 articles, 12 unités". */
+export function countOrderUnits(order: Pick<MerchantOrder, "items">): number {
+  return order.items.reduce((total, item) => total + item.quantity, 0);
+}
+
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count > 1 ? plural : singular}`;
+}
+
+/** What was ordered, unavailable articles included — shown struck through on a closed-without-handover order. */
+export function computeOrderedTotal(order: Pick<MerchantOrder, "items">): number {
+  return order.items.reduce((total, item) => total + item.quantity * item.unitPrice, 0);
+}
+
 export interface PackingProgress {
   packed: number;
   total: number;
   percent: number;
 }
 
+/** Over the articles to hand over: one marked unavailable is neither packed nor waited for. */
 export function computePackingProgress(order: Pick<MerchantOrder, "items">): PackingProgress {
-  const total = order.items.length;
-  const packed = order.items.filter((item) => item.isPacked).length;
+  const available = order.items.filter((item) => item.isAvailable);
+  const total = available.length;
+  const packed = available.filter((item) => item.isPacked).length;
   return { packed, total, percent: total === 0 ? 0 : Math.round((packed / total) * 100) };
 }

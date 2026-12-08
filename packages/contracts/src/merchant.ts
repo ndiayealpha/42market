@@ -4,6 +4,7 @@ import { isoTimestampSchema, pageMetaSchema, paginationQuerySchema } from "./com
 import { productTagSchema } from "./catalog.js";
 import { orderActorSchema } from "./orders.js";
 import { paymentStatusSchema } from "./payments.js";
+import { openingHoursSchema } from "./shops.js";
 
 export const shopMemberRoleSchema = z.enum(["OWNER", "MANAGER", "MEMBER"]);
 export type ShopMemberRoleDto = z.infer<typeof shopMemberRoleSchema>;
@@ -35,8 +36,14 @@ export const merchantProfileDtoSchema = z.object({
   storeName: z.string(),
   slogan: z.string().nullable(),
   address: z.object({ street: z.string().nullable(), city: z.string(), postalCode: z.string().nullable(), country: z.string() }),
-  /** The shop's daily window (the profile screen edits one window for every open day). Null = no hours set yet. */
+  /** Coarse listing area ("Bellevue"…), set by the platform on activation — read-only here. */
+  neighborhood: z.string().nullable(),
+  /** Public counter phone shown on the store page. */
+  phone: z.string().nullable(),
+  /** The shop's first open day's window (legacy single-window view). Null = no hours set yet. */
   openingHours: z.object({ opensAt: timeSchema, closesAt: timeSchema }).nullable(),
+  /** The full per-weekday table the Profil screen edits — a missing day means closed. */
+  weeklyHours: openingHoursSchema,
   coverPhotoUrl: z.string().nullable(),
   galleryPhotoUrls: z.array(z.string()),
 });
@@ -56,6 +63,16 @@ export const updateMerchantProfileSchema = z
     openingHours: z
       .object({ opensAt: timeSchema, closesAt: timeSchema })
       .refine((hours) => hours.opensAt < hours.closesAt, "L'heure de fermeture doit suivre l'ouverture."),
+    /** Replaces the whole per-weekday table (a missing day = closed). */
+    weeklyHours: openingHoursSchema.refine(
+      (hours) => Object.values(hours).every((window) => !window || window.open < window.close),
+      "L'heure de fermeture doit suivre l'ouverture."
+    ),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9][0-9 .]{7,18}[0-9]$/, "Numéro de téléphone invalide.")
+      .nullable(),
     coverPhotoUrl: imageUrlSchema.nullable(),
     galleryPhotoUrls: z.array(imageUrlSchema).max(12),
   })
@@ -113,6 +130,8 @@ export const updateMerchantStockItemSchema = z
     promoEndsAtIso: z.iso.datetime().nullable(),
     /** From `POST …/images` (or null to remove the photo). */
     imageUrl: imageUrlSchema.nullable(),
+    /** The one editorial badge customers see on the product ("Arrivage", "Frais"…), or null for none. */
+    tag: productTagSchema.nullable(),
   })
   .partial()
   .refine((patch) => patch.compareAtPrice == null || patch.price == null || patch.compareAtPrice > patch.price, {
@@ -131,12 +150,19 @@ export const createMerchantStockItemSchema = z.object({
   description: z.string().trim().max(2000).default(""),
   origin: z.string().trim().max(80).nullable().default(null),
   imageUrl: imageUrlSchema.nullable().default(null),
+  /** The merchant's own reference or the barcode (EAN) — what the Stocks search matches besides the name. */
+  sku: z.string().trim().max(40).nullable().default(null),
 });
 export type CreateMerchantStockItemRequest = z.infer<typeof createMerchantStockItemSchema>;
 export type CreateMerchantStockItemInput = z.input<typeof createMerchantStockItemSchema>;
 
 /** The aisles a product can be filed under (not the "bons plans" pseudo-aisle). */
-export const merchantAisleSchema = z.object({ slug: z.string(), label: z.string() });
+export const merchantAisleSchema = z.object({
+  slug: z.string(),
+  label: z.string(),
+  /** Products filed under it (active or not) — the Stocks filters' per-aisle counts. */
+  productCount: z.number().int(),
+});
 export type MerchantAisleDto = z.infer<typeof merchantAisleSchema>;
 
 // ── Orders ───────────────────────────────────────────────────────────────────
@@ -175,6 +201,15 @@ export const merchantOrderDtoSchema = z.object({
   /** ONLINE = card authorized at checkout, charged at handover for the available items. */
   paymentMethod: z.enum(["ONLINE", "ONSITE"]),
   paymentStatus: paymentStatusSchema,
+  /** When it was marked ready (its READY event); null before. */
+  readyAtIso: isoTimestampSchema.nullable(),
+  /** When it was handed over (COMPLETED) or cancelled; null while open. */
+  closedAtIso: isoTimestampSchema.nullable(),
+  /** First name of the shop member who handed it over; null otherwise. */
+  handedOverBy: z.string().nullable(),
+  /** The shop's photo of the packed order (optional proof, "/media/…"). */
+  packingPhotoUrl: z.string().nullable(),
+  packingPhotoAtIso: isoTimestampSchema.nullable(),
 });
 export type MerchantOrderDto = z.infer<typeof merchantOrderDtoSchema>;
 
@@ -194,6 +229,24 @@ export const updateMerchantOrderItemSchema = z
   .refine((patch) => Object.keys(patch).length > 0, "Rien à mettre à jour.");
 export type UpdateMerchantOrderItemRequest = z.infer<typeof updateMerchantOrderItemSchema>;
 
+/** `POST orders/:id/unavailable-items` — marks articles unavailable and tells the customer; the rest of the order goes on. */
+export const merchantOrderUnavailableItemsSchema = z.object({
+  itemIds: z.array(z.string().min(1)).min(1, "Sélectionnez au moins un article.").max(200),
+});
+export type MerchantOrderUnavailableItemsRequest = z.infer<typeof merchantOrderUnavailableItemsSchema>;
+
+/**
+ * `POST orders/pickup-check` — checks a customer's 6-digit pickup code
+ * before the handover (the handover itself still sends it again). With
+ * `orderId`, the code is checked for that order; without, it finds the
+ * shop's ready order carrying that code.
+ */
+export const merchantPickupCheckSchema = z.object({
+  pin: z.string().trim().regex(/^\d{6}$/, "Le code de retrait comporte 6 chiffres."),
+  orderId: z.string().min(1).optional(),
+});
+export type MerchantPickupCheckRequest = z.infer<typeof merchantPickupCheckSchema>;
+
 /**
  * The Commandes screen's chips: "a-preparer" = to prepare or being prepared,
  * "termine" = closed (collected, refused, cancelled or expired).
@@ -201,15 +254,31 @@ export type UpdateMerchantOrderItemRequest = z.infer<typeof updateMerchantOrderI
 export const merchantOrderFilterSchema = z.enum(["toutes", "a-preparer", "pret", "termine"]);
 export type MerchantOrderFilterDto = z.infer<typeof merchantOrderFilterSchema>;
 
-/** `GET orders?filtre=&q=&cursor=&limit=` — `q` matches the order number or the customer's name. */
+/** "Créneau de retrait" of the filters panel: pickup today / tomorrow (Paris days), open orders due within the hour (or late), or any date. */
+export const merchantOrderSlotSchema = z.enum(["tous", "aujourdhui", "demain", "urgent"]);
+export type MerchantOrderSlotDto = z.infer<typeof merchantOrderSlotSchema>;
+
+/** "Statut de préparation" of the filters panel (any of them): still to prepare, ready with a packing photo, or with an unavailable article / refused by the shop. */
+export const merchantOrderStateSchema = z.enum(["a-preparer", "pret-photo", "incident"]);
+export type MerchantOrderStateDto = z.infer<typeof merchantOrderStateSchema>;
+
+/** `GET orders?filtre=&q=&creneau=&etat=a,b&cursor=&limit=` — `q` matches the order number or the customer's name. */
 export const merchantOrdersQuerySchema = paginationQuerySchema(20).extend({
   filtre: merchantOrderFilterSchema.default("toutes"),
   q: z.string().trim().max(60).optional(),
+  creneau: merchantOrderSlotSchema.default("tous"),
+  etat: z
+    .string()
+    .optional()
+    .transform((value) => (value ? value.split(",").filter(Boolean) : []))
+    .pipe(z.array(merchantOrderStateSchema)),
 });
 export type MerchantOrdersQuery = z.infer<typeof merchantOrdersQuerySchema>;
 
 export const merchantOrdersPageResponseSchema = pageMetaSchema.extend({
   orders: z.array(merchantOrderDtoSchema),
+  /** How many orders each "créneau" would give, for the chip and search in use (state filters not applied). */
+  slotCounts: z.object({ tous: z.number().int(), aujourdhui: z.number().int(), demain: z.number().int(), urgent: z.number().int() }),
 });
 export type MerchantOrdersPageResponse = z.infer<typeof merchantOrdersPageResponseSchema>;
 
@@ -271,17 +340,35 @@ export type MerchantActivityResponse = z.infer<typeof merchantActivityResponseSc
 export const merchantStockFilterSchema = z.enum(["actifs", "stock-bas", "rupture", "promo", "date-courte", "nouveautes"]);
 export type MerchantStockFilterDto = z.infer<typeof merchantStockFilterSchema>;
 
-/** `GET products?filtre=&q=&cursor=&limit=` — by aisle then name; `q` matches the name or the SKU. */
+/** Stocks list order: by aisle then name (default), lowest stock first, price, or newest first. */
+export const merchantStockSortSchema = z.enum(["rayon", "urgence", "prix-asc", "prix-desc", "recent"]);
+export type MerchantStockSortDto = z.infer<typeof merchantStockSortSchema>;
+
+/** `GET products?filtre=&q=&rayon=&tag=&tri=&cursor=&limit=` — `q` matches the name, the SKU or the origin; `rayon` is an aisle slug. */
 export const merchantStockQuerySchema = paginationQuerySchema(24).extend({
   filtre: merchantStockFilterSchema.default("actifs"),
   q: z.string().trim().max(60).optional(),
+  rayon: z.string().trim().min(1).max(80).optional(),
+  tag: productTagSchema.optional(),
+  tri: merchantStockSortSchema.default("rayon"),
 });
 export type MerchantStockQuery = z.infer<typeof merchantStockQuerySchema>;
 
 export const merchantStockPageResponseSchema = pageMetaSchema.extend({
   items: z.array(merchantStockItemDtoSchema),
-  /** Every chip's count over the whole catalog (ignoring `q`). */
+  /** Every chip's count over the whole catalog (ignoring `q`, `rayon` and `tag`). */
   counts: z.record(merchantStockFilterSchema, z.number().int()),
+  /** The Stocks header figures, over the whole catalog. */
+  summary: z.object({
+    productCount: z.number().int(),
+    activeProductCount: z.number().int(),
+    /** Aisles holding at least one active product. */
+    activeAisleCount: z.number().int(),
+    /** Σ price × units on the shelf, active products only (current selling price, euros). */
+    stockValue: z.number(),
+    /** Active products at or under their low-stock threshold (sold out included): what needs restocking. */
+    restockCount: z.number().int(),
+  }),
 });
 export type MerchantStockPageResponse = z.infer<typeof merchantStockPageResponseSchema>;
 
@@ -308,3 +395,27 @@ export type MerchantAntiGaspiSummaryDto = z.infer<typeof merchantAntiGaspiSummar
 /** `POST anti-gaspi/alert` — how many customers were notified. */
 export const merchantFlashAlertResponseSchema = z.object({ notifiedCount: z.number().int(), summary: merchantAntiGaspiSummarySchema });
 export type MerchantFlashAlertResponse = z.infer<typeof merchantFlashAlertResponseSchema>;
+
+// ── Dashboard: top products ─────────────────────────────────────────────────
+
+/** "Top produits — meilleures ventes de la semaine": a rolling window, in days. */
+export const MERCHANT_TOP_PRODUCTS_DAYS = 7;
+
+export const merchantTopProductSchema = z.object({
+  rank: z.number().int(),
+  productId: z.string(),
+  name: z.string(),
+  packagingLabel: z.string(),
+  imageUrl: z.string().nullable(),
+  /** Units handed over or being prepared (cancelled orders and missing items excluded). */
+  unitsSold: z.number().int(),
+});
+export type MerchantTopProductDto = z.infer<typeof merchantTopProductSchema>;
+
+/** `GET top-products` — the shop's best sellers over the last `days` days (orders placed since `sinceIso`). */
+export const merchantTopProductsResponseSchema = z.object({
+  days: z.number().int(),
+  sinceIso: isoTimestampSchema,
+  products: z.array(merchantTopProductSchema),
+});
+export type MerchantTopProductsResponse = z.infer<typeof merchantTopProductsResponseSchema>;

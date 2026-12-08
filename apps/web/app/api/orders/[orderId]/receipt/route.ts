@@ -1,11 +1,9 @@
 import type { OrderDto } from "@42markets/contracts";
 import { NextResponse } from "next/server";
 
-import { computeLineTotal } from "@/src/domain/cart";
-import { chargedLines } from "@/src/domain/orders";
+import { getCurrentUser } from "@/src/features/auth/server";
 import { callBackend } from "@/src/lib/backend/authenticated-fetch";
-import { formatLongDate, formatPrice } from "@/src/lib/format";
-import { buildReceiptPdf } from "@/src/lib/receipt-pdf";
+import { buildReceiptPdf, receiptContentFromOrder } from "@/src/lib/receipt-pdf";
 import { toFullOrder } from "@/src/services/order-mapping";
 
 /**
@@ -28,13 +26,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ord
   }
 
   const fullOrder = await toFullOrder(json.data);
-  const total = chargedLines(fullOrder.lines).reduce((sum, line) => sum + computeLineTotal(line), 0);
-  const pdf = buildReceiptPdf({
-    orderReference: fullOrder.reference,
-    storeName: fullOrder.store.name,
-    dateLabel: formatLongDate(fullOrder.createdAtIso.slice(0, 10)),
-    amountLabel: formatPrice(total),
-  });
+  // The backend only serves the order to its owner: the session user is the customer named on the receipt.
+  const user = await getCurrentUser();
+  const pdf = buildReceiptPdf(receiptContentFromOrder(fullOrder, user?.name ?? null));
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {

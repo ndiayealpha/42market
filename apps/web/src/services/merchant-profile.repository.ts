@@ -13,8 +13,12 @@ function toProfile(dto: MerchantProfileDto): MerchantStoreProfile {
     ownerFirstName: dto.ownerFirstName,
     storeName: dto.storeName,
     slogan: dto.slogan ?? undefined,
-    address: { city: dto.address.city, postalCode: dto.address.postalCode ?? "", country: dto.address.country },
+    phone: dto.phone ?? "",
+    address: { street: dto.address.street ?? "", city: dto.address.city, postalCode: dto.address.postalCode ?? "", country: dto.address.country },
+    neighborhood: dto.neighborhood ?? undefined,
     openingHours: dto.openingHours,
+    weeklyHours: dto.weeklyHours,
+    status: dto.status,
     coverPhoto: { src: dto.coverPhotoUrl ?? undefined, alt: dto.storeName },
     galleryPhotos: dto.galleryPhotoUrls.map((src, index) => ({ src, alt: `${dto.storeName} — photo ${index + 1}` })),
   };
@@ -30,8 +34,12 @@ export const merchantProfileRepository: MerchantProfileRepository = {
     const body = {
       ...(patch.storeName !== undefined ? { storeName: patch.storeName } : {}),
       ...("slogan" in patch ? { slogan: patch.slogan?.trim() ? patch.slogan.trim() : null } : {}),
-      ...(patch.address ? { address: { city: patch.address.city, postalCode: patch.address.postalCode } } : {}),
-      ...(patch.openingHours ? { openingHours: patch.openingHours } : {}),
+      ...(patch.address
+        ? { address: { city: patch.address.city, postalCode: patch.address.postalCode, street: patch.address.street.trim() || null } }
+        : {}),
+      ...("phone" in patch ? { phone: patch.phone?.trim() ? patch.phone.trim() : null } : {}),
+      // The weekly table is the source of truth; the legacy single window only when no table is sent.
+      ...(patch.weeklyHours ? { weeklyHours: patch.weeklyHours } : patch.openingHours ? { openingHours: patch.openingHours } : {}),
       ...(patch.coverPhoto ? { coverPhotoUrl: patch.coverPhoto.src ?? null } : {}),
       ...(patch.galleryPhotos ? { galleryPhotoUrls: patch.galleryPhotos.flatMap((photo) => (photo.src ? [photo.src] : [])) } : {}),
     };

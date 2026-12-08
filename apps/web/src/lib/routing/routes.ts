@@ -85,14 +85,20 @@ export const routes = {
     reviews: "/commercant/avis",
     /** The "alerte dates courtes" anti-gaspi action screen for one stock item. */
     stockAntiGaspi: (id: string) => `/commercant/stocks/${id}/anti-gaspi`,
+    /** Printable shop-window poster (A4/A5) + WhatsApp share for one product. */
+    stockPoster: (id: string) => `/commercant/stocks/${id}/affiche`,
     orders: "/commercant/commandes",
     orderDetail: (id: string) => `/commercant/commandes/${id}`,
     /** The "À emballer" checklist + "Photo du colis" wizard for one order. */
     orderPacking: (id: string) => `/commercant/commandes/${id}/emballage`,
     /** The "Produits indisponibles" → "Motif du refus" → confirmation wizard. */
     orderRefusal: (id: string) => `/commercant/commandes/${id}/refus`,
-    /** Scan / manual-entry retrait validation for a "prêt" order. */
+    /** Pickup-code entry → handover check → confirmation, with this "prêt" order preselected. */
     orderPickup: (id: string) => `/commercant/commandes/${id}/retrait`,
+    /** The same pickup flow, no order chosen yet ("Scanner un retrait"). */
+    pickup: "/commercant/commandes/retrait",
+    /** Printable receipt of a handed-over order. */
+    orderReceipt: (id: string) => `/commercant/commandes/${id}/recu`,
     profile: "/commercant/profil",
   },
   /** The platform team's back-office — `role` ADMIN only (checked by apps/api on every call, and by `verifyAdminSession`). */

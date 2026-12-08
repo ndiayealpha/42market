@@ -9,9 +9,11 @@ import {
   type MerchantStockItemDto,
   type MerchantStockPageResponse,
   type MerchantStockQuery,
+  type MerchantStockSortDto,
+  type ProductTagDto,
   type UpdateMerchantStockItemRequest,
 } from "@42markets/contracts";
-import { type Prisma, type Product } from "@42markets/db";
+import { type Prisma, type Product, type ProductTag } from "@42markets/db";
 import { createId } from "@paralleldrive/cuid2";
 
 import { getStockStatus, isNewProduct, isPromoRunning, isShortDated, NEW_PRODUCT_DAYS, SHORT_DATED_DAYS, toTagDto } from "../catalog/product-rules.js";
@@ -52,6 +54,20 @@ function stockFilterWhere(fields: Prisma.ProductFieldRefs, now: Date): Record<Me
   };
 }
 
+/** The web's `mur-a-point` ↔ Prisma's `MUR_A_POINT` (inverse of `toTagDto`). */
+function toProductTag(tag: ProductTagDto): ProductTag {
+  return tag.toUpperCase().replaceAll("-", "_") as ProductTag;
+}
+
+/** Ties always broken by name then id, so paging is stable. */
+const STOCK_ORDER: Record<MerchantStockSortDto, Prisma.ProductOrderByWithRelationInput[]> = {
+  rayon: [{ category: { position: "asc" } }, { name: "asc" }, { id: "asc" }],
+  urgence: [{ stockQuantity: "asc" }, { name: "asc" }, { id: "asc" }],
+  "prix-asc": [{ price: "asc" }, { name: "asc" }, { id: "asc" }],
+  "prix-desc": [{ price: "desc" }, { name: "asc" }, { id: "asc" }],
+  recent: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
+};
+
 @Injectable()
 export class MerchantStockService {
   constructor(
@@ -71,20 +87,35 @@ export class MerchantStockService {
   async list(access: ShopAccess, query: MerchantStockQuery, now = new Date()): Promise<MerchantStockPageResponse> {
     const filters = stockFilterWhere(this.db.product.fields, now);
     const search: Prisma.ProductWhereInput = query.q
-      ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { sku: { contains: query.q, mode: "insensitive" } }] }
+      ? {
+          OR: [
+            { name: { contains: query.q, mode: "insensitive" } },
+            { sku: { contains: query.q, mode: "insensitive" } },
+            { origin: { contains: query.q, mode: "insensitive" } },
+          ],
+        }
       : {};
-    const where: Prisma.ProductWhereInput = { AND: [{ shopId: access.shopId }, filters[query.filtre], search] };
+    const where: Prisma.ProductWhereInput = {
+      AND: [
+        { shopId: access.shopId },
+        filters[query.filtre],
+        search,
+        query.rayon ? { category: { slug: query.rayon } } : {},
+        query.tag ? { tag: toProductTag(query.tag) } : {},
+      ],
+    };
     const chips = Object.keys(filters) as MerchantStockFilterDto[];
 
-    const [rows, totalCount, ...chipCounts] = await Promise.all([
+    const [rows, totalCount, summary, ...chipCounts] = await Promise.all([
       this.db.product.findMany({
         where,
         include: { category: { select: { slug: true, label: true } } },
-        orderBy: [{ category: { position: "asc" } }, { name: "asc" }, { id: "asc" }],
+        orderBy: STOCK_ORDER[query.tri],
         skip: query.cursor,
         take: query.limit,
       }),
       this.db.product.count({ where }),
+      this.summary(access.shopId),
       ...chips.map((chip) => this.db.product.count({ where: { AND: [{ shopId: access.shopId }, filters[chip]] } })),
     ]);
     const allocated = await this.allocatedByProduct(access.shopId, rows.map((row) => row.id));
@@ -93,6 +124,22 @@ export class MerchantStockService {
       nextCursor: nextCursorOf(query.cursor, query.limit, totalCount),
       totalCount,
       counts: Object.fromEntries(chips.map((chip, index) => [chip, chipCounts[index]])) as MerchantStockPageResponse["counts"],
+      summary,
+    };
+  }
+
+  /** The Stocks header figures (see `merchantStockPageResponseSchema.summary`). */
+  private async summary(shopId: string): Promise<MerchantStockPageResponse["summary"]> {
+    const [productCount, active] = await Promise.all([
+      this.db.product.count({ where: { shopId } }),
+      this.db.product.findMany({ where: { shopId, isActive: true }, select: { categoryId: true, price: true, stockQuantity: true, lowStockThreshold: true } }),
+    ]);
+    return {
+      productCount,
+      activeProductCount: active.length,
+      activeAisleCount: new Set(active.map((row) => row.categoryId)).size,
+      stockValue: Math.round(active.reduce((sum, row) => sum + row.price * Math.max(0, row.stockQuantity), 0) * 100) / 100,
+      restockCount: active.filter((row) => row.stockQuantity <= row.lowStockThreshold).length,
     };
   }
 
@@ -125,6 +172,7 @@ export class MerchantStockService {
       ...(patch.promoStartsAtIso !== undefined ? { promoStartsAt: patch.promoStartsAtIso ? new Date(patch.promoStartsAtIso) : null } : {}),
       ...(patch.promoEndsAtIso !== undefined ? { promoEndsAt: patch.promoEndsAtIso ? new Date(patch.promoEndsAtIso) : null } : {}),
       ...(patch.imageUrl !== undefined ? { imageUrl: patch.imageUrl } : {}),
+      ...(patch.tag !== undefined ? { tag: patch.tag ? toProductTag(patch.tag) : null } : {}),
     };
     // Scoped by shopId too, so a product id from another shop can never be written.
     await this.db.product.updateMany({ where: { id: current.id, shopId: access.shopId }, data: data as Prisma.ProductUpdateManyMutationInput });
@@ -155,6 +203,7 @@ export class MerchantStockService {
         stockUnit: input.stockUnit,
         origin: input.origin,
         imageUrl: input.imageUrl,
+        sku: input.sku,
       },
     });
     return this.get(access, created.id);
@@ -242,8 +291,12 @@ export class MerchantStockService {
   }
 
   async listAisles(access: ShopAccess): Promise<MerchantAisleDto[]> {
-    const aisles = await this.db.shopCategory.findMany({ where: { shopId: access.shopId, variant: { not: "DEALS" } }, orderBy: { position: "asc" }, select: { slug: true, label: true } });
-    return aisles;
+    const aisles = await this.db.shopCategory.findMany({
+      where: { shopId: access.shopId, variant: { not: "DEALS" } },
+      orderBy: { position: "asc" },
+      select: { slug: true, label: true, _count: { select: { products: true } } },
+    });
+    return aisles.map(({ slug, label, _count }) => ({ slug, label, productCount: _count.products }));
   }
 
   /** Past order lines keep their snapshot (`order_items.product_id` → NULL). */

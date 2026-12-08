@@ -189,6 +189,30 @@ describe("Merchant back-office (e2e)", () => {
       expect(search.body.data.items.map((item: { slug: string }) => item.slug)).toEqual(["mangue"]);
     });
 
+    it("summarizes the catalog, filters by aisle and badge, and sorts", async () => {
+      const list = (query: string) => request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/products?${query}`).set(auth(owner)).expect(200);
+      const slugs = (response: request.Response) => response.body.data.items.map((item: { slug: string }) => item.slug);
+
+      const first = await list("filtre=actifs");
+      // mangue 2 € × 10 + papaye 3 € × 4 + goyave sold out; papaye (4 ≤ 5) and goyave (0) need restocking.
+      expect(first.body.data.summary).toEqual({ productCount: 3, activeProductCount: 3, activeAisleCount: 1, stockValue: 32, restockCount: 2 });
+
+      expect(slugs(await list("filtre=actifs&tri=urgence"))).toEqual(["goyave", "papaye", "mangue"]);
+      expect(slugs(await list("filtre=actifs&tri=prix-desc"))).toEqual(["papaye", "mangue", "goyave"]);
+      expect(slugs(await list("filtre=actifs&rayon=fruits")).sort()).toEqual(["goyave", "mangue", "papaye"]);
+      expect((await list("filtre=actifs&rayon=inconnu")).body.data.totalCount).toBe(0);
+
+      const tagged = await request(app.getHttpServer()).patch(`/api/v1/merchant/shops/${shopId}/products/${products[0].id}`).set(auth(owner)).send({ tag: "arrivage" }).expect(200);
+      expect(tagged.body.data.tag).toBe("arrivage");
+      expect(slugs(await list("filtre=actifs&tag=arrivage"))).toEqual(["mangue"]);
+      await request(app.getHttpServer()).patch(`/api/v1/merchant/shops/${shopId}/products/${products[0].id}`).set(auth(owner)).send({ tag: null }).expect(200);
+      expect((await list("filtre=actifs&tag=arrivage")).body.data.totalCount).toBe(0);
+
+      const aisles = await request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/aisles`).set(auth(member)).expect(200);
+      expect(aisles.body.data.aisles).toEqual([{ slug: "fruits", label: "Fruits", productCount: 3 }]);
+      await request(app.getHttpServer()).patch(`/api/v1/merchant/shops/${shopId}/products/${products[0].id}`).set(auth(member)).send({ tag: "frais" }).expect(403);
+    });
+
     it("updates price, promo and stock; refuses an incoherent crossed-out price", async () => {
       const updated = await request(app.getHttpServer())
         .patch(`/api/v1/merchant/shops/${shopId}/products/${products[0].id}`)
@@ -206,9 +230,11 @@ describe("Merchant back-office (e2e)", () => {
       const created = await request(app.getHttpServer())
         .post(`/api/v1/merchant/shops/${shopId}/products`)
         .set(auth(owner))
-        .send({ name: "Mangue Kent", aisleSlug: "fruits", packagingLabel: "la pièce", price: 2.2, stockQuantity: 6 })
+        .send({ name: "Mangue Kent", aisleSlug: "fruits", packagingLabel: "la pièce", price: 2.2, stockQuantity: 6, sku: "3760123456789" })
         .expect(201);
-      expect(created.body.data).toMatchObject({ slug: "mangue-kent", aisleSlug: "fruits" });
+      expect(created.body.data).toMatchObject({ slug: "mangue-kent", aisleSlug: "fruits", sku: "3760123456789" });
+      const bySku = await request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/products?filtre=actifs&q=376012`).set(auth(owner)).expect(200);
+      expect(bySku.body.data.items.map((item: { slug: string }) => item.slug)).toEqual(["mangue-kent"]);
       await request(app.getHttpServer()).delete(`/api/v1/merchant/shops/${shopId}/products/${created.body.data.id}`).set(auth(owner)).expect(200);
     });
   });
@@ -276,6 +302,132 @@ describe("Merchant back-office (e2e)", () => {
 
       const customerView = await request(app.getHttpServer()).get(`/api/v1/orders/${orderId}`).set(auth(customer)).expect(200);
       expect(customerView.body.data).toMatchObject({ status: "CANCELLED", refusalReason: "RUPTURE_STOCK", cancelledBy: "MERCHANT", canCancel: false });
+    });
+
+    describe("order screens", () => {
+      // These place a few more orders of the first product: give its units back for the catalog tests below.
+      let initialStock = 0;
+      beforeAll(async () => {
+        initialStock = (await prisma.client.product.findUniqueOrThrow({ where: { id: products[0].id } })).stockQuantity;
+        await prisma.client.product.update({ where: { id: products[0].id }, data: { stockQuantity: initialStock + 20 } });
+      });
+      afterAll(async () => {
+        await prisma.client.product.update({ where: { id: products[0].id }, data: { stockQuantity: initialStock } });
+      });
+
+      it("exposes when an order was made ready and handed over, and by whom", async () => {
+        const orderId = await placeOrder([{ product: products[0], quantity: 1 }]);
+        const base = `/api/v1/merchant/shops/${shopId}/orders/${orderId}`;
+        const fresh = await request(app.getHttpServer()).get(base).set(auth(member)).expect(200);
+        expect(fresh.body.data).toMatchObject({ readyAtIso: null, closedAtIso: null, handedOverBy: null, packingPhotoUrl: null });
+        await request(app.getHttpServer()).patch(`${base}/items/${fresh.body.data.items[0].id}`).set(auth(member)).send({ isPacked: true }).expect(200);
+        const ready = await request(app.getHttpServer()).patch(base).set(auth(member)).send({ status: "pret" }).expect(200);
+        expect(ready.body.data.readyAtIso).toEqual(expect.any(String));
+        const { pin } = await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } });
+        const done = await request(app.getHttpServer()).patch(base).set(auth(owner)).send({ status: "termine", pin }).expect(200);
+        expect(done.body.data).toMatchObject({ status: "termine", handedOverBy: "Awa", closedAtIso: expect.any(String) });
+      });
+
+      it("checks a pickup code before the handover, for one order or among the ready ones", async () => {
+        const orderId = await placeOrder([{ product: products[0], quantity: 1 }]);
+        const base = `/api/v1/merchant/shops/${shopId}/orders`;
+        const check = (body: object) => request(app.getHttpServer()).post(`${base}/pickup-check`).set(auth(member)).send(body);
+        const { pin } = await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } });
+
+        // Not ready yet: nothing to hand over.
+        expect((await check({ pin, orderId })).body.code).toBe("ORDER_NOT_READY");
+        const order = await request(app.getHttpServer()).get(`${base}/${orderId}`).set(auth(member)).expect(200);
+        await request(app.getHttpServer()).patch(`${base}/${orderId}/items/${order.body.data.items[0].id}`).set(auth(member)).send({ isPacked: true }).expect(200);
+        await request(app.getHttpServer()).patch(`${base}/${orderId}`).set(auth(member)).send({ status: "pret" }).expect(200);
+
+        const wrongPin = pin === "000000" ? "111111" : "000000";
+        const rejected = await check({ pin: wrongPin, orderId });
+        expect(rejected.status).toBe(400);
+        expect(rejected.body.code).toBe("PICKUP_CODE_INVALID");
+        expect((await check({ pin, orderId }).expect(200)).body.data).toMatchObject({ id: orderId, status: "pret" });
+        // Checking doesn't hand over.
+        expect((await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe("READY");
+
+        const found = await check({ pin });
+        if (found.status === 200) expect(found.body.data.id).toBe(orderId);
+        else expect(found.body.code).toBe("PICKUP_CODE_AMBIGUOUS"); // another ready test order drew the same code
+        await request(app.getHttpServer()).post(`/api/v1/merchant/shops/${otherShopId}/orders/pickup-check`).set(auth(stranger)).send({ pin, orderId }).expect(404);
+        await request(app.getHttpServer()).patch(`${base}/${orderId}`).set(auth(member)).send({ status: "termine", pin }).expect(200);
+      });
+
+      it("marks articles unavailable, tells the customer, and keeps the rest of the order going", async () => {
+        const orderId = await placeOrder([
+          { product: products[0], quantity: 1 },
+          { product: products[1], quantity: 1 },
+        ]);
+        const base = `/api/v1/merchant/shops/${shopId}/orders/${orderId}`;
+        const order = await request(app.getHttpServer()).get(base).set(auth(member)).expect(200);
+        const [first, second] = order.body.data.items as Array<{ id: string; name: string }>;
+
+        const everything = await request(app.getHttpServer())
+          .post(`${base}/unavailable-items`)
+          .set(auth(member))
+          .send({ itemIds: [first.id, second.id] });
+        expect(everything.status).toBe(409);
+        expect(everything.body.code).toBe("ORDER_EMPTY");
+
+        const before = await prisma.client.notification.count({ where: { userId: customer.userId } });
+        const adjusted = await request(app.getHttpServer())
+          .post(`${base}/unavailable-items`)
+          .set(auth(member))
+          .send({ itemIds: [first.id] })
+          .expect(200);
+        expect(adjusted.body.data.status).toBe("a-preparer");
+        expect(adjusted.body.data.items.find((item: { id: string }) => item.id === first.id)).toMatchObject({ isAvailable: false, isPacked: false });
+        expect(await prisma.client.notification.count({ where: { userId: customer.userId } })).toBe(before + 1);
+        const event = await prisma.client.orderEvent.findFirst({ where: { orderId, type: "ITEMS_UNAVAILABLE" } });
+        expect(event).toMatchObject({ actor: "MERCHANT", actorUserId: member.userId });
+
+        // The incident filter finds it.
+        const incidents = await request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/orders?etat=incident`).set(auth(member)).expect(200);
+        expect(incidents.body.data.orders.map((o: { id: string }) => o.id)).toContain(orderId);
+        await request(app.getHttpServer())
+          .post(`${base}/unavailable-items`)
+          .set(auth(member))
+          .send({ itemIds: [first.id] })
+          .expect(400);
+      });
+
+      it("stores, replaces and removes the photo of the packed order", async () => {
+        const orderId = await placeOrder([{ product: products[0], quantity: 1 }]);
+        const base = `/api/v1/merchant/shops/${shopId}/orders/${orderId}`;
+        const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+        await request(app.getHttpServer()).post(`${base}/packing-photo`).set(auth(member)).attach("file", Buffer.from("not an image"), "colis.png").expect(400);
+        const stored = await request(app.getHttpServer()).post(`${base}/packing-photo`).set(auth(member)).attach("file", PNG, "colis.png").expect(200);
+        expect(stored.body.data.packingPhotoUrl).toMatch(new RegExp(`^/media/public/shops/${shopId}/orders/.+\\.png$`));
+        expect(stored.body.data.packingPhotoAtIso).toEqual(expect.any(String));
+
+        const withPhoto = await request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/orders?filtre=a-preparer`).set(auth(member)).expect(200);
+        expect(withPhoto.body.data.orders.find((o: { id: string }) => o.id === orderId).packingPhotoUrl).toBe(stored.body.data.packingPhotoUrl);
+
+        const removed = await request(app.getHttpServer()).delete(`${base}/packing-photo`).set(auth(member)).expect(200);
+        expect(removed.body.data).toMatchObject({ packingPhotoUrl: null, packingPhotoAtIso: null });
+      });
+
+      it("filters by pickup slot and counts each slot", async () => {
+        const today = await placeOrder([{ product: products[0], quantity: 1 }]);
+        const later = await placeOrder([{ product: products[0], quantity: 1 }]);
+        const inTenMinutes = new Date(Date.now() + 10 * 60_000);
+        const inThreeDays = new Date(Date.now() + 3 * 24 * 3_600_000);
+        await prisma.client.order.update({ where: { id: today }, data: { pickupStartAt: inTenMinutes } });
+        await prisma.client.order.update({ where: { id: later }, data: { pickupStartAt: inThreeDays } });
+        const list = (query: string) => request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/orders?filtre=a-preparer&${query}`).set(auth(member)).expect(200);
+
+        const urgent = await list("creneau=urgent");
+        const ids = urgent.body.data.orders.map((o: { id: string }) => o.id);
+        expect(ids).toContain(today);
+        expect(ids).not.toContain(later);
+        expect(urgent.body.data.slotCounts.urgent).toBe(urgent.body.data.totalCount);
+        const all = await list("creneau=tous");
+        expect(all.body.data.slotCounts.tous).toBe(all.body.data.totalCount);
+        expect(all.body.data.orders.map((o: { id: string }) => o.id)).toEqual(expect.arrayContaining([today, later]));
+        await request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/orders?etat=nimporte`).set(auth(member)).expect(400);
+      });
     });
 
     it("can't touch another shop's order", async () => {
