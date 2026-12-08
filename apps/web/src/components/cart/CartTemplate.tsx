@@ -17,6 +17,8 @@ export interface CartTemplateProps {
   lines: CartLine[];
   onUpdateQuantity: (lineId: string, quantity: number) => void;
   onRemoveLine: (lineId: string) => void;
+  /** Checkout bounced back: this shop hasn't published the phone/address a Click & Collect order needs yet. */
+  checkoutUnavailable?: boolean;
 }
 
 /**
@@ -25,7 +27,7 @@ export interface CartTemplateProps {
  * presentational template, driven entirely by props — see `cart-view.tsx`
  * for the container that reads the real cart store.
  */
-export function CartTemplate({ storeName, lines, onUpdateQuantity, onRemoveLine }: CartTemplateProps) {
+export function CartTemplate({ storeName, lines, onUpdateQuantity, onRemoveLine, checkoutUnavailable = false }: CartTemplateProps) {
   if (lines.length === 0) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-10">
@@ -81,6 +83,12 @@ export function CartTemplate({ storeName, lines, onUpdateQuantity, onRemoveLine 
       </ul>
 
       <OrderTotals lines={totals} className="mt-4" />
+
+      {checkoutUnavailable && (
+        <p role="alert" className="mt-6 rounded-xl border border-catalog-line bg-catalog-chip px-4 py-3 text-sm text-foreground-strong">
+          {storeName ?? "Cette épicerie"} n&apos;a pas encore renseigné son téléphone de contact : le retrait Click &amp; Collect n&apos;est pas encore possible chez elle. Réessayez plus tard ou choisissez une autre épicerie.
+        </p>
+      )}
 
       <ButtonLink variant="primary-lg" href={routes.main.checkout} className="mt-6">
         Finaliser Click & Collect

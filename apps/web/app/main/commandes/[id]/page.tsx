@@ -34,12 +34,21 @@ export default async function OrderTrackingPage({ params }: PageProps) {
   // order's own creator — see apps/api's OrdersService) — nothing to
   // re-check here, `callBackend` always calls it as the current session's
   // own user, never an id supplied by the client.
-  const response = await callBackend(`/api/v1/orders/${encodeURIComponent(id)}`);
+  const orderPath = `/api/v1/orders/${encodeURIComponent(id)}`;
+  const response = await callBackend(orderPath);
   if (!response || !response.ok) {
     notFound();
   }
-  const json: { data: OrderDto } = await response.json();
-  const order = await toFullOrder(json.data);
+  let { data }: { data: OrderDto } = await response.json();
+
+  // Card payment not confirmed yet (typically: just back from the Stripe
+  // page): the backend asks Stripe directly instead of waiting for the
+  // webhook. It never trusts this page — a no-op unless Stripe says it's paid.
+  if (data.status === "AWAITING_PAYMENT" && data.paymentMethod === "ONLINE") {
+    const synced = await callBackend(`${orderPath}/payment/sync`, { method: "POST" });
+    if (synced?.ok) ({ data } = (await synced.json()) as { data: OrderDto });
+  }
+  const order = await toFullOrder(data);
 
   return <OrderTrackingView initialOrder={order} />;
 }

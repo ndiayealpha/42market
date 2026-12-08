@@ -13,11 +13,12 @@ import type { AccessTokenPayload } from "../auth/token.service.js";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
-export type ShopPermission = "profile:read" | "profile:write" | "stock:read" | "stock:write" | "orders:manage" | "team:read" | "team:manage";
+export type ShopPermission = "profile:read" | "profile:write" | "stock:read" | "stock:write" | "orders:manage" | "team:read" | "team:manage" | "payouts:manage";
 
 /** Who may do what in a shop's back-office (see `ShopMemberRole` in schema.prisma). */
 export const SHOP_PERMISSIONS: Record<ShopMemberRole, readonly ShopPermission[]> = {
-  OWNER: ["profile:read", "profile:write", "stock:read", "stock:write", "orders:manage", "team:read", "team:manage"],
+  // Payouts (Stripe account, bank details, sales dashboard): the owner only.
+  OWNER: ["profile:read", "profile:write", "stock:read", "stock:write", "orders:manage", "team:read", "team:manage", "payouts:manage"],
   MANAGER: ["profile:read", "profile:write", "stock:read", "stock:write", "orders:manage", "team:read", "team:manage"],
   MEMBER: ["profile:read", "stock:read", "orders:manage", "team:read"],
 };

@@ -8,6 +8,7 @@ export * from "./notifications.js";
 export * from "./account.js";
 export * from "./shops.js";
 export * from "./catalog.js";
+export * from "./catalog-products.js";
 export * from "./merchant.js";
 export * from "./contact.js";
 export * from "./pickup.js";

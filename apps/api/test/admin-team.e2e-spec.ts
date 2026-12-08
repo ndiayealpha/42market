@@ -164,6 +164,8 @@ describe("Admin, uploads & team (e2e)", () => {
       const row = pending.body.data.applications.find((candidate: { shop: { slug: string } }) => candidate.shop.slug === application.shopSlug);
       expectContract(adminApplicationSchema, row);
       expect(row).toMatchObject({ status: "PENDING", hasKbisFile: true, shop: { status: "PENDING", hasLocation: false } });
+      // The applicant's phone becomes the shop's counter phone (checkout needs it).
+      expect(await prisma.client.shop.findUniqueOrThrow({ where: { slug: application.shopSlug }, select: { phone: true } })).toEqual({ phone: "0612345678" });
 
       const kbis = await request(app.getHttpServer()).get(`/api/v1/admin/applications/${row.id}/kbis`).set(auth(admin)).expect(200);
       expect(kbis.headers["content-type"]).toContain("application/pdf");
@@ -235,11 +237,13 @@ describe("Admin, uploads & team (e2e)", () => {
       const created = await request(app.getHttpServer())
         .post(`/api/v1/merchant/shops/${shop.id}/products`)
         .set(auth(applicant))
-        .send({ name: "Gombos frais", aisleSlug: aisles.body.data.aisles[0].slug, packagingLabel: "500 g", price: 3.5, stockQuantity: 12, imageUrl: uploaded.body.data.url })
+        .send({ name: "Gombos frais", categorySlug: aisles.body.data.aisles[0].slug, packagingLabel: "500 g", priceCents: 350, stockQuantity: 12, imageUrl: uploaded.body.data.url })
         .expect(201);
-      expect(created.body.data).toMatchObject({ name: "Gombos frais", imageUrl: uploaded.body.data.url });
-      const cleared = await request(app.getHttpServer()).patch(`/api/v1/merchant/shops/${shop.id}/products/${created.body.data.id}`).set(auth(applicant)).send({ imageUrl: null }).expect(200);
-      expect(cleared.body.data.imageUrl).toBeNull();
+      expect(created.body.data.product).toMatchObject({ name: "Gombos frais", imageUrl: uploaded.body.data.url });
+      expect(created.body.data.catalogProduct).toMatchObject({ name: "Gombos frais", imageUrl: uploaded.body.data.url });
+      // The photo is now on the shared sheet: the shop's listing can't change it.
+      const locked = await request(app.getHttpServer()).patch(`/api/v1/merchant/shops/${shop.id}/products/${created.body.data.product.id}`).set(auth(applicant)).send({ imageUrl: null }).expect(400);
+      expect(locked.body.code).toBe("CATALOG_FIELDS_LOCKED");
     });
 
     it("invites a manager and a member, who accept with the invited account only", async () => {

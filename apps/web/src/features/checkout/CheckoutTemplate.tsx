@@ -29,7 +29,7 @@ export interface CheckoutTemplateProps {
   selectedSlotLabel: string | undefined;
   onSelectSlot: (slotId: string | undefined) => void;
   paymentMethod: PaymentMethodId;
-  /** From `GET /payments/config`: false → the card option is greyed out ("Bientôt disponible"). */
+  /** From `GET /payments/config`: false (this shop has no active Stripe account) → the card option is greyed out ("Pas encore proposé par cette épicerie"). */
   cardPaymentEnabled?: boolean;
   onChangePaymentMethod: (id: PaymentMethodId) => void;
   hasExpressPromiseToday: boolean;

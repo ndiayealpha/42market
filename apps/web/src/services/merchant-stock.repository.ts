@@ -1,5 +1,9 @@
 import type {
-  CreateMerchantStockItemInput,
+  AddCatalogProductInput,
+  CatalogListingResponse,
+  CatalogProductDto,
+  CatalogSearchResponse,
+  CreateCatalogProductInput,
   MerchantAisleDto,
   MerchantAntiGaspiSummaryDto,
   MerchantFlashAlertResponse,
@@ -37,7 +41,12 @@ export interface MerchantStockRepository {
   getPage(params: { filter: StockFilter; search?: string; cursor?: number; limit?: number } & StockListFilters): Promise<MerchantStockPage>;
   /** The shop's aisles, with how many products each holds. */
   getAisles(): Promise<MerchantAisleDto[]>;
-  createItem(input: CreateMerchantStockItemInput): Promise<MerchantStockItem>;
+  /** The global 42 Markets catalog (name, brand, barcode or reference), each result flagged when the shop already sells it. */
+  searchCatalog(params: { q: string; rayon?: string; cursor?: number; limit?: number }): Promise<CatalogSearchResponse>;
+  /** Lists an existing reference sheet in the shop at its own price/stock. */
+  addFromCatalog(input: AddCatalogProductInput): Promise<CatalogListing>;
+  /** "Produit introuvable ?" — creates the sheet (or reuses an identical one) and the shop's listing. */
+  createProduct(input: CreateCatalogProductInput): Promise<CatalogListing>;
   /** Refused by apps/api while the product is in an open order (deactivate it instead). */
   deleteItem(id: string): Promise<void>;
   getItem(id: string): Promise<MerchantStockItem | null>;
@@ -46,6 +55,16 @@ export interface MerchantStockRepository {
   /** Notifies the shop's followers about its short-dated products on sale (once per 24 h). */
   sendFlashAlert(): Promise<MerchantFlashAlertResponse>;
   updateItem(id: string, patch: Partial<MerchantStockItem>): Promise<MerchantStockItem>;
+}
+
+export interface CatalogListing {
+  product: MerchantStockItem;
+  catalogProduct: CatalogProductDto;
+  reusedExisting: boolean;
+}
+
+function toCatalogListing(dto: CatalogListingResponse): CatalogListing {
+  return { product: toStockItem(dto.product), catalogProduct: dto.catalogProduct, reusedExisting: dto.reusedExisting };
 }
 
 /** A callout only when the item really has something urgent to say — derived from its computed states, never stored. */
@@ -64,6 +83,7 @@ export function toStockItem(dto: MerchantStockItemDto): MerchantStockItem {
   return {
     id: dto.id,
     slug: dto.slug,
+    catalog: dto.catalogProductId && dto.reference ? { id: dto.catalogProductId, reference: dto.reference, brand: dto.brand ?? undefined, gtin: dto.gtin ?? undefined } : undefined,
     name: dto.name,
     image: { src: dto.imageUrl ?? undefined, alt: dto.name },
     category: dto.aisleLabel,
@@ -127,6 +147,11 @@ export function toStockPatch(current: MerchantStockItem, patch: Partial<Merchant
   }
   if ("promoStartIso" in patch) body.promoStartsAtIso = patch.promoStartIso ?? null;
   if ("promoEndIso" in patch) body.promoEndsAtIso = patch.promoEndIso ?? null;
+  // The selling price travels as integer cents (apps/api validates it there).
+  if (typeof body.price === "number") {
+    body.priceCents = Math.round(body.price * 100);
+    delete body.price;
+  }
   return body;
 }
 
@@ -147,8 +172,19 @@ export const merchantStockRepository: MerchantStockRepository = {
     return (await merchantApi<{ aisles: MerchantAisleDto[] }>("aisles")).aisles;
   },
 
-  async createItem(input) {
-    return toStockItem(await merchantApi<MerchantStockItemDto>("products", { method: "POST", body: input }));
+  async searchCatalog({ q, rayon, cursor = 0, limit }) {
+    const params = new URLSearchParams({ q: q.trim(), cursor: String(cursor) });
+    if (rayon) params.set("rayon", rayon);
+    if (limit) params.set("limit", String(limit));
+    return merchantApi<CatalogSearchResponse>(`catalog?${params.toString()}`);
+  },
+
+  async addFromCatalog(input) {
+    return toCatalogListing(await merchantApi<CatalogListingResponse>("products/from-catalog", { method: "POST", body: input }));
+  },
+
+  async createProduct(input) {
+    return toCatalogListing(await merchantApi<CatalogListingResponse>("products", { method: "POST", body: input }));
   },
 
   async deleteItem(id) {

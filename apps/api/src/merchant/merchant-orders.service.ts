@@ -20,7 +20,7 @@ import type { Order, OrderItem, OrderRefusalReason, Prisma } from "@42markets/db
 import { AppError } from "../common/app-error.js";
 import { parisDate, parisInstant } from "../common/paris-time.js";
 import { OrderNotifier } from "../notifications/order-notifier.js";
-import { PaymentsService } from "../payments/payments.service.js";
+import { type HandoverCapture, PaymentsService } from "../payments/payments.service.js";
 import { recordOrderEvent, releaseStock } from "../orders/order-lifecycle.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
@@ -378,17 +378,22 @@ export class MerchantOrdersService {
    * are recorded together.
    */
   private async captureClaimedHandover(order: OrderWithRelations, actor: { actor: "MERCHANT"; actorUserId: string }): Promise<void> {
-    let capturedCents: number | null;
+    let capture: HandoverCapture | null;
     try {
-      capturedCents = await this.payments.captureForHandover(order, amountDue(order.items));
+      capture = await this.payments.captureForHandover(order, amountDue(order.items));
     } catch (error) {
       await this.db.order.updateMany({ where: { id: order.id, status: "COMPLETED", paymentStatus: "AUTHORIZED" }, data: { status: "READY", isPaid: false } });
       throw error;
     }
     await this.db.$transaction(async (tx) => {
-      if (capturedCents !== null) {
-        await tx.order.update({ where: { id: order.id }, data: { paymentStatus: "CAPTURED", capturedAmountCents: capturedCents } });
-        await recordOrderEvent(tx, { orderId: order.id, type: "PAYMENT_CAPTURED", actor: "SYSTEM", data: { amountCents: capturedCents } });
+      if (capture !== null) {
+        await tx.order.update({ where: { id: order.id }, data: { paymentStatus: "CAPTURED", capturedAmountCents: capture.capturedCents, platformFeeCents: capture.platformFeeCents } });
+        await recordOrderEvent(tx, {
+          orderId: order.id,
+          type: "PAYMENT_CAPTURED",
+          actor: "SYSTEM",
+          data: { amountCents: capture.capturedCents, ...(capture.platformFeeCents !== null ? { platformFeeCents: capture.platformFeeCents } : {}) },
+        });
       }
       await recordOrderEvent(tx, { orderId: order.id, type: "COMPLETED", ...actor });
     });

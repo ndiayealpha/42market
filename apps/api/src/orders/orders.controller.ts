@@ -54,6 +54,14 @@ export class OrdersController {
     return { success: true, message: "OK", data: { checkoutUrl } };
   }
 
+  /** Back from the payment page: the order, confirmed if Stripe says it's paid (no-op otherwise). */
+  @Post(":id/payment/sync")
+  @HttpCode(HttpStatus.OK)
+  async syncPayment(@CurrentUser() user: AccessTokenPayload, @Param("id") id: string) {
+    const data = await this.orders.syncPayment(user.sub, id);
+    return { success: true, message: "OK", data };
+  }
+
   /** Only while the shop hasn't started preparing it (409 ORDER_NOT_CANCELLABLE otherwise); the units go back on the shelf. */
   @Post(":id/cancel")
   @HttpCode(HttpStatus.OK)

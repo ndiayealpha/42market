@@ -25,7 +25,7 @@ export const OnsiteSelected: Story = {
   args: { value: "onsite" as PaymentMethodId, onChange: () => {} },
 };
 
-/** No Stripe keys on the API: the card option is shown greyed out ("Bientôt disponible"). */
+/** The shop has no active Stripe account: the card option is shown greyed out ("Pas encore proposé par cette épicerie"). */
 export const CardComingSoon: Story = {
   args: { value: "onsite" as PaymentMethodId, cardPaymentEnabled: false, onChange: () => {} },
 };

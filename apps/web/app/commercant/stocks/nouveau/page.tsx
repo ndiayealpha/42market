@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { canEditStock } from "@/src/domain/merchant-stock";
 import { verifyMerchantSession } from "@/src/features/auth/server";
 import { MerchantProductCreateView } from "@/src/features/merchant-dashboard/MerchantProductCreateView";
 import { routes } from "@/src/lib/routing/routes";
@@ -10,6 +11,6 @@ export const metadata: Metadata = {
 };
 
 export default async function MerchantProductCreatePage() {
-  await verifyMerchantSession(routes.commercant.stockNew);
-  return <MerchantProductCreateView />;
+  const { activeShop } = await verifyMerchantSession(routes.commercant.stockNew);
+  return <MerchantProductCreateView canWrite={canEditStock(activeShop)} />;
 }

@@ -78,6 +78,23 @@ enum OrderPaymentMethod {
 
 /// Card payments only (an ONSITE order stays NONE): the card is authorized
 /// at checkout and captured at pickup for what was actually handed over.
+/// A shop's Stripe Connect account, as the back-office presents it. Derived
+/// from Stripe (capabilities + requirements), never from the client.
+enum StripeAccountStatus {
+  /// No Stripe account yet.
+  NOT_CONNECTED
+  /// Account opened, onboarding not submitted.
+  ONBOARDING_REQUIRED
+  /// Information submitted, Stripe is verifying it.
+  PENDING
+  /// Information or action required before (or to keep) receiving payments.
+  RESTRICTED
+  /// Card payments and payouts active.
+  ENABLED
+  /// Rejected or closed by Stripe.
+  DISABLED
+}
+
 enum PaymentStatus {
   NONE
   PENDING
@@ -295,42 +312,89 @@ enum ProductTag {
 /// low stock = quantity <= threshold, promo = compareAtPrice > price within
 /// the promo window, short-dated = expiresAt within 3 days, new = created
 /// within 14 days.
+/// A shop's listing ("offre"): its own price, stock and availability for one
+/// product. `name`, `description`, `packagingLabel`, `imageUrl`, `origin` and
+/// `stockUnit` are a copy of the linked `CatalogProduct`, written by the
+/// system only (the merchant can't edit them while `catalogProductId` is set);
+/// they stay here so every read path (catalog, cart, orders) is unchanged.
+/// `catalogProductId` null = a legacy listing not tied to the global catalog.
 model Product {
-  id                String       @id
-  shopId            String       @map("shop_id")
-  shop              Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  id                String          @id
+  shopId            String          @map("shop_id")
+  shop              Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  /// Restrict: a reference sheet still listed by a shop can't be deleted.
+  catalogProductId  String?         @map("catalog_product_id")
+  catalogProduct    CatalogProduct? @relation(fields: [catalogProductId], references: [id], onDelete: Restrict)
   /// Restrict: an aisle that still holds products can't be deleted.
-  categoryId        String       @map("category_id")
-  category          ShopCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId        String          @map("category_id")
+  category          ShopCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   slug              String
   name              String
-  description       String       @default("")
+  description       String          @default("")
   /// "barquette 150g", "le kilo brut"…
-  packagingLabel    String       @map("packaging_label")
+  packagingLabel    String          @map("packaging_label")
   /// Euros, same float convention as the rest of the app (orders, carts).
   price             Float
-  compareAtPrice    Float?       @map("compare_at_price")
-  imageUrl          String?      @map("image_url")
+  compareAtPrice    Float?          @map("compare_at_price")
+  imageUrl          String?         @map("image_url")
   tag               ProductTag?
   origin            String?
   sku               String?
-  isActive          Boolean      @default(true) @map("is_active")
-  stockQuantity     Int          @default(0) @map("stock_quantity")
-  stockUnit         String       @default("pièces") @map("stock_unit")
-  lowStockThreshold Int          @default(5) @map("low_stock_threshold")
-  expiresAt         DateTime?    @map("expires_at")
-  promoStartsAt     DateTime?    @map("promo_starts_at")
-  promoEndsAt       DateTime?    @map("promo_ends_at")
-  createdAt         DateTime     @default(now()) @map("created_at")
-  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at")
+  isActive          Boolean         @default(true) @map("is_active")
+  stockQuantity     Int             @default(0) @map("stock_quantity")
+  stockUnit         String          @default("pièces") @map("stock_unit")
+  lowStockThreshold Int             @default(5) @map("low_stock_threshold")
+  expiresAt         DateTime?       @map("expires_at")
+  promoStartsAt     DateTime?       @map("promo_starts_at")
+  promoEndsAt       DateTime?       @map("promo_ends_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at")
 
-  orderItems OrderItem[]
+  orderItems        OrderItem[]
   /// Recipe ingredients pointing at this product (add-to-cart from a recipe).
   recipeIngredients RecipeIngredient[]
 
   @@unique([shopId, slug])
+  /// One listing per reference sheet and shop (NULLs — legacy listings — don't collide).
+  @@unique([shopId, catalogProductId])
   @@index([categoryId])
+  @@index([catalogProductId])
   @@map("products")
+}
+
+/// The global reference sheet ("fiche produit") shared by every shop. Created
+/// by the migration backfill or by the grocer who first adds a missing product;
+/// a shop's price/stock edits never touch it.
+model CatalogProduct {
+  id              String   @id
+  /// Human reference shown to grocers ("42M-7K3QX9PA").
+  reference       String   @unique
+  /// EAN-8 / UPC-A / EAN-13 / GTIN-14, digits only, check digit verified.
+  gtin            String?  @unique
+  name            String
+  brand           String?
+  /// A `STANDARD_AISLES` slug ("fruits", "epices"…) — maps to each shop's aisle.
+  categorySlug    String   @map("category_slug")
+  subcategory     String?
+  description     String   @default("")
+  imageUrl        String?  @map("image_url")
+  /// "barquette 150g", "le kilo"…
+  packagingLabel  String   @map("packaging_label")
+  /// What the stock is counted in ("pièces", "kg"…).
+  stockUnit       String   @default("pièces") @map("stock_unit")
+  origin          String?
+  /// Lower-cased, accent-free "name brand gtin reference" — what the search matches (trigram index).
+  searchText      String   @map("search_text")
+  createdByShopId String?  @map("created_by_shop_id")
+  createdByShop   Shop?    @relation("CatalogProductCreator", fields: [createdByShopId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+
+  listings Product[]
+
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_products_search_text_trgm_idx")
+  @@index([categorySlug])
+  @@map("catalog_products")
 }
 
 model Shop {
@@ -377,14 +441,28 @@ model Shop {
   /// Extra storefront photos shown on the merchant profile.
   galleryImageUrls String[] @default([]) @map("gallery_image_urls")
 
-  members         ShopMember[]
-  invitations     ShopInvitation[]
-  categories      ShopCategory[]
-  products        Product[]
-  orders          Order[]
-  reviews         Review[]
-  contactRequests ContactRequest[]
-  application     MerchantApplication?
+  /// Stripe Connect connected account (Accounts v2, merchant configuration:
+  /// the shop is merchant of record of its card sales — direct charges).
+  stripeAccountId       String?             @unique @map("stripe_account_id")
+  /// Business status derived from Stripe's own data (see `stripeAccountSnapshot`),
+  /// recomputed on every sync — never set from the client.
+  stripeAccountStatus   StripeAccountStatus @default(NOT_CONNECTED) @map("stripe_account_status")
+  /// Last Stripe data the status was computed from: capabilities, requirement
+  /// keys (field names like "representative.dob.day" — never their values),
+  /// disabled reason. No personal data is stored.
+  stripeAccountSnapshot Json?               @map("stripe_account_snapshot")
+  stripeAccountSyncedAt DateTime?           @map("stripe_account_synced_at")
+
+  members                ShopMember[]
+  invitations            ShopInvitation[]
+  categories             ShopCategory[]
+  products               Product[]
+  /// Global reference sheets this shop created (provenance only).
+  createdCatalogProducts CatalogProduct[]     @relation("CatalogProductCreator")
+  orders                 Order[]
+  reviews                Review[]
+  contactRequests        ContactRequest[]
+  application            MerchantApplication?
 
   @@index([status])
   @@map("shops")
@@ -531,53 +609,59 @@ model Cart {
 /// checkout from the user's Cart, snapshotting line prices/labels so a later
 /// catalog change never alters an already-placed order.
 model Order {
-  id                   String              @id
-  userId               String              @map("user_id")
-  user                 User                @relation(fields: [userId], references: [id])
-  reference            String              @unique
+  id                      String              @id
+  userId                  String              @map("user_id")
+  user                    User                @relation(fields: [userId], references: [id])
+  reference               String              @unique
   /// Restrict: a shop with order history can't be hard-deleted (suspend it).
-  shopId               String              @map("shop_id")
-  shop                 Shop                @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  shopId                  String              @map("shop_id")
+  shop                    Shop                @relation(fields: [shopId], references: [id], onDelete: Restrict)
   /// Snapshot of the shop's name at checkout, like the item snapshots below.
-  storeName            String              @map("store_name")
-  status               OrderStatus         @default(PREPARING)
+  storeName               String              @map("store_name")
+  status                  OrderStatus         @default(PREPARING)
   /// Set only when the shop refuses the order (status CANCELLED).
-  refusalReason        OrderRefusalReason? @map("refusal_reason")
+  refusalReason           OrderRefusalReason? @map("refusal_reason")
   /// Free text left by the customer at checkout.
-  note                 String?
-  isExpress            Boolean             @map("is_express")
-  pickupStartAt        DateTime            @map("pickup_start_at")
-  pickupEndAt          DateTime            @map("pickup_end_at")
-  vatRatePercent       Float               @map("vat_rate_percent")
-  paymentMethod        OrderPaymentMethod  @map("payment_method")
-  isPaid               Boolean             @default(false) @map("is_paid")
-  qrToken              String              @unique @map("qr_token")
-  pin                  String
-  preparerFirstName    String?             @map("preparer_first_name")
+  note                    String?
+  isExpress               Boolean             @map("is_express")
+  pickupStartAt           DateTime            @map("pickup_start_at")
+  pickupEndAt             DateTime            @map("pickup_end_at")
+  vatRatePercent          Float               @map("vat_rate_percent")
+  paymentMethod           OrderPaymentMethod  @map("payment_method")
+  isPaid                  Boolean             @default(false) @map("is_paid")
+  qrToken                 String              @unique @map("qr_token")
+  pin                     String
+  preparerFirstName       String?             @map("preparer_first_name")
   /// When the shop started preparing (merchant "en préparation" step);
   /// null while the order is still waiting in the "à préparer" queue.
-  preparationStartedAt DateTime?           @map("preparation_started_at")
+  preparationStartedAt    DateTime?           @map("preparation_started_at")
   /// Set with status CANCELLED: the shop refused it, the customer cancelled
   /// it, or it expired uncollected (SYSTEM). Null on orders cancelled before
   /// this column existed (they were all shop refusals).
-  cancelledBy          OrderActor?         @map("cancelled_by")
-  cancelledAt          DateTime?           @map("cancelled_at")
+  cancelledBy             OrderActor?         @map("cancelled_by")
+  cancelledAt             DateTime?           @map("cancelled_at")
   /// Card payments (paymentMethod ONLINE) — see PaymentStatus.
-  paymentStatus           PaymentStatus @default(NONE) @map("payment_status")
-  stripeCheckoutSessionId String?       @unique @map("stripe_checkout_session_id")
-  stripePaymentIntentId   String?       @unique @map("stripe_payment_intent_id")
+  paymentStatus           PaymentStatus       @default(NONE) @map("payment_status")
+  stripeCheckoutSessionId String?             @unique @map("stripe_checkout_session_id")
+  stripePaymentIntentId   String?             @unique @map("stripe_payment_intent_id")
   /// Amount held on the card at checkout, in cents.
-  authorizedAmountCents   Int?          @map("authorized_amount_cents")
+  authorizedAmountCents   Int?                @map("authorized_amount_cents")
   /// Amount actually charged at pickup (available items only), in cents.
-  capturedAmountCents     Int?          @map("captured_amount_cents")
+  capturedAmountCents     Int?                @map("captured_amount_cents")
+  /// Stripe Connect: the shop's connected account the payment lives on
+  /// (direct charge), frozen at checkout. Null = on the platform account
+  /// (orders paid before Connect).
+  stripeAccountId         String?             @map("stripe_account_id")
+  /// The platform's commission kept at capture (application fee), in cents.
+  platformFeeCents        Int?                @map("platform_fee_cents")
   /// Photo of the closed bag, taken by the shop while packing (public "/media/…" URL, unguessable key) — optional proof shown at handover.
-  packingPhotoUrl         String?       @map("packing_photo_url")
-  packingPhotoAt          DateTime?     @map("packing_photo_at")
+  packingPhotoUrl         String?             @map("packing_photo_url")
+  packingPhotoAt          DateTime?           @map("packing_photo_at")
   review                  Review?
-  items                OrderItem[]
-  events               OrderEvent[]
-  createdAt            DateTime            @default(now()) @map("created_at")
-  updatedAt            DateTime            @updatedAt @map("updated_at")
+  items                   OrderItem[]
+  events                  OrderEvent[]
+  createdAt               DateTime            @default(now()) @map("created_at")
+  updatedAt               DateTime            @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([shopId, status])

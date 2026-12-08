@@ -115,6 +115,8 @@ export class ShopsService {
             street: input.address,
             postalCode: input.postalCode,
             city: input.city,
+            // The counter phone customers see (and checkout requires); editable later in Profil épicerie.
+            phone: input.phone,
             members: { create: { id: createId(), userId, role: "OWNER" } },
             categories: {
               create: STANDARD_AISLES.map((aisle, position) => ({

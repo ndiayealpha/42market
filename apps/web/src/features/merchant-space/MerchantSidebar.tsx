@@ -29,6 +29,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: "commandes", label: "Commandes", href: routes.commercant.orders, icon: { set: "shell", name: "receipt" }, count: "pendingOrders" },
   { key: "stocks", label: "Stocks", href: routes.commercant.stocks, icon: { set: "ds", name: "archive" }, count: "activeProducts" },
   { key: "avis", label: "Avis clients", href: routes.commercant.reviews, icon: { set: "ds", name: "star" } },
+  { key: "paiements", label: "Paiements", href: routes.commercant.payouts, icon: { set: "ds", name: "credit-card" } },
   { key: "equipe", label: "Équipe", href: routes.commercant.team, icon: { set: "ds", name: "user-plus" } },
   { key: "profil", label: "Profil", href: routes.commercant.profile, icon: { set: "ds", name: "user" } },
 ];

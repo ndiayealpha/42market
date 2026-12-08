@@ -74,7 +74,10 @@ export async function createTestShop(
 /** Orders reference shops with RESTRICT (history is never silently lost), so they go first. */
 export async function deleteTestShop(prisma: PrismaService, slug: string): Promise<void> {
   await prisma.client.order.deleteMany({ where: { shop: { slug } } });
+  // Global sheets the shop created outlive it (SetNull) — a test's own go too, once no other shop lists them.
+  const sheets = await prisma.client.catalogProduct.findMany({ where: { createdByShop: { slug } }, select: { id: true } });
   await prisma.client.shop.deleteMany({ where: { slug } });
+  await prisma.client.catalogProduct.deleteMany({ where: { id: { in: sheets.map((sheet) => sheet.id) }, listings: { none: {} } } });
 }
 
 /** Memberships reference users with RESTRICT — drop them before the users. */

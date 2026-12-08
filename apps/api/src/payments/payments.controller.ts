@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, HttpCode, HttpStatus, Post, type RawBodyRequest, Req, UseFilters } from "@nestjs/common";
+import { Controller, Get, Headers, HttpCode, HttpStatus, Post, Query, type RawBodyRequest, Req, UseFilters } from "@nestjs/common";
 import type { PaymentConfigResponse } from "@42markets/contracts";
 import type { Request } from "express";
 
@@ -18,10 +18,15 @@ export class PaymentsController {
     private readonly gateway: PaymentGateway
   ) {}
 
-  /** Public: whether the card option can be offered (false = shown greyed out). */
+  /**
+   * Public: whether the card option can be offered (false = shown greyed out).
+   * With `?shop=<slug>`, also requires that shop to be able to receive the
+   * money (Stripe Connect onboarding complete).
+   */
   @Get("config")
-  config(): { success: true; message: string; data: PaymentConfigResponse } {
-    return { success: true, message: "OK", data: { cardPaymentEnabled: this.payments.isCardPaymentEnabled() } };
+  async config(@Query("shop") shopSlug?: string): Promise<{ success: true; message: string; data: PaymentConfigResponse }> {
+    const cardPaymentEnabled = typeof shopSlug === "string" && shopSlug.length > 0 ? await this.payments.isCardPaymentEnabledForShop(shopSlug) : this.payments.isCardPaymentEnabled();
+    return { success: true, message: "OK", data: { cardPaymentEnabled } };
   }
 
   /**

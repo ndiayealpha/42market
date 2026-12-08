@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import {
+  centsToEuros,
+  eurosToCents,
   nextCursorOf,
-  type CreateMerchantStockItemRequest,
   type MerchantAisleDto,
   type MerchantAntiGaspiSummaryDto,
   type MerchantFlashAlertResponse,
@@ -21,13 +22,24 @@ import { AppError } from "../common/app-error.js";
 import { parisDate, parisInstant } from "../common/paris-time.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { PushService } from "../push/push.service.js";
-import { slugify } from "../shops/shops.service.js";
 import type { ShopAccess } from "./shop-access.js";
 
 /** Orders whose units are still promised to a customer. */
 const OPEN_ORDER_STATUSES = ["PREPARING", "READY"] as const;
 
-type ProductWithCategory = Product & { category: { slug: string; label: string } };
+type ProductWithCategory = Product & {
+  category: { slug: string; label: string };
+  catalogProduct: { reference: string; brand: string | null; gtin: string | null } | null;
+};
+
+/** What a listing reads besides itself: its aisle and its global sheet's identifiers. */
+const STOCK_ITEM_INCLUDE = {
+  category: { select: { slug: true, label: true } },
+  catalogProduct: { select: { reference: true, brand: true, gtin: true } },
+} as const;
+
+/** Sheet fields: copied from the global catalog on a linked listing, so the shop can't change them there. */
+const SHEET_FIELDS = ["name", "description", "packagingLabel", "imageUrl"] as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A shop alerts its followers about a flash sale at most this often. */
@@ -109,7 +121,7 @@ export class MerchantStockService {
     const [rows, totalCount, summary, ...chipCounts] = await Promise.all([
       this.db.product.findMany({
         where,
-        include: { category: { select: { slug: true, label: true } } },
+        include: STOCK_ITEM_INCLUDE,
         orderBy: STOCK_ORDER[query.tri],
         skip: query.cursor,
         take: query.limit,
@@ -151,7 +163,16 @@ export class MerchantStockService {
 
   async update(access: ShopAccess, productId: string, patch: UpdateMerchantStockItemRequest): Promise<MerchantStockItemDto> {
     const current = await this.findOwned(access.shopId, productId);
-    const price = patch.price ?? current.price;
+    if (current.catalogProductId) {
+      const changed = SHEET_FIELDS.filter((field) => patch[field] !== undefined && patch[field] !== current[field]);
+      if (changed.length > 0) {
+        const message = "Fiche produit partagée du catalogue 42 Markets : seuls le prix, le stock et la disponibilité sont modifiables.";
+        throw AppError.badRequest("CATALOG_FIELDS_LOCKED", message, changed.map((field) => ({ field, message })));
+      }
+    }
+    // Integer cents in, the app's 2-decimal euros stored.
+    const newPrice = patch.priceCents !== undefined ? centsToEuros(patch.priceCents) : patch.price !== undefined ? centsToEuros(eurosToCents(patch.price)) : undefined;
+    const price = newPrice ?? current.price;
     const compareAtPrice = patch.compareAtPrice !== undefined ? patch.compareAtPrice : current.compareAtPrice;
     if (compareAtPrice != null && compareAtPrice <= price) {
       throw AppError.badRequest("INVALID_PROMO_PRICE", "Le prix barré doit être supérieur au prix de vente.", [
@@ -163,7 +184,7 @@ export class MerchantStockService {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.description !== undefined ? { description: patch.description } : {}),
       ...(patch.packagingLabel !== undefined ? { packagingLabel: patch.packagingLabel } : {}),
-      ...(patch.price !== undefined ? { price: patch.price } : {}),
+      ...(newPrice !== undefined ? { price: newPrice } : {}),
       ...(patch.compareAtPrice !== undefined ? { compareAtPrice: patch.compareAtPrice } : {}),
       ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
       ...(patch.stockQuantity !== undefined ? { stockQuantity: patch.stockQuantity } : {}),
@@ -177,36 +198,6 @@ export class MerchantStockService {
     // Scoped by shopId too, so a product id from another shop can never be written.
     await this.db.product.updateMany({ where: { id: current.id, shopId: access.shopId }, data: data as Prisma.ProductUpdateManyMutationInput });
     return this.get(access, productId);
-  }
-
-  async create(access: ShopAccess, input: CreateMerchantStockItemRequest): Promise<MerchantStockItemDto> {
-    const category = await this.db.shopCategory.findUnique({ where: { shopId_slug: { shopId: access.shopId, slug: input.aisleSlug } } });
-    if (!category || category.variant === "DEALS") {
-      throw AppError.badRequest("UNKNOWN_AISLE", "Rayon inconnu.", [{ field: "aisleSlug", message: "Rayon inconnu." }]);
-    }
-    const base = slugify(input.name) || "produit";
-    const taken = new Set((await this.db.product.findMany({ where: { shopId: access.shopId, slug: { startsWith: base } }, select: { slug: true } })).map((row) => row.slug));
-    let slug = base;
-    for (let suffix = 2; taken.has(slug); suffix += 1) slug = `${base}-${suffix}`;
-
-    const created = await this.db.product.create({
-      data: {
-        id: createId(),
-        shopId: access.shopId,
-        categoryId: category.id,
-        slug,
-        name: input.name,
-        description: input.description,
-        packagingLabel: input.packagingLabel,
-        price: input.price,
-        stockQuantity: input.stockQuantity,
-        stockUnit: input.stockUnit,
-        origin: input.origin,
-        imageUrl: input.imageUrl,
-        sku: input.sku,
-      },
-    });
-    return this.get(access, created.id);
   }
 
   /** The "Date courte" banner's figures — see `merchantAntiGaspiSummarySchema`. */
@@ -299,7 +290,11 @@ export class MerchantStockService {
     return aisles.map(({ slug, label, _count }) => ({ slug, label, productCount: _count.products }));
   }
 
-  /** Past order lines keep their snapshot (`order_items.product_id` → NULL). */
+  /**
+   * Removes the shop's listing only — the global sheet stays for the other
+   * shops (and for this one to list again). Past order lines keep their
+   * snapshot (`order_items.product_id` → NULL).
+   */
   async remove(access: ShopAccess, productId: string): Promise<void> {
     const product = await this.findOwned(access.shopId, productId);
     const openLines = await this.db.orderItem.count({ where: { productId: product.id, order: { status: { in: [...OPEN_ORDER_STATUSES] } } } });
@@ -310,7 +305,7 @@ export class MerchantStockService {
   }
 
   private async findOwned(shopId: string, productId: string): Promise<ProductWithCategory> {
-    const row = await this.db.product.findFirst({ where: { id: productId, shopId }, include: { category: { select: { slug: true, label: true } } } });
+    const row = await this.db.product.findFirst({ where: { id: productId, shopId }, include: STOCK_ITEM_INCLUDE });
     if (!row) throw AppError.notFound("PRODUCT_NOT_FOUND", "Produit introuvable.");
     return row;
   }
@@ -330,6 +325,10 @@ export function toStockItemDto(row: ProductWithCategory, allocatedQuantity: numb
   return {
     id: row.id,
     slug: row.slug,
+    catalogProductId: row.catalogProductId,
+    reference: row.catalogProduct?.reference ?? null,
+    brand: row.catalogProduct?.brand ?? null,
+    gtin: row.catalogProduct?.gtin ?? null,
     name: row.name,
     imageUrl: row.imageUrl,
     aisleSlug: row.category.slug,
@@ -339,6 +338,7 @@ export function toStockItemDto(row: ProductWithCategory, allocatedQuantity: numb
     sku: row.sku,
     packagingLabel: row.packagingLabel,
     price: row.price,
+    priceCents: eurosToCents(row.price),
     compareAtPrice: row.compareAtPrice,
     tag: toTagDto(row.tag),
     isActive: row.isActive,

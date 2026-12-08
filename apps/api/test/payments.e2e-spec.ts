@@ -7,23 +7,75 @@ import { AppModule } from "../src/app.module.js";
 import { MailerService } from "../src/auth/mailer.service.js";
 import { OrderLifecycleService } from "../src/orders/order-lifecycle.js";
 import { PaymentsService } from "../src/payments/payments.service.js";
-import { type CheckoutSessionInput, PaymentGateway, type PaymentWebhookEvent, parseStripeWebhook } from "../src/payments/payment-gateway.js";
+import { type CheckoutSessionInput, type ConnectedAccountInput, type ConnectedAccountSnapshot, PaymentGateway, type PaymentWebhookEvent, parseStripeWebhook } from "../src/payments/payment-gateway.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { registerAndLogin, type SentEmail } from "./helpers/auth-test-helper.js";
 import { createTestShop, deleteTestShop, deleteTestUsers, type FixtureProduct, validPickupSlot } from "./helpers/shop-fixture.js";
 
 const SHOP = "e2e-payments-shop";
+const OTHER_SHOP = "e2e-payments-shop-b";
 const WEBHOOK_SECRET = "whsec_test_e2e_payments";
+/** The Connect endpoint's own secret: events from connected accounts (direct charges, account.updated). */
+const CONNECT_WEBHOOK_SECRET = "whsec_test_e2e_connect";
+
+/** Stripe's view of a shop account, per scenario. */
+const ACCOUNT_STATES = {
+  onboarding: snapshot({ detailsSubmitted: false, currentlyDue: ["business_type", "external_account", "representative.dob.day"] }),
+  restricted: snapshot({
+    detailsSubmitted: true,
+    pastDue: [
+      "business_type",
+      "business_profile.mcc",
+      "business_profile.product_description",
+      "business_profile.support_phone",
+      "business_profile.url",
+      "representative.address.city",
+      "representative.dob.day",
+      "representative.dob.month",
+      "representative.email",
+      "representative.first_name",
+      "representative.phone",
+    ],
+    disabledReason: "requirements.past_due",
+  }),
+  pending: snapshot({ detailsSubmitted: true, pendingVerification: ["representative.verification.document"], cardPayments: "pending" }),
+  enabled: snapshot({ detailsSubmitted: true, cardPayments: "active", transfers: "active", chargesEnabled: true, payoutsEnabled: true }),
+} satisfies Record<string, ConnectedAccountSnapshot>;
+
+function snapshot(partial: {
+  detailsSubmitted: boolean;
+  currentlyDue?: string[];
+  pastDue?: string[];
+  pendingVerification?: string[];
+  disabledReason?: string;
+  cardPayments?: ConnectedAccountSnapshot["capabilities"]["cardPayments"];
+  transfers?: ConnectedAccountSnapshot["capabilities"]["transfers"];
+  chargesEnabled?: boolean;
+  payoutsEnabled?: boolean;
+}): ConnectedAccountSnapshot {
+  return {
+    detailsSubmitted: partial.detailsSubmitted,
+    chargesEnabled: partial.chargesEnabled ?? false,
+    payoutsEnabled: partial.payoutsEnabled ?? false,
+    capabilities: { cardPayments: partial.cardPayments ?? "inactive", transfers: partial.transfers ?? "inactive" },
+    requirements: { currentlyDue: partial.currentlyDue ?? partial.pastDue ?? [], pastDue: partial.pastDue ?? [], pendingVerification: partial.pendingVerification ?? [], eventuallyDue: [] },
+    disabledReason: partial.disabledReason ?? null,
+  };
+}
 
 /** Stripe never called: every provider call is recorded; signatures are still checked for real (offline). */
 class FakeGateway extends PaymentGateway {
   enabled = true;
   sessions: CheckoutSessionInput[] = [];
-  captures: Array<{ paymentIntentId: string; amountCents: number }> = [];
+  captures: Array<{ paymentIntentId: string; accountId: string | null; amountCents: number; applicationFeeCents: number | null }> = [];
   cancels: string[] = [];
   expiredSessions: string[] = [];
   failCapture = false;
   failCheckout = false;
+  /** Accounts opened, onboarding links issued, and what Stripe currently says about each account. */
+  accounts: ConnectedAccountInput[] = [];
+  onboardingLinks: string[] = [];
+  accountStates = new Map<string, ConnectedAccountSnapshot>();
   isEnabled() {
     return this.enabled;
   }
@@ -35,21 +87,41 @@ class FakeGateway extends PaymentGateway {
   async getOpenCheckoutUrl(sessionId: string) {
     return this.expiredSessions.includes(sessionId) ? null : `https://checkout.stripe.test/${sessionId}`;
   }
+  /** Pages the customer paid on (session id → payment), as Stripe would report them. */
+  completedSessions = new Map<string, string>();
+  async getCompletedCheckoutPayment(sessionId: string) {
+    return this.completedSessions.get(sessionId) ?? null;
+  }
   async expireCheckoutSession(sessionId: string) {
     this.expiredSessions.push(sessionId);
   }
   async isAuthorized() {
     return true;
   }
-  async capture(paymentIntentId: string, amountCents: number) {
+  async capture(paymentIntentId: string, accountId: string | null, amountCents: number, applicationFeeCents: number | null) {
     if (this.failCapture) throw new Error("card declined");
-    this.captures.push({ paymentIntentId, amountCents });
+    this.captures.push({ paymentIntentId, accountId, amountCents, applicationFeeCents });
   }
   async cancel(paymentIntentId: string) {
     this.cancels.push(paymentIntentId);
   }
+  async createConnectedAccount(input: ConnectedAccountInput) {
+    this.accounts.push(input);
+    const id = `acct_${input.shopId}`;
+    if (!this.accountStates.has(id)) this.accountStates.set(id, ACCOUNT_STATES.onboarding);
+    return id;
+  }
+  async createOnboardingLink(accountId: string, urls: { refreshUrl: string; returnUrl: string }) {
+    this.onboardingLinks.push(accountId);
+    return `https://connect.stripe.test/setup/${accountId}/${this.onboardingLinks.length}?return=${encodeURIComponent(urls.returnUrl)}`;
+  }
+  async getConnectedAccount(accountId: string) {
+    const state = this.accountStates.get(accountId);
+    if (!state) throw new Error(`No such account: ${accountId}`);
+    return state;
+  }
   constructWebhookEvent(rawBody: Buffer, signature: string): PaymentWebhookEvent {
-    return parseStripeWebhook(rawBody, signature, WEBHOOK_SECRET);
+    return parseStripeWebhook(rawBody, signature, [WEBHOOK_SECRET, CONNECT_WEBHOOK_SECRET]);
   }
 }
 
@@ -85,9 +157,9 @@ describe("Card payments (e2e)", () => {
       });
   }
 
-  function webhook(type: string, object: Record<string, unknown>, id = `evt_test_${++eventCounter}`) {
+  function webhook(type: string, object: Record<string, unknown>, id = `evt_test_${++eventCounter}`, secret = WEBHOOK_SECRET) {
     const payload = JSON.stringify({ id, object: "event", type, data: { object } });
-    const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: WEBHOOK_SECRET });
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret });
     return request(app.getHttpServer()).post("/api/v1/payments/stripe/webhook").set("Content-Type", "application/json").set("Stripe-Signature", signature).send(payload);
   }
 
@@ -138,10 +210,14 @@ describe("Card payments (e2e)", () => {
         { slug: "papaye", price: 3.5, stockQuantity: 100 },
       ],
     }));
+    // The shop has finished its Stripe onboarding: card orders are paid to its account.
+    await prisma.client.shop.update({ where: { id: shopId }, data: { stripeAccountId: `acct_${shopId}`, stripeAccountStatus: "ENABLED" } });
+    gateway.accountStates.set(`acct_${shopId}`, ACCOUNT_STATES.enabled);
   });
 
   afterAll(async () => {
     await deleteTestShop(prisma, SHOP);
+    await deleteTestShop(prisma, OTHER_SHOP);
     await deleteTestUsers(prisma, Object.values(emails));
     await app.close();
   });
@@ -166,7 +242,7 @@ describe("Card payments (e2e)", () => {
     const placed = await placeCardOrder([{ product: products[0], quantity: 2 }, { product: products[1], quantity: 1 }]).expect(201);
     const orderId: string = placed.body.data.id;
     expect(placed.body.data).toMatchObject({ status: "AWAITING_PAYMENT", paymentMethod: "ONLINE", paymentStatus: "PENDING", authorizedAmount: 7.5, checkoutUrl: `https://checkout.stripe.test/${orderId}` });
-    expect(gateway.sessions.at(-1)).toMatchObject({ orderId, amountCents: 750, customerEmail: emails.customer });
+    expect(gateway.sessions.at(-1)).toMatchObject({ orderId, amountCents: 750, customerEmail: emails.customer, accountId: `acct_${shopId}` });
     expect(await stockOf(products[0])).toBe(before - 2);
 
     // Invisible to the shop, and the shop isn't e-mailed yet.
@@ -183,6 +259,29 @@ describe("Card payments (e2e)", () => {
     const board = await request(app.getHttpServer()).get(merchant(`/orders/${orderId}`)).set(auth(owner)).expect(200);
     expect(board.body.data).toMatchObject({ status: "a-preparer", paymentMethod: "ONLINE", paymentStatus: "AUTHORIZED" });
     expect(shopEmails.filter((mail) => mail.to === emails.owner && mail.subject.includes(`Nouvelle commande ${placed.body.data.reference}`))).toHaveLength(1);
+  });
+
+  it("confirms a paid order when the customer is back from the payment page, without waiting for the webhook", async () => {
+    const placed = await placeCardOrder([{ product: products[0], quantity: 1 }]).expect(201);
+    const orderId: string = placed.body.data.id;
+    const sync = () => request(app.getHttpServer()).post(`/api/v1/orders/${orderId}/payment/sync`);
+
+    // Not paid yet (back via "cancel", or the URL typed by hand): nothing changes.
+    const unpaid = await sync().set(auth(customer)).expect(200);
+    expect(unpaid.body.data).toMatchObject({ status: "AWAITING_PAYMENT", paymentStatus: "PENDING" });
+
+    gateway.completedSessions.set(`cs_test_${orderId}`, `pi_${orderId}`);
+    // Only the order's own customer.
+    await sync().set(auth(owner)).expect(404);
+    const paid = await sync().set(auth(customer)).expect(200);
+    expect(paid.body.data).toMatchObject({ status: "PREPARING", paymentStatus: "AUTHORIZED" });
+    await request(app.getHttpServer()).get(merchant(`/orders/${orderId}`)).set(auth(owner)).expect(200);
+
+    // The webhook arriving afterwards (and a second return) changes nothing: the shop is told once.
+    await authorize(orderId);
+    await sync().set(auth(customer)).expect(200);
+    expect(shopEmails.filter((mail) => mail.subject.includes(`Nouvelle commande ${placed.body.data.reference}`))).toHaveLength(1);
+    expect(gateway.cancels).not.toContain(`pi_${orderId}`);
   });
 
   it("rejects a forged webhook and processes a replayed event once", async () => {
@@ -215,7 +314,9 @@ describe("Card payments (e2e)", () => {
     const { pin } = await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } });
     await request(app.getHttpServer()).patch(merchant(`/orders/${orderId}`)).set(auth(owner)).send({ status: "termine", pin }).expect(200);
 
-    expect(gateway.captures.at(-1)).toEqual({ paymentIntentId: `pi_${orderId}`, amountCents: 400 });
+    // 1 % commission on what was actually charged; the rest goes to the shop's account.
+    expect(gateway.captures.at(-1)).toEqual({ paymentIntentId: `pi_${orderId}`, accountId: `acct_${shopId}`, amountCents: 400, applicationFeeCents: 4 });
+    expect((await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } })).platformFeeCents).toBe(4);
     const view = await request(app.getHttpServer()).get(`/api/v1/orders/${orderId}`).set(auth(customer)).expect(200);
     expect(view.body.data).toMatchObject({ status: "COMPLETED", isPaid: true, paymentStatus: "CAPTURED", authorizedAmount: 7.5, capturedAmount: 4 });
   });
@@ -307,7 +408,7 @@ describe("Card payments (e2e)", () => {
 
     await request(app.getHttpServer()).patch(merchant(`/orders/${orderId}`)).set(auth(owner)).send({ status: "termine", pin }).expect(200);
     const done = await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } });
-    expect([done.status, done.isPaid, done.paymentStatus, done.capturedAmountCents]).toEqual(["COMPLETED", true, "CAPTURED", 200]);
+    expect([done.status, done.isPaid, done.paymentStatus, done.capturedAmountCents, done.platformFeeCents]).toEqual(["COMPLETED", true, "CAPTURED", 200, 2]);
     expect(await prisma.client.orderEvent.count({ where: { orderId, type: { in: ["COMPLETED", "PAYMENT_CAPTURED"] } } })).toBe(2);
   });
 
@@ -339,5 +440,148 @@ describe("Card payments (e2e)", () => {
     const tooFar = await placeCardOrder([{ product: products[0], quantity: 1 }], { kind: "window", startIso: start.toISOString(), endIso: new Date(start.getTime() + 3_600_000).toISOString() });
     expect(tooFar.status).toBe(400);
     expect(tooFar.body.code).toBe("ONLINE_PAYMENT_TOO_FAR");
+  });
+
+  it("charges a card order paid before Connect on the platform account, without commission", async () => {
+    const orderId: string = (await placeCardOrder([{ product: products[0], quantity: 1 }]).expect(201)).body.data.id;
+    await authorize(orderId);
+    await prisma.client.order.update({ where: { id: orderId }, data: { stripeAccountId: null } });
+    await markReady(orderId);
+    const { pin } = await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } });
+    await request(app.getHttpServer()).patch(merchant(`/orders/${orderId}`)).set(auth(owner)).send({ status: "termine", pin }).expect(200);
+    expect(gateway.captures.at(-1)).toEqual({ paymentIntentId: `pi_${orderId}`, accountId: null, amountCents: 200, applicationFeeCents: null });
+  });
+
+  it("refuses card payment when the shop's Stripe account can't take payments, re-checked at checkout", async () => {
+    const config = async (slug: string) => (await request(app.getHttpServer()).get(`/api/v1/payments/config?shop=${slug}`).expect(200)).body.data;
+    expect(await config(SHOP)).toEqual({ cardPaymentEnabled: true });
+
+    // Stripe paused the account (missing information past due): the stored status says ENABLED, Stripe doesn't.
+    gateway.accountStates.set(`acct_${shopId}`, ACCOUNT_STATES.restricted);
+    try {
+      const sessionsBefore = gateway.sessions.length;
+      const refused = await placeCardOrder([{ product: products[0], quantity: 1 }]);
+      expect(refused.status).toBe(400);
+      expect(refused.body.code).toBe("SHOP_CARD_PAYMENT_UNAVAILABLE");
+      expect(gateway.sessions.length).toBe(sessionsBefore);
+      // The live check stored what Stripe said: the checkout page stops offering the card.
+      expect((await prisma.client.shop.findUniqueOrThrow({ where: { id: shopId } })).stripeAccountStatus).toBe("RESTRICTED");
+      expect(await config(SHOP)).toEqual({ cardPaymentEnabled: false });
+    } finally {
+      gateway.accountStates.set(`acct_${shopId}`, ACCOUNT_STATES.enabled);
+      await prisma.client.shop.update({ where: { id: shopId }, data: { stripeAccountStatus: "ENABLED" } });
+    }
+  });
+
+  describe("Stripe Connect onboarding", () => {
+    let otherShopId: string;
+    const other = (path: string) => `/api/v1/merchant/shops/${otherShopId}${path}`;
+    const payouts = async (user = owner) => (await request(app.getHttpServer()).get(other("/payouts")).set(auth(user)).expect(200)).body.data;
+
+    beforeAll(async () => {
+      ({ shopId: otherShopId } = await createTestShop(prisma, {
+        slug: OTHER_SHOP,
+        members: [
+          { userId: owner.userId, role: "OWNER" },
+          { userId: customer.userId, role: "MEMBER" },
+        ],
+        products: [{ slug: "goyave", price: 1, stockQuantity: 10 }],
+      }));
+    });
+
+    it("starts NOT_CONNECTED, with card payment off for the shop", async () => {
+      expect(await payouts()).toMatchObject({ cardPaymentEnabled: true, status: "NOT_CONNECTED", commissionPercent: 1, canManage: true, capabilities: null });
+      expect((await request(app.getHttpServer()).get(`/api/v1/payments/config?shop=${OTHER_SHOP}`).expect(200)).body.data).toEqual({ cardPaymentEnabled: false });
+    });
+
+    it("lets only the owner open the account; team members see the status; strangers see nothing", async () => {
+      expect((await payouts(customer)).canManage).toBe(false);
+      await request(app.getHttpServer()).post(other("/payouts/onboarding-link")).set(auth(customer)).expect(403);
+      // A member of another shop can't reach this one's account (nor its existence).
+      await request(app.getHttpServer()).get(merchant("/payouts")).set(auth(customer)).expect(404);
+      await request(app.getHttpServer()).post(merchant("/payouts/onboarding-link")).set(auth(customer)).expect(404);
+      await request(app.getHttpServer()).post(merchant("/payouts/sync")).set(auth(customer)).expect(404);
+      expect(gateway.accounts.some((account) => account.shopId === otherShopId)).toBe(false);
+    });
+
+    it("opens exactly one Stripe account per shop, even on concurrent clicks, and issues a fresh link each time", async () => {
+      const [first, second] = await Promise.all([
+        request(app.getHttpServer()).post(other("/payouts/onboarding-link")).set(auth(owner)),
+        request(app.getHttpServer()).post(other("/payouts/onboarding-link")).set(auth(owner)),
+      ]);
+      expect([first.status, second.status]).toEqual([200, 200]);
+      const shop = await prisma.client.shop.findUniqueOrThrow({ where: { id: otherShopId } });
+      expect(shop.stripeAccountId).toBe(`acct_${otherShopId}`);
+      expect(shop.stripeAccountStatus).toBe("ONBOARDING_REQUIRED");
+      // Owner's e-mail as Stripe contact; the request is idempotent per shop on Stripe's side.
+      expect(new Set(gateway.accounts.filter((account) => account.shopId === otherShopId).map((account) => account.contactEmail))).toEqual(new Set([emails.owner]));
+      expect(first.body.data.url).not.toBe(second.body.data.url);
+
+      // Resuming an interrupted onboarding: same account, a new single-use link.
+      const accountsBefore = gateway.accounts.length;
+      const resumed = await request(app.getHttpServer()).post(other("/payouts/onboarding-link")).set(auth(owner)).expect(200);
+      expect(resumed.body.data.url).toContain(`acct_${otherShopId}`);
+      expect(gateway.accounts.length).toBe(accountsBefore);
+    });
+
+    it("never trusts the return from Stripe: the status only changes when Stripe says so", async () => {
+      // The merchant comes back from the onboarding page without finishing: still ONBOARDING_REQUIRED.
+      const synced = await request(app.getHttpServer()).post(other("/payouts/sync")).set(auth(owner)).expect(200);
+      expect(synced.body.data.status).toBe("ONBOARDING_REQUIRED");
+      expect(synced.body.data.requirements.currentlyDue.map((entry: { label: string }) => entry.label)).toEqual([
+        "Type d'entreprise",
+        "Compte bancaire (IBAN) pour les virements",
+        "Date de naissance du représentant légal",
+      ]);
+    });
+
+    it("follows account.updated: restricted with the missing information, then pending, then enabled", async () => {
+      const accountUpdated = (secret = CONNECT_WEBHOOK_SECRET, id?: string) => webhook("account.updated", { id: `acct_${otherShopId}`, object: "account" }, id, secret);
+
+      gateway.accountStates.set(`acct_${otherShopId}`, ACCOUNT_STATES.restricted);
+      // A forged event is rejected and changes nothing.
+      await accountUpdated("whsec_forged").expect(400);
+      expect((await payouts()).status).toBe("ONBOARDING_REQUIRED");
+
+      await accountUpdated().expect(200);
+      const restricted = await payouts();
+      expect(restricted.status).toBe("RESTRICTED");
+      expect(restricted.capabilities).toEqual({ cardPayments: "inactive", transfers: "inactive", payouts: false });
+      expect(restricted.disabledReason).toBe("Des informations demandées par Stripe n'ont pas été fournies à temps.");
+      expect(restricted.requirements.pastDue.map((entry: { label: string }) => entry.label)).toEqual([
+        "Type d'entreprise",
+        "Secteur d'activité",
+        "Description de l'activité",
+        "Téléphone du service client",
+        "Site web de l'entreprise",
+        "Adresse du représentant légal",
+        "Date de naissance du représentant légal",
+        "E-mail du représentant légal",
+        "Nom du représentant légal",
+        "Téléphone du représentant légal",
+      ]);
+      // Only requirement KEYS are stored, never personal values.
+      expect(JSON.stringify((await prisma.client.shop.findUniqueOrThrow({ where: { id: otherShopId } })).stripeAccountSnapshot)).not.toMatch(/@|\d{4}-\d{2}-\d{2}/);
+
+      // Manual sync ("Actualiser le statut") while Stripe verifies.
+      gateway.accountStates.set(`acct_${otherShopId}`, ACCOUNT_STATES.pending);
+      expect((await request(app.getHttpServer()).post(other("/payouts/sync")).set(auth(customer)).expect(200)).body.data.status).toBe("PENDING");
+      expect((await request(app.getHttpServer()).get(`/api/v1/payments/config?shop=${OTHER_SHOP}`).expect(200)).body.data).toEqual({ cardPaymentEnabled: false });
+
+      // Verified: card payments + payouts active → ENABLED, card payment offered. The same event replayed is a no-op.
+      gateway.accountStates.set(`acct_${otherShopId}`, ACCOUNT_STATES.enabled);
+      const enabledEventId = `evt_account_enabled_${Date.now()}`;
+      await accountUpdated(CONNECT_WEBHOOK_SECRET, enabledEventId).expect(200);
+      expect((await payouts()).status).toBe("ENABLED");
+      expect((await request(app.getHttpServer()).get(`/api/v1/payments/config?shop=${OTHER_SHOP}`).expect(200)).body.data).toEqual({ cardPaymentEnabled: true });
+      gateway.accountStates.set(`acct_${otherShopId}`, ACCOUNT_STATES.restricted);
+      await accountUpdated(CONNECT_WEBHOOK_SECRET, enabledEventId).expect(200);
+      expect((await payouts()).status).toBe("ENABLED");
+      gateway.accountStates.set(`acct_${otherShopId}`, ACCOUNT_STATES.enabled);
+    });
+
+    it("ignores account.updated for an account that belongs to no shop", async () => {
+      await webhook("account.updated", { id: "acct_unknown", object: "account" }, undefined, CONNECT_WEBHOOK_SECRET).expect(200);
+    });
   });
 });

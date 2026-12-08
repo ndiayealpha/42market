@@ -45,7 +45,7 @@ export function PaymentMethodSelector({ storeName, cardPaymentEnabled = false, v
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-foreground-strong">{config.label}</span>
-                  <span className="text-xs font-semibold text-muted-foreground">{isDisabled ? "Bientôt disponible" : config.mention}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{isDisabled ? "Pas encore proposé par cette épicerie" : config.mention}</span>
                 </span>
                 <span className="block text-xs text-muted-foreground">{config.description(storeName)}</span>
               </span>

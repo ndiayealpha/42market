@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { CreateMerchantStockItemInput } from "@42markets/contracts";
+import type { AddCatalogProductInput, CreateCatalogProductInput } from "@42markets/contracts";
 
 import type { StockFilter } from "@/src/domain/merchant-stock";
 import { merchantStockRepository, type StockListFilters } from "@/src/services/merchant-stock.repository";
@@ -82,11 +82,46 @@ export function useMerchantAisles(options: { enabled?: boolean } = {}) {
   return { aisles: query.data ?? [], isLoading: query.isPending && (options.enabled ?? true), isError: query.isError };
 }
 
-export function useCreateMerchantStockItem() {
+/**
+ * The global catalog search behind "Ajouter des produits", paged by
+ * apps/api. Pass an already-debounced query. Results share the
+ * "merchant-stock" key so adding a product refreshes their "déjà ajouté" flag.
+ */
+export function useCatalogSearch(q: string, options: { rayon?: string; limit?: number } = {}) {
+  const query = useInfiniteQuery({
+    queryKey: ["merchant-stock", "catalog", q.trim(), options.rayon ?? null, options.limit ?? null],
+    queryFn: ({ pageParam }) => merchantStockRepository.searchCatalog({ q, rayon: options.rayon, cursor: pageParam, limit: options.limit }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    placeholderData: (previous) => previous,
+  });
+  return {
+    items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    totalCount: query.data?.pages[0]?.totalCount ?? 0,
+    isLoading: query.isPending,
+    /** A new query is loading while the previous results are still shown. */
+    isFetching: query.isFetching && !query.isFetchingNextPage,
+    isError: query.isError,
+    hasMore: Boolean(query.hasNextPage),
+    isLoadingMore: query.isFetchingNextPage,
+    loadMore: () => query.fetchNextPage(),
+    refetch: query.refetch,
+  };
+}
+
+export function useAddFromCatalog() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateMerchantStockItemInput) => merchantStockRepository.createItem(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["merchant-stock"] }),
+    mutationFn: (input: AddCatalogProductInput) => merchantStockRepository.addFromCatalog(input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["merchant-stock"] }),
+  });
+}
+
+export function useCreateCatalogProduct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCatalogProductInput) => merchantStockRepository.createProduct(input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["merchant-stock"] }),
   });
 }
 

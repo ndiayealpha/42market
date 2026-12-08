@@ -17,6 +17,8 @@ export interface MerchantStockOptionsSheetProps {
   onClose: () => void;
   canWrite: boolean;
   onAdjust: (item: MerchantStockItem) => void;
+  /** "Modifier le prix" — the shop's selling price only. */
+  onEditPrice: (item: MerchantStockItem) => void;
   onToggleActive: (item: MerchantStockItem) => void;
   onDelete: (item: MerchantStockItem) => void;
   isDeleting: boolean;
@@ -78,7 +80,7 @@ function OptionRow({ icon, title, description, badge, tone = "plain", href, onCl
 }
 
 /** The Figma "Options produit" (⋮) overlay — every action below goes to a real screen or a real API call. */
-export function MerchantStockOptionsSheet({ item, onClose, canWrite, onAdjust, onToggleActive, onDelete, isDeleting, promoHref }: MerchantStockOptionsSheetProps) {
+export function MerchantStockOptionsSheet({ item, onClose, canWrite, onAdjust, onEditPrice, onToggleActive, onDelete, isDeleting, promoHref }: MerchantStockOptionsSheetProps) {
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   if (!item) return null;
   const state = stockState(item);
@@ -105,6 +107,7 @@ export function MerchantStockOptionsSheet({ item, onClose, canWrite, onAdjust, o
                 {state.label}
               </StockPill>
               {item.sku && <span className="text-xs text-ink-muted">Réf : #{item.sku}</span>}
+              {item.catalog && <span className="text-xs text-ink-muted">{item.catalog.gtin ? `EAN ${item.catalog.gtin}` : item.catalog.reference}</span>}
             </div>
           </div>
         </div>
@@ -116,6 +119,7 @@ export function MerchantStockOptionsSheet({ item, onClose, canWrite, onAdjust, o
             Lecture seule : votre rôle dans cette épicerie ne permet pas de modifier le stock.
           </p>
         )}
+        <OptionRow icon={<MerchantStockIcon name="pencil" size={18} />} title="Modifier le prix" description={`Prix de vente actuel : ${formatPrice(item.price)}`} onClick={() => onEditPrice(item)} disabled={!canWrite} />
         <OptionRow icon={<MerchantStockIcon name="plus-minus" size={18} />} title="Ajuster le stock manuellement" description="Modifier la quantité en rayon sans délai" onClick={() => onAdjust(item)} disabled={!canWrite} />
         <OptionRow
           icon={<Icon name="zap" size={18} decorative />}
@@ -138,18 +142,21 @@ export function MerchantStockOptionsSheet({ item, onClose, canWrite, onAdjust, o
         <OptionRow icon={<Icon name="qr-code" size={18} decorative />} title="Imprimer l'affiche prix & QR Code" description="Format A4 / A5 pour la vitrine ou le rayon" href={routes.commercant.stockPoster(item.id)} />
         {isConfirming ? (
           <div role="alertdialog" aria-label="Confirmer la suppression" className="flex flex-col gap-3 border border-[#f1c9c4] bg-[#fbe9e5] p-4">
-            <p className="text-sm font-semibold text-catalog-danger">Supprimer définitivement « {item.name} » ? Les commandes passées gardent leur historique.</p>
+            <p className="text-sm font-semibold text-catalog-danger">
+              Retirer « {item.name} » de votre épicerie ? Les commandes passées gardent leur historique
+              {item.catalog ? " ; la fiche reste dans le catalogue 42 Markets, vous pourrez la rajouter." : "."}
+            </p>
             <div className="flex gap-2">
               <StockButton tone="outline" size="sm" onClick={() => setConfirmingDelete(null)}>
                 Annuler
               </StockButton>
               <StockButton tone="danger" size="sm" onClick={() => onDelete(item)} disabled={isDeleting} aria-busy={isDeleting}>
-                {isDeleting ? "Suppression…" : "Supprimer"}
+                {isDeleting ? "Retrait…" : "Retirer"}
               </StockButton>
             </div>
           </div>
         ) : (
-          <OptionRow icon={<Icon name="trash" size={18} decorative />} title="Supprimer du catalogue" description="Retire définitivement la référence" tone="danger" onClick={() => setConfirmingDelete(item.id)} disabled={!canWrite} />
+          <OptionRow icon={<Icon name="trash" size={18} decorative />} title="Retirer de mon épicerie" description={item.catalog ? "La fiche 42 Markets reste disponible pour la rajouter" : "Retire le produit de votre catalogue"} tone="danger" onClick={() => setConfirmingDelete(item.id)} disabled={!canWrite} />
         )}
       </div>
     </StockSheet>

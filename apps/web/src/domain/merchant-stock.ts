@@ -45,6 +45,12 @@ export interface MerchantStockItem {
   id: string;
   /** The public product page's slug (`routes.main.epicerieProduit`). */
   slug: string;
+  /**
+   * The shared 42 Markets reference sheet this listing comes from: its name,
+   * photo, description and packaging are read-only here (only price, stock
+   * and availability belong to the shop). Absent on a legacy listing.
+   */
+  catalog?: { id: string; reference: string; brand?: string; gtin?: string };
   name: string;
   image: Media;
   category: string;

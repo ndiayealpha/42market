@@ -100,6 +100,10 @@ export const routes = {
     /** Printable receipt of a handed-over order. */
     orderReceipt: (id: string) => `/commercant/commandes/${id}/recu`,
     profile: "/commercant/profil",
+    /** Card payments: the shop's Stripe Connect account (status, onboarding). */
+    payouts: "/commercant/paiements",
+    /** Route handler: a fresh Stripe onboarding link (Stripe's refresh URL), then a redirect to it. */
+    payoutsOnboarding: "/commercant/versements/stripe",
   },
   /** The platform team's back-office — `role` ADMIN only (checked by apps/api on every call, and by `verifyAdminSession`). */
   admin: {

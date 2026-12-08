@@ -4,6 +4,11 @@ import { config } from "dotenv";
 // @42markets/db (which reads DATABASE_URL at import time).
 config({ path: new URL("../../../.env", import.meta.url) });
 
+// Tests never talk to the real Stripe, whatever keys the developer's .env
+// holds: suites that need payments inject a fake PaymentGateway.
+delete process.env.STRIPE_SECRET_KEY;
+delete process.env.STRIPE_WEBHOOK_SECRET;
+
 // auth.e2e-spec.ts exercises login/register/forgot-password many times in a
 // few seconds — well over the real per-route rate limits, which are
 // orthogonal to what that suite verifies. Overriding the ThrottlerGuard

@@ -1,8 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UploadedFile, UseFilters, UseGuards, UseInterceptors } from "@nestjs/common";
 import {
   IMAGE_UPLOAD_RULES,
-  type CreateMerchantStockItemRequest,
-  createMerchantStockItemSchema,
+  type AddCatalogProductRequest,
+  addCatalogProductSchema,
+  type CatalogSearchQuery,
+  catalogSearchQuerySchema,
+  type CreateCatalogProductRequest,
+  createCatalogProductSchema,
   merchantActivityQuerySchema,
   type MerchantOrderUnavailableItemsRequest,
   merchantOrderUnavailableItemsSchema,
@@ -28,16 +32,27 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import type { AccessTokenPayload } from "../auth/token.service.js";
 import { AppExceptionFilter } from "../common/app-exception.filter.js";
 import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
+import { PaymentsService } from "../payments/payments.service.js";
 import { fileInterceptor } from "../storage/uploads.controller.js";
 import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
+import { MerchantCatalogService } from "./merchant-catalog.service.js";
 import { MerchantDashboardService } from "./merchant-dashboard.service.js";
 import { MerchantOrdersService } from "./merchant-orders.service.js";
 import { MerchantProfileService } from "./merchant-profile.service.js";
 import { MerchantStockService } from "./merchant-stock.service.js";
-import { CurrentShop, RequireShopPermission, type ShopAccess, ShopAccessGuard } from "./shop-access.js";
+import { CurrentShop, hasShopPermission, RequireShopPermission, type ShopAccess, ShopAccessGuard } from "./shop-access.js";
 
 // See app.module.ts's comment on this same dynamic import.
 const { Throttle } = await import("@nestjs/throttler");
+
+/**
+ * Where Stripe sends the merchant back. The refresh URL is a web route that
+ * asks for a fresh onboarding link (an Account Link is single-use and expires).
+ */
+function payoutsUrls(): { refreshUrl: string; returnUrl: string } {
+  const frontend = process.env.FRONTEND_URL ?? "http://localhost:3000";
+  return { refreshUrl: `${frontend}/commercant/versements/stripe`, returnUrl: `${frontend}/commercant/paiements?stripe=retour` };
+}
 
 /** The signed-in user's own memberships — no shop id needed, so no ShopAccessGuard. */
 @Controller("api/v1/me")
@@ -67,7 +82,9 @@ export class MerchantController {
     private readonly stock: MerchantStockService,
     private readonly orders: MerchantOrdersService,
     private readonly uploads: UploadsService,
-    private readonly dashboard: MerchantDashboardService
+    private readonly dashboard: MerchantDashboardService,
+    private readonly payments: PaymentsService,
+    private readonly catalog: MerchantCatalogService
   ) {}
 
   @Get("aisles")
@@ -84,6 +101,32 @@ export class MerchantController {
   @UseInterceptors(fileInterceptor(IMAGE_UPLOAD_RULES.maxBytes))
   async uploadImage(@CurrentShop() access: ShopAccess, @UploadedFile() file?: UploadedFileLike) {
     return { success: true, message: "Photo envoyée.", data: await this.uploads.saveShopImage(access.shopId, file) };
+  }
+
+  // ── Payouts (Stripe Connect) ──
+  /** Where the shop stands with card payouts; readable by the whole team, managed by the owner. */
+  @Get("payouts")
+  @RequireShopPermission("profile:read")
+  async payouts(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "OK", data: await this.payments.getShopPayouts(access.shopId, hasShopPermission(access.role, "payouts:manage")) };
+  }
+
+  /** Stripe-hosted onboarding (opens the shop's Stripe account on first use). URLs are built here, never taken from the client. */
+  @Post("payouts/onboarding-link")
+  @RequireShopPermission("payouts:manage")
+  @HttpCode(HttpStatus.OK)
+  async payoutsOnboardingLink(@CurrentShop() access: ShopAccess, @CurrentUser() user: AccessTokenPayload) {
+    const url = await this.payments.createShopOnboardingLink(access.shopId, user.sub, payoutsUrls());
+    return { success: true, message: "OK", data: { url } };
+  }
+
+  /** "Actualiser le statut": re-reads the shop's account from Stripe (the source of truth). */
+  @Post("payouts/sync")
+  @RequireShopPermission("profile:read")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: throttleLimit(10), ttl: 60_000 } })
+  async payoutsSync(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "Statut actualisé.", data: await this.payments.syncShopPayouts(access.shopId, hasShopPermission(access.role, "payouts:manage")) };
   }
 
   // ── Profile ──
@@ -106,11 +149,34 @@ export class MerchantController {
     return { success: true, message: "OK", data: await this.stock.list(access, query) };
   }
 
+  /** "Produit introuvable ?": the global sheet (reused when it already exists) + this shop's listing. */
   @Post("products")
   @RequireShopPermission("stock:write")
   @HttpCode(HttpStatus.CREATED)
-  async createProduct(@CurrentShop() access: ShopAccess, @Body(new ZodValidationPipe(createMerchantStockItemSchema)) body: CreateMerchantStockItemRequest) {
-    return { success: true, message: "Produit créé.", data: await this.stock.create(access, body) };
+  async createProduct(@CurrentShop() access: ShopAccess, @Body(new ZodValidationPipe(createCatalogProductSchema)) body: CreateCatalogProductRequest) {
+    const data = await this.catalog.createProduct(access, body);
+    return { success: true, message: data.reusedExisting ? "Produit déjà connu du catalogue : ajouté à votre épicerie." : "Produit créé.", data };
+  }
+
+  /** Lists an existing global sheet in the shop, at the shop's own price and stock. */
+  @Post("products/from-catalog")
+  @RequireShopPermission("stock:write")
+  @HttpCode(HttpStatus.CREATED)
+  async addFromCatalog(@CurrentShop() access: ShopAccess, @Body(new ZodValidationPipe(addCatalogProductSchema)) body: AddCatalogProductRequest) {
+    return { success: true, message: "Produit ajouté au catalogue.", data: await this.catalog.addFromCatalog(access, body) };
+  }
+
+  // ── Global catalog (search before adding) ──
+  @Get("catalog")
+  @RequireShopPermission("stock:read")
+  async searchCatalog(@CurrentShop() access: ShopAccess, @Query(new ZodValidationPipe(catalogSearchQuerySchema)) query: CatalogSearchQuery) {
+    return { success: true, message: "OK", data: await this.catalog.search(access, query) };
+  }
+
+  @Get("catalog/:catalogProductId")
+  @RequireShopPermission("stock:read")
+  async getCatalogProduct(@CurrentShop() access: ShopAccess, @Param("catalogProductId") catalogProductId: string) {
+    return { success: true, message: "OK", data: await this.catalog.get(access, catalogProductId) };
   }
 
   @Get("anti-gaspi")

@@ -30,6 +30,7 @@ const FALLBACK_TITLES: Record<string, string> = {
   [routes.commercant.profile]: "Profil épicerie",
   [routes.commercant.team]: "Équipe",
   [routes.commercant.reviews]: "Avis clients",
+  [routes.commercant.payouts]: "Paiements",
 };
 
 export interface MerchantShellProps {

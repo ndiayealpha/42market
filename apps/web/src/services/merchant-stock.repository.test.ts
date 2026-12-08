@@ -27,7 +27,7 @@ describe("toStockPatch", () => {
   it("applies a discount to the reference price, which becomes the crossed-out price", () => {
     expect(toStockPatch(ITEM, { isPromo: true, discountPercent: 50, compareAtPrice: ITEM.price })).toEqual({
       compareAtPrice: 4,
-      price: 2,
+      priceCents: 200,
       promoStartsAtIso: null,
       promoEndsAtIso: null,
     });
@@ -35,7 +35,7 @@ describe("toStockPatch", () => {
 
   it("keeps the existing reference price when a promo already runs", () => {
     const onPromo = { ...ITEM, price: 3, compareAtPrice: 4, isPromo: true };
-    expect(toStockPatch(onPromo, { discountPercent: 25 })).toEqual({ compareAtPrice: 4, price: 3 });
+    expect(toStockPatch(onPromo, { discountPercent: 25 })).toEqual({ compareAtPrice: 4, priceCents: 300 });
   });
 
   it("ends a promo by clearing the crossed-out price", () => {
@@ -53,6 +53,10 @@ describe("toStockPatch", () => {
     expect(toStockPatch(ITEM, { expirationDateIso: undefined, promoEndIso: undefined })).toEqual({ expiresAtIso: null, promoEndsAtIso: null });
   });
 
+  it("sends the selling price as integer cents", () => {
+    expect(toStockPatch(ITEM, { price: 19.99 })).toEqual({ priceCents: 1999 });
+  });
+
   it("never sends derived fields", () => {
     expect(toStockPatch(ITEM, { status: "out-of-stock", isShortDated: true, isNew: true, isActive: false })).toEqual({ isActive: false });
   });
@@ -63,6 +67,10 @@ describe("toStockItem", () => {
     const item = toStockItem({
       id: "p1",
       slug: "mangue",
+      catalogProductId: null,
+      reference: null,
+      brand: null,
+      gtin: null,
       name: "Mangue",
       imageUrl: null,
       aisleSlug: "fruits",
@@ -72,6 +80,7 @@ describe("toStockItem", () => {
       sku: null,
       packagingLabel: "la pièce",
       price: 3,
+      priceCents: 300,
       compareAtPrice: 4,
       tag: "frais",
       isActive: true,
@@ -89,6 +98,7 @@ describe("toStockItem", () => {
       isNew: false,
     });
     expect(item).toMatchObject({ discountPercent: 25, badge: { label: "Stock bas", tone: "danger" }, tags: ["FRAIS"], allocatedQuantity: 1 });
+    expect(item.catalog).toBeUndefined();
   });
 });
 

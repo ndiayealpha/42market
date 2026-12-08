@@ -7,9 +7,11 @@ import { useRef, useState } from "react";
 import { buildProductShareText, buildWhatsAppShareUrl, type MerchantStockItem, type StockFilter, type StockFilterCounts, type StockSort } from "@/src/domain/merchant-stock";
 import { useDeleteMerchantStockItem, useMerchantAisles, useMerchantAntiGaspi, useMerchantStockPage } from "@/src/hooks/useMerchantStock";
 import { useUpdateMerchantStockItem } from "@/src/hooks/useUpdateMerchantStockItem";
+import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
 
+import { MerchantPriceDialog } from "./MerchantPriceDialog";
 import { MerchantProductAddSheet } from "./MerchantProductAddSheet";
 import { MerchantPromoConfigurator } from "./MerchantPromoConfigurator";
 import { MerchantShortDatePickerSheet } from "./MerchantShortDatePickerSheet";
@@ -58,6 +60,7 @@ export function MerchantStocksView({ activeFilter, rayon, tag, sort, productId, 
 
   const [optionsItem, setOptionsItem] = useState<MerchantStockItem | null>(null);
   const [quantity, setQuantity] = useState<{ item: MerchantStockItem; mode: StockQuantityMode } | null>(null);
+  const [pricing, setPricing] = useState<MerchantStockItem | null>(null);
   const [isFiltersOpen, setFiltersOpen] = useState(false);
   const [isAddOpen, setAddOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
@@ -123,6 +126,10 @@ export function MerchantStocksView({ activeFilter, rayon, tag, sort, productId, 
           setOptionsItem(null);
           setQuantity({ item, mode: "adjust" });
         }}
+        onEditPrice={(item) => {
+          setOptionsItem(null);
+          setPricing(item);
+        }}
         onToggleActive={(item) =>
           updateItem.mutate(
             { id: item.id, patch: { isActive: !item.isActive } },
@@ -165,6 +172,23 @@ export function MerchantStocksView({ activeFilter, rayon, tag, sort, productId, 
         }}
       />
 
+      <MerchantPriceDialog
+        item={pricing}
+        onClose={() => setPricing(null)}
+        isSaving={updateItem.isPending}
+        onSubmit={(item, priceCents) =>
+          updateItem.mutate(
+            { id: item.id, patch: { price: priceCents / 100 } },
+            {
+              onSuccess: () => {
+                setPricing(null);
+                toast.show(`Nouveau prix de « ${item.name} » : ${formatPrice(priceCents / 100)}.`, "success");
+              },
+            }
+          )
+        }
+      />
+
       <MerchantStockFiltersSheet
         open={isFiltersOpen}
         onClose={() => setFiltersOpen(false)}
@@ -177,7 +201,7 @@ export function MerchantStocksView({ activeFilter, rayon, tag, sort, productId, 
           router.push(stocksHref(next));
         }}
       />
-      <MerchantProductAddSheet open={isAddOpen} onClose={() => setAddOpen(false)} />
+      <MerchantProductAddSheet open={isAddOpen} onClose={() => setAddOpen(false)} canWrite={canWrite} />
       <MerchantShortDatePickerSheet open={isPickerOpen} onClose={() => setPickerOpen(false)} now={now} />
     </>
   );

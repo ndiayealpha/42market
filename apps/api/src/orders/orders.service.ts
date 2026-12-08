@@ -54,6 +54,8 @@ export class OrdersService {
 
     const shop = await this.db.shop.findFirst({ where: { slug: input.storeSlug, status: "ACTIVE" }, select: { id: true, name: true, openingHours: true } });
     if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Cette épicerie n'accepte pas de commandes.");
+    // By card, the sale is made on the shop's own Stripe account: card payments and payouts must be active there.
+    const stripeAccountId = byCard ? await this.payments.accountForCheckout(shop.id) : null;
 
     const hours = openingHoursSchema.safeParse(shop.openingHours);
     const now = new Date();
@@ -109,7 +111,12 @@ export class OrdersService {
           isPaid: false,
           // By card: invisible to the shop until the card is authorized (webhook).
           ...(byCard
-            ? { status: "AWAITING_PAYMENT" as const, paymentStatus: "PENDING" as const, authorizedAmountCents: toCents(products.reduce((sum, product) => sum + product.price * (quantities.get(product.id) ?? 0), 0)) }
+            ? {
+                status: "AWAITING_PAYMENT" as const,
+                paymentStatus: "PENDING" as const,
+                stripeAccountId,
+                authorizedAmountCents: toCents(products.reduce((sum, product) => sum + product.price * (quantities.get(product.id) ?? 0), 0)),
+              }
             : {}),
           qrToken,
           pin,
@@ -159,6 +166,9 @@ export class OrdersService {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
     const frontend = process.env.FRONTEND_URL ?? "http://localhost:3000";
     try {
+      // Set by placeOrder for every card order; never charge without a shop to pay.
+      const accountId = order.stripeAccountId;
+      if (!accountId) throw AppError.badRequest("SHOP_CARD_PAYMENT_UNAVAILABLE", "Cette épicerie n'accepte pas encore le paiement par carte : réglez sur place au retrait.");
       const session = await this.gateway.createCheckoutSession({
         orderId: order.id,
         reference: order.reference,
@@ -168,6 +178,7 @@ export class OrdersService {
         successUrl: `${frontend}/main/commandes/${order.id}?paiement=ok`,
         cancelUrl: `${frontend}/main/commandes/${order.id}?paiement=annule`,
         expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MINUTES * 60_000 + 60_000),
+        accountId,
       });
       const updated = await this.db.$transaction(async (tx) => {
         await this.clearCart(tx, userId);
@@ -228,6 +239,14 @@ export class OrdersService {
     const order = await this.db.order.findUnique({ where: { id } });
     if (!order || order.userId !== userId) throw AppError.notFound("ORDER_NOT_FOUND", "Commande introuvable.");
     return this.payments.resumeUrl(order);
+  }
+
+  /** Back from the payment page: confirms a paid order right away (see PaymentsService.syncCheckout), then returns it. */
+  async syncPayment(userId: string, id: string): Promise<OrderDto> {
+    const order = await this.db.order.findUnique({ where: { id } });
+    if (!order || order.userId !== userId) throw AppError.notFound("ORDER_NOT_FOUND", "Commande introuvable.");
+    await this.payments.syncCheckout(order);
+    return this.getById(userId, id);
   }
 }
 

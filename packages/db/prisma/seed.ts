@@ -1,6 +1,7 @@
-import { STANDARD_AISLES } from "@42markets/contracts";
+import { catalogSearchTextOf, STANDARD_AISLES } from "@42markets/contracts";
 import { createId } from "@paralleldrive/cuid2";
 import { argon2id, hash } from "argon2";
+import { createHash } from "node:crypto";
 
 import { prisma } from "../src/client.js";
 import { LOIRIVOIRE_PRODUCTS } from "./seed-data.js";
@@ -132,7 +133,29 @@ async function main() {
     const id = `prd_${product.slug}`;
     const categoryId = aisles.get(product.aisle);
     if (!categoryId) throw new Error(`Unknown aisle ${product.aisle}`);
+    // The product's global reference sheet — same id and reference as the
+    // global_catalog migration's backfill, so re-seeding an existing database
+    // finds the sheet it already has. Never overwritten once created.
+    const catalogProductId = `cat_${id}`;
+    const reference = `42M-${createHash("md5").update(id).digest("hex").slice(0, 8).toUpperCase()}`;
+    await prisma.catalogProduct.upsert({
+      where: { id: catalogProductId },
+      update: {},
+      create: {
+        id: catalogProductId,
+        reference,
+        name: product.name,
+        categorySlug: product.aisle,
+        packagingLabel: product.packagingLabel,
+        imageUrl: product.image ?? null,
+        origin: product.origin ?? null,
+        stockUnit: product.stockUnit ?? "pièces",
+        searchText: catalogSearchTextOf({ name: product.name, reference }),
+        createdByShopId: shop.id,
+      },
+    });
     const data = {
+      catalogProductId,
       categoryId,
       name: product.name,
       packagingLabel: product.packagingLabel,

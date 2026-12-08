@@ -11,7 +11,7 @@ import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
 
-import { parseDecimal } from "./MerchantProductCreateForm";
+import { parseDecimal } from "./MerchantProductFormFields";
 import { MerchantStockIcon } from "./MerchantStockIcons";
 import { StockButton } from "./MerchantStockUi";
 

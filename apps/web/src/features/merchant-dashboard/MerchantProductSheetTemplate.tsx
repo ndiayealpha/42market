@@ -110,7 +110,7 @@ export function MerchantProductSheetTemplate(props: MerchantProductSheetTemplate
               <ProductImage src={item.image.src} alt={item.image.alt} aspectRatio="1/1" sizes="96px" className="h-full w-full" />
               <span className="absolute bottom-1.5 left-1/2 max-w-[90px] -translate-x-1/2 truncate rounded-full bg-foreground-strong px-2 py-0.5 text-[11px] font-semibold text-white">{item.packagingLabel}</span>
             </div>
-            {onChangePhoto && canWrite && (
+            {onChangePhoto && canWrite && !item.catalog && (
               <PhotoPickButton onPick={onChangePhoto} disabled={isUploadingPhoto} className="text-xs font-semibold text-foreground-strong underline underline-offset-2">
                 {isUploadingPhoto ? "Envoi…" : "Changer la photo"}
               </PhotoPickButton>
@@ -123,7 +123,13 @@ export function MerchantProductSheetTemplate(props: MerchantProductSheetTemplate
               {item.tag && <span className="rounded-full border border-[#e9dca7] bg-catalog-badge-cream px-2.5 py-0.5 text-xs font-semibold text-foreground-strong">{formatEditorialTag(item.tag)}</span>}
             </div>
             <h2 className="mt-2 font-heading text-[26px] leading-8 font-semibold text-(--merchant-ink,var(--foreground-strong))">{item.name}</h2>
-            <p className="mt-1 text-[15px] text-catalog-text-secondary">{[item.category, item.packagingLabel, item.detail].filter(Boolean).join(" • ")}</p>
+            <p className="mt-1 text-[15px] text-catalog-text-secondary">{[item.catalog?.brand, item.category, item.packagingLabel, item.detail].filter(Boolean).join(" • ")}</p>
+            {item.catalog && (
+              <p className="mt-2 text-xs text-ink-muted">
+                Fiche du catalogue 42 Markets · Réf. {item.catalog.reference}
+                {item.catalog.gtin ? ` · EAN ${item.catalog.gtin}` : ""} — nom, photo et description sont partagés par toutes les épiceries ; vous gérez ici votre prix, votre stock et votre promotion.
+              </p>
+            )}
           </div>
         </StockPanel>
 
@@ -420,7 +426,7 @@ export function MerchantProductSheetTemplate(props: MerchantProductSheetTemplate
                 )}
                 {confirmDelete ? (
                   <div role="alertdialog" aria-label="Confirmer la suppression" className="flex flex-col gap-2 border border-[#f1c9c4] bg-[#fbe9e5] p-3">
-                    <p className="text-sm font-semibold text-catalog-danger">Retirer définitivement « {item.name} » du catalogue ?</p>
+                    <p className="text-sm font-semibold text-catalog-danger">Retirer « {item.name} » de votre épicerie ?{item.catalog ? " La fiche reste dans le catalogue 42 Markets." : ""}</p>
                     <div className="flex gap-2">
                       <StockButton tone="outline" size="sm" onClick={() => setConfirmDelete(false)}>
                         Annuler

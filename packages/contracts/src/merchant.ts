@@ -84,6 +84,12 @@ export type UpdateMerchantProfileRequest = z.infer<typeof updateMerchantProfileS
 export const merchantStockItemDtoSchema = z.object({
   id: z.string(),
   slug: z.string(),
+  /** The global reference sheet this listing points at; null = a legacy listing whose sheet fields the shop still edits itself. */
+  catalogProductId: z.string().nullable(),
+  /** The sheet's 42 Markets reference ("42M-…"), brand and barcode, when linked. */
+  reference: z.string().nullable(),
+  brand: z.string().nullable(),
+  gtin: z.string().nullable(),
   name: z.string(),
   imageUrl: z.string().nullable(),
   aisleSlug: z.string(),
@@ -93,6 +99,8 @@ export const merchantStockItemDtoSchema = z.object({
   sku: z.string().nullable(),
   packagingLabel: z.string(),
   price: z.number(),
+  /** `price` in integer cents. */
+  priceCents: z.number().int(),
   compareAtPrice: z.number().nullable(),
   tag: productTagSchema.nullable(),
   isActive: z.boolean(),
@@ -113,14 +121,24 @@ export const merchantStockItemDtoSchema = z.object({
 });
 export type MerchantStockItemDto = z.infer<typeof merchantStockItemDtoSchema>;
 
-const priceSchema = z.number().min(0).max(10_000);
+/** Euros with at most 2 decimals (the app's stored convention). */
+const priceSchema = z
+  .number()
+  .min(0)
+  .max(10_000)
+  .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, "Au plus 2 décimales.");
+/** A selling price in integer cents: 0,01 € to 10 000 €. */
+export const priceCentsSchema = z.number().int("Montant en centimes entiers.").min(1, "Le prix doit être supérieur à 0.").max(1_000_000, "Prix trop élevé.");
 
 export const updateMerchantStockItemSchema = z
   .object({
+    /** Sheet fields (name, description, packagingLabel, imageUrl): refused on a listing linked to the global catalog. */
     name: z.string().trim().min(2).max(120),
     description: z.string().trim().max(2000),
     packagingLabel: z.string().trim().min(1).max(80),
     price: priceSchema,
+    /** The selling price in cents — takes precedence over `price`. */
+    priceCents: priceCentsSchema,
     compareAtPrice: priceSchema.nullable(),
     isActive: z.boolean(),
     stockQuantity: z.number().int().min(0).max(100_000),
@@ -134,27 +152,117 @@ export const updateMerchantStockItemSchema = z
     tag: productTagSchema.nullable(),
   })
   .partial()
-  .refine((patch) => patch.compareAtPrice == null || patch.price == null || patch.compareAtPrice > patch.price, {
-    message: "Le prix barré doit être supérieur au prix de vente.",
-    path: ["compareAtPrice"],
-  });
+  .refine(
+    (patch) => {
+      const priceCents = patch.priceCents ?? (patch.price != null ? Math.round(patch.price * 100) : null);
+      return patch.compareAtPrice == null || priceCents == null || Math.round(patch.compareAtPrice * 100) > priceCents;
+    },
+    {
+      message: "Le prix barré doit être supérieur au prix de vente.",
+      path: ["compareAtPrice"],
+    }
+  );
 export type UpdateMerchantStockItemRequest = z.infer<typeof updateMerchantStockItemSchema>;
 
-export const createMerchantStockItemSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  aisleSlug: z.string().min(1),
-  packagingLabel: z.string().trim().min(1).max(80),
-  price: priceSchema,
-  stockQuantity: z.number().int().min(0).max(100_000),
-  stockUnit: z.string().trim().min(1).max(30).default("pièces"),
-  description: z.string().trim().max(2000).default(""),
-  origin: z.string().trim().max(80).nullable().default(null),
-  imageUrl: imageUrlSchema.nullable().default(null),
-  /** The merchant's own reference or the barcode (EAN) — what the Stocks search matches besides the name. */
-  sku: z.string().trim().max(40).nullable().default(null),
+// ── Global catalog (Stocks › Ajouter des produits) ──────────────────────────
+
+/** The aisles a reference sheet can be filed under: `STANDARD_AISLES` minus "bons plans". */
+export const catalogCategorySlugSchema = z.enum(["fruits", "epices", "feculents", "viandes", "epicerie-fine", "boissons", "legumes"]);
+export type CatalogCategorySlug = z.infer<typeof catalogCategorySlugSchema>;
+
+/** A global reference sheet, plus this shop's listing of it if it already has one. */
+export const catalogProductDtoSchema = z.object({
+  id: z.string(),
+  reference: z.string(),
+  gtin: z.string().nullable(),
+  name: z.string(),
+  brand: z.string().nullable(),
+  categorySlug: z.string(),
+  categoryLabel: z.string(),
+  subcategory: z.string().nullable(),
+  description: z.string(),
+  imageUrl: z.string().nullable(),
+  packagingLabel: z.string(),
+  stockUnit: z.string(),
+  origin: z.string().nullable(),
+  /** Set when the shop already sells it — the result shows "Déjà dans votre catalogue". */
+  inShop: z
+    .object({
+      productId: z.string(),
+      priceCents: z.number().int(),
+      stockQuantity: z.number().int(),
+      isActive: z.boolean(),
+    })
+    .nullable(),
 });
-export type CreateMerchantStockItemRequest = z.infer<typeof createMerchantStockItemSchema>;
-export type CreateMerchantStockItemInput = z.input<typeof createMerchantStockItemSchema>;
+export type CatalogProductDto = z.infer<typeof catalogProductDtoSchema>;
+
+/** `GET catalog?q=&rayon=&cursor=&limit=` — `q` matches the name, brand, barcode or 42M reference, accents and case ignored. */
+export const catalogSearchQuerySchema = paginationQuerySchema(20).extend({
+  q: z.string().trim().max(80).default(""),
+  rayon: catalogCategorySlugSchema.optional(),
+});
+export type CatalogSearchQuery = z.infer<typeof catalogSearchQuerySchema>;
+
+export const catalogSearchResponseSchema = pageMetaSchema.extend({
+  items: z.array(catalogProductDtoSchema),
+});
+export type CatalogSearchResponse = z.infer<typeof catalogSearchResponseSchema>;
+
+const stockQuantitySchema = z.number().int("Quantité entière.").min(0, "Le stock ne peut pas être négatif.").max(100_000);
+
+/** `POST products/from-catalog` — the shop's own terms for an existing sheet. Without stock the product is listed as sold out. */
+export const addCatalogProductSchema = z.object({
+  catalogProductId: z.string().min(1).max(64),
+  priceCents: priceCentsSchema,
+  stockQuantity: stockQuantitySchema.default(0),
+  isActive: z.boolean().default(true),
+});
+export type AddCatalogProductRequest = z.infer<typeof addCatalogProductSchema>;
+export type AddCatalogProductInput = z.input<typeof addCatalogProductSchema>;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .default(null)
+    .transform((value) => (value ? value : null));
+
+/**
+ * `POST products` — "Produit introuvable ? Ajouter un nouveau produit": the
+ * reference sheet (reused if the barcode, or the same name + brand +
+ * packaging, already exists) and this shop's listing, in one transaction.
+ */
+export const createCatalogProductSchema = z.object({
+  name: z.string().trim().min(2, "Au moins 2 caractères.").max(120),
+  brand: optionalText(80),
+  categorySlug: catalogCategorySlugSchema,
+  subcategory: optionalText(80),
+  description: z.string().trim().max(2000).default(""),
+  imageUrl: imageUrlSchema.nullable().default(null),
+  /** EAN-8/12/13/14 — spaces and dashes allowed, check digit verified by apps/api. */
+  gtin: optionalText(20),
+  packagingLabel: z.string().trim().min(1, "Indiquez le conditionnement.").max(80),
+  stockUnit: z.string().trim().min(1).max(30).default("pièces"),
+  origin: optionalText(80),
+  /** The shop's own internal reference (stays on its listing, not on the shared sheet). */
+  sku: optionalText(40),
+  priceCents: priceCentsSchema,
+  stockQuantity: stockQuantitySchema.default(0),
+  isActive: z.boolean().default(true),
+});
+export type CreateCatalogProductRequest = z.infer<typeof createCatalogProductSchema>;
+export type CreateCatalogProductInput = z.input<typeof createCatalogProductSchema>;
+
+export const catalogListingResponseSchema = z.object({
+  product: merchantStockItemDtoSchema,
+  catalogProduct: catalogProductDtoSchema,
+  /** The sheet already existed (same barcode, or same name + brand + packaging) and was reused instead of duplicated. */
+  reusedExisting: z.boolean(),
+});
+export type CatalogListingResponse = z.infer<typeof catalogListingResponseSchema>;
 
 /** The aisles a product can be filed under (not the "bons plans" pseudo-aisle). */
 export const merchantAisleSchema = z.object({

@@ -230,12 +230,12 @@ describe("Merchant back-office (e2e)", () => {
       const created = await request(app.getHttpServer())
         .post(`/api/v1/merchant/shops/${shopId}/products`)
         .set(auth(owner))
-        .send({ name: "Mangue Kent", aisleSlug: "fruits", packagingLabel: "la pièce", price: 2.2, stockQuantity: 6, sku: "3760123456789" })
+        .send({ name: "Mangue Kent", categorySlug: "fruits", packagingLabel: "la pièce", priceCents: 220, stockQuantity: 6, sku: "3760123456789" })
         .expect(201);
-      expect(created.body.data).toMatchObject({ slug: "mangue-kent", aisleSlug: "fruits", sku: "3760123456789" });
+      expect(created.body.data.product).toMatchObject({ slug: "mangue-kent", aisleSlug: "fruits", sku: "3760123456789", price: 2.2, priceCents: 220 });
       const bySku = await request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/products?filtre=actifs&q=376012`).set(auth(owner)).expect(200);
       expect(bySku.body.data.items.map((item: { slug: string }) => item.slug)).toEqual(["mangue-kent"]);
-      await request(app.getHttpServer()).delete(`/api/v1/merchant/shops/${shopId}/products/${created.body.data.id}`).set(auth(owner)).expect(200);
+      await request(app.getHttpServer()).delete(`/api/v1/merchant/shops/${shopId}/products/${created.body.data.product.id}`).set(auth(owner)).expect(200);
     });
   });
 
