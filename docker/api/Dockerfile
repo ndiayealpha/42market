@@ -31,16 +31,35 @@ COPY turbo.json turbo.json
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 RUN pnpm turbo run build --filter=@42markets/api --filter=@42markets/worker
 
+# --- migrate: one-off `prisma migrate deploy` (needs the Prisma CLI, a
+# devDependency — hence its own target, built from the full builder stage).
+# docker-compose.prod.yml runs it before the api starts:
+#   docker build --target migrate …   /   service "migrate"
+FROM builder AS migrate
+ENV NODE_ENV=production
+# Prisma's schema engine links against OpenSSL.
+RUN apk add --no-cache openssl
+WORKDIR /app/packages/db
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
+# DATABASE_URL comes from the container's environment at run time.
+CMD ["./node_modules/.bin/prisma", "migrate", "deploy", "--config", "prisma7.config.ts"]
+
+# --- production dependencies only ---
+FROM builder AS prod-deps
 # devDependencies (typescript, nest-cli, jest, prisma CLI, turbo, ...) were
 # only needed to produce dist/ above — drop them from the image.
 RUN pnpm install --prod --frozen-lockfile
 
-# --- runtime ---
+# --- runtime (default target) ---
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-COPY --from=builder --chown=appuser:appgroup /app .
+COPY --from=prod-deps --chown=appuser:appgroup /app .
+# Uploaded photos/Kbis when STORAGE_DRIVER=local (a named volume in
+# docker-compose.prod.yml, which inherits this owner on first use).
+RUN mkdir -p /data/uploads && chown appuser:appgroup /data/uploads
 USER appuser
 
 CMD ["node", "apps/api/dist/main.js"]

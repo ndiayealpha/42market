@@ -8,6 +8,7 @@ import {
   setRefreshTokenCookie,
 } from "@/src/features/auth/api/backend-session";
 import { CALL_SAFETY_MARGIN_SECONDS, isAccessTokenUsable, mintTokens } from "@/src/lib/backend/backend-tokens";
+import { clientIpHeaders } from "@/src/lib/backend/client-ip";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
 
@@ -15,7 +16,7 @@ async function mintAccessToken(): Promise<string | null> {
   const refreshToken = await getRefreshTokenCookie();
   if (!refreshToken) return null;
 
-  const minted = await mintTokens(refreshToken);
+  const minted = await mintTokens(refreshToken, await clientIpHeaders());
   if (!minted) {
     await clearAccessTokenCookie().catch(() => {});
     return null;
@@ -57,7 +58,7 @@ export async function callBackend(path: string, init?: RequestInit): Promise<Res
 
   return fetch(`${BACKEND_URL}${path}`, {
     ...init,
-    headers: { ...init?.headers, Authorization: `Bearer ${accessToken}` },
+    headers: { ...init?.headers, ...(await clientIpHeaders()), Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
 }

@@ -11,7 +11,6 @@ packages/db/generated
 .claude
 .vscode
 .storybook
-apps/web/public
 apps/web/storybook-static
 
 .env

@@ -1,11 +1,13 @@
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { TextLink } from "@/src/components/atoms/Link/Link";
 import { routes } from "@/src/lib/routing/routes";
+import { clientIpHeaders } from "@/src/lib/backend/client-ip";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
 
 async function verifyEmail(token: string): Promise<{ success: boolean; message: string }> {
   const response = await fetch(`${BACKEND_URL}/api/v1/auth/verify-email?token=${encodeURIComponent(token)}`, {
+    headers: await clientIpHeaders(),
     cache: "no-store",
   });
   const json: unknown = await response.json().catch(() => null);

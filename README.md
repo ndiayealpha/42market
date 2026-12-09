@@ -101,6 +101,15 @@ Depuis la racine (chaque commande orchestre tous les packages concernés via Tur
 
 Mailpit (SMTP de dev) : UI sur http://localhost:8025. Prisma Studio : `pnpm db:studio`.
 
+## Production
+
+Un seul serveur, tout en Docker : Caddy (HTTPS), front, API, worker (tâches planifiées), Postgres, Redis et sauvegardes quotidiennes. La procédure complète (serveur, `.env.prod`, Stripe live, mises à jour, restauration) est dans [docs/deploiement.md](docs/deploiement.md).
+
+```bash
+cp .env.prod.example .env.prod   # sur le serveur, puis remplir
+./scripts/prod.sh up -d --build
+```
+
 ## Choix techniques qui méritent une explication
 
 - **cuid2, pas uuid, pas le `cuid()` de Prisma.** `@paralleldrive/cuid2`, généré côté app — Prisma n'a pas de `@default` natif pour cuid2 (son `cuid()` intégré est l'ancien cuid v1, sans rapport).

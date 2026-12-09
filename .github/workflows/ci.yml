@@ -91,16 +91,25 @@ jobs:
       - run: pnpm db:seed
 
   # Only proves the api/worker image builds — not pushed anywhere.
+  # The production images build (docker-compose.prod.yml): api/worker, the
+  # migrations runner, and the web app. Not pushed — see deploy.yml.
   docker:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: api, file: docker/api/Dockerfile, target: runner }
+          - { name: migrate, file: docker/api/Dockerfile, target: migrate }
+          - { name: web, file: docker/web/Dockerfile, target: runner }
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/api/Dockerfile
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
           push: false
-          tags: 42markets/api:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: 42markets/${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

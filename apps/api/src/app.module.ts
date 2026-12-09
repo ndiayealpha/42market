@@ -3,6 +3,7 @@ import { APP_GUARD } from "@nestjs/core";
 
 import { AccountModule } from "./account/account.module.js";
 import { AuthModule } from "./auth/auth.module.js";
+import { isUnattributedProxyRead } from "./common/trusted-proxy.js";
 
 // Dynamic, not static: `@nestjs/throttler`'s CJS dist requires the fully-ESM
 // `@nestjs/common` package — under plain Node this works fine (verified live),
@@ -32,7 +33,8 @@ import { ReviewsModule } from "./reviews/reviews.module.js";
   imports: [
     // Generous global default (also covers /health); auth's sensitive routes
     // override it with a stricter per-route `@Throttle()` — see auth.controller.ts.
-    ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 100 }]),
+    // Behind the web server, limits are per customer IP (see trusted-proxy.ts).
+    ThrottlerModule.forRoot({ throttlers: [{ name: "default", ttl: 60_000, limit: 100 }], skipIf: isUnattributedProxyRead }),
     PrismaModule,
     StorageModule,
     AdminModule,

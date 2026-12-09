@@ -17,6 +17,7 @@ import {
   refreshTokenCookieOptions,
   type MintedTokens,
 } from "@/src/lib/backend/backend-tokens";
+import { clientIpHeaderFrom } from "@/src/lib/backend/client-ip-header";
 
 /**
  * Renews the backend access token (`42m_at`, ~15 min) before a page
@@ -31,7 +32,7 @@ async function renewBackendTokens(request: NextRequest): Promise<MintedTokens | 
   if (!refreshToken) return null;
   if (isAccessTokenUsable(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value, PAGE_REFRESH_MARGIN_SECONDS)) return null;
 
-  const minted = await mintTokens(refreshToken);
+  const minted = await mintTokens(refreshToken, clientIpHeaderFrom(request.headers.get("x-forwarded-for")));
   if (!minted) return null;
   request.cookies.set(REFRESH_TOKEN_COOKIE, minted.refreshToken);
   request.cookies.set(ACCESS_TOKEN_COOKIE, minted.accessToken);

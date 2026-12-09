@@ -69,7 +69,8 @@ export interface MintedTokens {
 // cookies to its OWN response (cookies are request-scoped).
 const inFlightMints = new Map<string, Promise<MintedTokens | null>>();
 
-export async function mintTokens(refreshToken: string): Promise<MintedTokens | null> {
+/** `clientIp`: the customer's forwarded-IP header (client-ip-header.ts), for the refresh endpoint's rate limit. */
+export async function mintTokens(refreshToken: string, clientIp: Record<string, string> = {}): Promise<MintedTokens | null> {
   const existing = inFlightMints.get(refreshToken);
   if (existing) return existing;
 
@@ -77,7 +78,7 @@ export async function mintTokens(refreshToken: string): Promise<MintedTokens | n
     try {
       const refreshed = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...clientIp },
         body: JSON.stringify({ refreshToken }),
         cache: "no-store",
       });

@@ -2,6 +2,7 @@ import "reflect-metadata";
 
 import { config } from "dotenv";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 
 // Single root .env for the whole monorepo (see /.env.example); CWD here is
@@ -9,12 +10,17 @@ import helmet from "helmet";
 config({ path: new URL("../../../.env", import.meta.url) });
 
 const { AppModule } = await import("./app.module.js");
+const { trustProxySetting } = await import("./common/trusted-proxy.js");
 const { DocumentBuilder, SwaggerModule } = await import("@nestjs/swagger");
 
 async function bootstrap() {
   // rawBody: the Stripe webhook verifies its signature over the exact bytes
   // received (req.rawBody); JSON parsing of every other route is unchanged.
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  // Production: the client IP comes from X-Forwarded-For, set by the web
+  // server / Caddy on the private network only (see common/trusted-proxy.ts).
+  const trustProxy = trustProxySetting();
+  if (trustProxy) app.set("trust proxy", trustProxy);
   app.enableShutdownHooks(); // without this, OnModuleDestroy never fires on SIGTERM (Docker stop)
 
   app.use(helmet());

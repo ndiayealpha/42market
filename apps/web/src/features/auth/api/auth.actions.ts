@@ -7,6 +7,7 @@ import { authProvider } from "./auth-provider";
 import { clearAccessTokenCookie, clearRefreshTokenCookie, getRefreshTokenCookie } from "./backend-session";
 import { createSession, deleteSession } from "./session";
 import type { Credentials } from "../types/session.types";
+import { clientIpHeaders } from "@/src/lib/backend/client-ip";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
 
@@ -36,7 +37,7 @@ export async function logoutAction(): Promise<void> {
   if (refreshToken) {
     await fetch(`${BACKEND_URL}/api/v1/auth/logout`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
       body: JSON.stringify({ refreshToken }),
       cache: "no-store",
     }).catch(() => {
@@ -55,7 +56,7 @@ export async function logoutAction(): Promise<void> {
 export async function forgotPasswordAction(email: string): Promise<{ message: string }> {
   await fetch(`${BACKEND_URL}/api/v1/auth/forgot-password`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
     body: JSON.stringify({ email }),
     cache: "no-store",
   }).catch(() => {
@@ -71,7 +72,7 @@ export async function forgotPasswordAction(email: string): Promise<{ message: st
 export async function resetPasswordAction(token: string, password: string): Promise<{ error?: string }> {
   const response = await fetch(`${BACKEND_URL}/api/v1/auth/reset-password`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
     body: JSON.stringify({ token, password }),
     cache: "no-store",
   });

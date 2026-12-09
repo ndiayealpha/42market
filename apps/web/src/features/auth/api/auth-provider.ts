@@ -5,6 +5,7 @@ import {
 } from "../schemas/auth.dto.schema";
 import type { AuthResult, Credentials, SessionUser, UserRole } from "../types/session.types";
 import { setRefreshTokenCookie } from "./backend-session";
+import { clientIpHeaders } from "@/src/lib/backend/client-ip";
 
 /**
  * Real backend integration — this file is the seam the `TODO(real-backend)`
@@ -33,7 +34,7 @@ export const authProvider = {
   async authenticate({ email, password }: Credentials): Promise<AuthResult> {
     const response = await fetch(`${BACKEND_URL}/api/v1/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
       body: JSON.stringify({ email, password }),
       cache: "no-store",
     }).catch(() => null);
@@ -78,7 +79,7 @@ export const authProvider = {
   async register(input: RegisterInput): Promise<RegisterResult> {
     const response = await fetch(`${BACKEND_URL}/api/v1/auth/register`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
       body: JSON.stringify({
         firstName: input.firstName,
         lastName: input.lastName,

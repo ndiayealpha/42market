@@ -1,6 +1,12 @@
+import { fileURLToPath } from "node:url";
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Production image (docker/web/Dockerfile): a self-contained server.js with
+  // only the files it needs, traced from the monorepo root (workspace packages).
+  output: "standalone",
+  outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
   async headers() {
     return [
       {
