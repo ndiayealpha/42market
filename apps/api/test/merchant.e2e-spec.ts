@@ -245,7 +245,7 @@ describe("Merchant back-office (e2e)", () => {
       const base = `/api/v1/merchant/shops/${shopId}/orders/${orderId}`;
 
       const listed = await request(app.getHttpServer()).get(`/api/v1/merchant/shops/${shopId}/orders`).set(auth(member)).expect(200);
-      expect(listed.body.data.orders).toEqual(expect.arrayContaining([expect.objectContaining({ id: orderId, status: "a-preparer", customerName: "Jane D." })]));
+      expect(listed.body.data.orders).toEqual(expect.arrayContaining([expect.objectContaining({ id: orderId, status: "a-accepter", customerName: "Jane D." })]));
 
       const started = await request(app.getHttpServer()).patch(base).set(auth(member)).send({ status: "en-preparation" }).expect(200);
       expect(started.body.data.status).toBe("en-preparation");
@@ -279,7 +279,7 @@ describe("Merchant back-office (e2e)", () => {
       const done = await request(app.getHttpServer()).patch(base).set(auth(member)).send({ status: "termine", pin }).expect(200);
       expect(done.body.data.status).toBe("termine");
       const events = await prisma.client.orderEvent.findMany({ where: { orderId }, orderBy: { createdAt: "asc" } });
-      expect(events.map((event) => event.type)).toEqual(["PLACED", "PREPARATION_STARTED", "READY", "PICKUP_PIN_REJECTED", "COMPLETED"]);
+      expect(events.map((event) => event.type)).toEqual(["PLACED", "ACCEPTED", "PREPARATION_STARTED", "READY", "PICKUP_PIN_REJECTED", "COMPLETED"]);
       expect(events.find((event) => event.type === "COMPLETED")).toMatchObject({ actor: "MERCHANT", actorUserId: member.userId });
       const paid = await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } });
       expect(paid).toMatchObject({ status: "COMPLETED", isPaid: true });
@@ -377,7 +377,8 @@ describe("Merchant back-office (e2e)", () => {
           .set(auth(member))
           .send({ itemIds: [first.id] })
           .expect(200);
-        expect(adjusted.body.data.status).toBe("a-preparer");
+        // Not accepted yet: marking articles missing doesn't accept the order.
+        expect(adjusted.body.data.status).toBe("a-accepter");
         expect(adjusted.body.data.items.find((item: { id: string }) => item.id === first.id)).toMatchObject({ isAvailable: false, isPacked: false });
         expect(await prisma.client.notification.count({ where: { userId: customer.userId } })).toBe(before + 1);
         const event = await prisma.client.orderEvent.findFirst({ where: { orderId, type: "ITEMS_UNAVAILABLE" } });

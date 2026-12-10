@@ -106,7 +106,7 @@ function ArticlesCell({ order }: { order: MerchantOrder }) {
 }
 
 function TimeCell({ order, now }: { order: MerchantOrder; now: Date }) {
-  const isOpen = order.status === "a-preparer" || order.status === "en-preparation" || order.status === "pret";
+  const isOpen = order.status === "a-accepter" || order.status === "a-preparer" || order.status === "en-preparation" || order.status === "pret";
   let main: string;
   if (order.status === "pret") main = `Retrait ${formatTime(order.pickupAtIso)}`;
   else if (isOpen) main = `Prévu ${formatTime(order.pickupAtIso)}`;
@@ -127,6 +127,12 @@ function AmountCell({ order }: { order: MerchantOrder }) {
 
 function PrimaryAction({ order }: { order: MerchantOrder }) {
   switch (order.status) {
+    case "a-accepter":
+      return (
+        <MerchantButtonLink href={routes.commercant.orderDetail(order.id)} tone="dark" size="sm" icon={<MerchantOrderIcon name="check" size={14} />}>
+          Accepter
+        </MerchantButtonLink>
+      );
     case "a-preparer":
       return (
         <MerchantButtonLink href={routes.commercant.orderDetail(order.id)} tone="dark" size="sm" icon={<Icon name="package" size={14} decorative />}>
@@ -259,11 +265,11 @@ function OrdersTable({ orders, filter, now }: { orders: MerchantOrder[]; filter:
                 {isPrepList ? (
                   <MerchantButtonLink
                     href={order.status === "en-preparation" ? routes.commercant.orderPacking(order.id) : routes.commercant.orderDetail(order.id)}
-                    tone={order.isUrgent ? "dark" : "outline"}
+                    tone={order.isUrgent || order.status === "a-accepter" ? "dark" : "outline"}
                     size="sm"
                     className="border-foreground-strong"
                   >
-                    {order.status === "en-preparation" ? "Continuer" : "Détails"}
+                    {order.status === "en-preparation" ? "Continuer" : order.status === "a-accepter" ? "Accepter" : "Détails"}
                   </MerchantButtonLink>
                 ) : (
                   <PrimaryAction order={order} />

@@ -105,6 +105,8 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
   const totalLine = totals.find((line) => line.kind === "total");
   const totalAmount = totalLine?.kind === "total" ? totalLine.amount : 0;
   const errorResult = placeOrder.data && !placeOrder.data.ok ? placeOrder.data : undefined;
+  // Paused by the shop: say so before the customer tries (apps/api refuses anyway).
+  const pausedError = store.acceptsOrders === false ? { kind: "rejected" as const, message: `${store.name} ne prend pas de nouvelles commandes pour le moment. Réessayez plus tard.` } : undefined;
 
   function handleConfirm() {
     if (!selectedSlot || !storeSlug || !storeName) return;
@@ -138,9 +140,9 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
       hasExpressPromiseToday={hasExpressPromiseToday(store, now)}
       confirmOrder={{
         totalAmount,
-        disabled: !selectedSlot,
+        disabled: !selectedSlot || pausedError !== undefined,
         isPending: placeOrder.isPending,
-        error: errorResult?.error,
+        error: pausedError ?? errorResult?.error,
         onConfirm: handleConfirm,
       }}
     />

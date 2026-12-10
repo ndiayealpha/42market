@@ -158,7 +158,7 @@ describe("Admin, uploads & team (e2e)", () => {
   });
 
   describe("shop applications", () => {
-    it("approves an application: geocoded, online, owner e-mailed, Kbis readable by the team only", async () => {
+    it("approves an application: geocoded, owner e-mailed, Kbis readable by the team only — online only once the owner opens it", async () => {
       const application = await apply(applicant, SIRET, "Épicerie Test Admin");
       const pending = await request(app.getHttpServer()).get("/api/v1/admin/applications?status=PENDING").set(auth(admin)).expect(200);
       const row = pending.body.data.applications.find((candidate: { shop: { slug: string } }) => candidate.shop.slug === application.shopSlug);
@@ -182,7 +182,11 @@ describe("Admin, uploads & team (e2e)", () => {
       expect(approved.body.data).toMatchObject({ status: "APPROVED", shop: { status: "ACTIVE", hasLocation: true } });
       expect(notices).toContainEqual({ kind: "approved", to: "contact@epicerie-test.fr" });
 
-      await request(app.getHttpServer()).get(`/api/v1/shops/${application.shopSlug}`).expect(200);
+      // Approved is not online: the owner still has the readiness checklist to complete, then opens the shop.
+      expect(approved.body.data.readiness).toMatchObject({ isOnline: false, canOpen: false, openedAtIso: null });
+      const done = (key: string) => approved.body.data.readiness.items.find((item: { key: string }) => item.key === key).done;
+      expect([done("approved"), done("location"), done("phone"), done("products")]).toEqual([true, true, true, false]);
+      await request(app.getHttpServer()).get(`/api/v1/shops/${application.shopSlug}`).expect(404);
       await request(app.getHttpServer()).post(`/api/v1/admin/applications/${row.id}/reject`).set(auth(admin)).send({ reason: "Trop tard pour refuser." }).expect(409);
     });
 

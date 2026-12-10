@@ -275,8 +275,12 @@ export type MerchantAisleDto = z.infer<typeof merchantAisleSchema>;
 
 // ── Orders ───────────────────────────────────────────────────────────────────
 
-/** The merchant back-office's own vocabulary (apps/web's merchant `OrderStatus`). */
-export const merchantOrderStatusSchema = z.enum(["a-preparer", "en-preparation", "pret", "termine", "refuse"]);
+/**
+ * The merchant back-office's own vocabulary (apps/web's merchant `OrderStatus`).
+ * "a-accepter": new, waiting for the shop to accept it (before its deadline);
+ * "a-preparer": accepted, preparation not started yet.
+ */
+export const merchantOrderStatusSchema = z.enum(["a-accepter", "a-preparer", "en-preparation", "pret", "termine", "refuse"]);
 export type MerchantOrderStatusDto = z.infer<typeof merchantOrderStatusSchema>;
 
 export const refusalReasonIdSchema = z.enum(["produits-manquants", "rupture-stock", "boutique-fermee"]);
@@ -318,11 +322,17 @@ export const merchantOrderDtoSchema = z.object({
   /** The shop's photo of the packed order (optional proof, "/media/…"). */
   packingPhotoUrl: z.string().nullable(),
   packingPhotoAtIso: isoTimestampSchema.nullable(),
+  /** Status "a-accepter" only: past this instant the order is cancelled if nobody accepted it. */
+  acceptanceDeadlineIso: isoTimestampSchema.nullable(),
+  /** Status "refuse" with cancelledBy SYSTEM: cancelled because nobody accepted it in time (not an uncollected order). */
+  acceptanceExpired: z.boolean(),
 });
 export type MerchantOrderDto = z.infer<typeof merchantOrderDtoSchema>;
 
 /** Only real transitions are accepted (apps/api checks them against the order's current status). */
 export const updateMerchantOrderSchema = z.discriminatedUnion("status", [
+  /** Accepting a new order ("a-accepter" → "a-preparer"). Starting it, or marking it ready, accepts it too. */
+  z.object({ status: z.literal("a-preparer") }),
   z.object({ status: z.literal("en-preparation") }),
   z.object({ status: z.literal("pret") }),
   /** Handing the order over requires the customer's 6-digit pickup code. */
@@ -367,7 +377,7 @@ export const merchantOrderSlotSchema = z.enum(["tous", "aujourdhui", "demain", "
 export type MerchantOrderSlotDto = z.infer<typeof merchantOrderSlotSchema>;
 
 /** "Statut de préparation" of the filters panel (any of them): still to prepare, ready with a packing photo, or with an unavailable article / refused by the shop. */
-export const merchantOrderStateSchema = z.enum(["a-preparer", "pret-photo", "incident"]);
+export const merchantOrderStateSchema = z.enum(["a-accepter", "a-preparer", "pret-photo", "incident"]);
 export type MerchantOrderStateDto = z.infer<typeof merchantOrderStateSchema>;
 
 /** `GET orders?filtre=&q=&creneau=&etat=a,b&cursor=&limit=` — `q` matches the order number or the customer's name. */
@@ -404,6 +414,8 @@ export const merchantStatsResponseSchema = z.object({
     pret: z.number().int(),
     termine: z.number().int(),
   }),
+  /** New orders waiting for the shop to accept them (part of "a-preparer"). */
+  toAcceptCount: z.number().int(),
   revenue: z.object({
     today: z.number(),
     completedToday: z.number().int(),
@@ -419,7 +431,8 @@ export type MerchantStatsResponse = z.infer<typeof merchantStatsResponseSchema>;
 // ── Live activity ───────────────────────────────────────────────────────────
 
 /** What the back-office alerts on while it is open: a new order, or one the customer cancelled. */
-export const merchantActivityTypeSchema = z.enum(["NEW_ORDER", "CANCELLED_BY_CUSTOMER"]);
+/** ACCEPTANCE_EXPIRED: nobody accepted the order in time, the system cancelled it. */
+export const merchantActivityTypeSchema = z.enum(["NEW_ORDER", "CANCELLED_BY_CUSTOMER", "ACCEPTANCE_EXPIRED"]);
 export type MerchantActivityTypeDto = z.infer<typeof merchantActivityTypeSchema>;
 
 export const merchantActivityEventSchema = z.object({
@@ -441,6 +454,16 @@ export const merchantActivityResponseSchema = z.object({
   untilIso: isoTimestampSchema,
 });
 export type MerchantActivityResponse = z.infer<typeof merchantActivityResponseSchema>;
+
+/** "Envoyer une alerte test": what reached the member who asked (their own e-mail and browsers only). */
+export const merchantAlertTestResultSchema = z.object({
+  email: z.string(),
+  emailSent: z.boolean(),
+  /** This member's browsers subscribed to notifications (0 when they turned them off). */
+  pushDevices: z.number().int().nonnegative(),
+  pushDelivered: z.number().int().nonnegative(),
+});
+export type MerchantAlertTestResult = z.infer<typeof merchantAlertTestResultSchema>;
 
 // ── Stock list (paged) ──────────────────────────────────────────────────────
 

@@ -51,7 +51,7 @@ function OrderSummaryPanel({ order }: { order: MerchantOrder }) {
         </p>
       </div>
       <OrderPill tone="neutral" className="bg-catalog-chip text-foreground">
-        {order.status === "en-preparation" ? "En préparation" : "À traiter"}
+        {order.status === "en-preparation" ? "En préparation" : order.status === "a-accepter" ? "À accepter" : "À traiter"}
       </OrderPill>
     </MerchantPanel>
   );
@@ -312,7 +312,7 @@ function SentStep({ order, notice }: MerchantOrderRefusalTemplateProps) {
 export function MerchantOrderRefusalTemplate(props: MerchantOrderRefusalTemplateProps) {
   const { order, step } = props;
   if (step === "sent") return <SentStep {...props} />;
-  if (order.status !== "a-preparer" && order.status !== "en-preparation") {
+  if (order.status !== "a-accepter" && order.status !== "a-preparer" && order.status !== "en-preparation") {
     return (
       <div className="mx-auto flex w-full max-w-[896px] flex-col gap-6 px-4 py-6 sm:px-6 xl:px-0 xl:py-8">
         <MerchantPageHeader title="Détails de la commande" backHref={routes.commercant.orderDetail(order.id)} backLabel="Retour au détail de la commande" />

@@ -1,8 +1,6 @@
-import { verifySession } from "@/src/features/auth/server";
-import { routes } from "@/src/lib/routing/routes";
 import { DashboardView } from "@/src/components/dashboard/dashboard-view";
 
-export default async function HomePage() {
-  await verifySession(routes.main.home);
+/** Public: a visitor discovers the shops near them before having an account (see `routes.ts`). */
+export default function HomePage() {
   return <DashboardView />;
 }

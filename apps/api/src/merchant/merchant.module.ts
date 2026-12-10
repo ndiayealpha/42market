@@ -13,10 +13,11 @@ import { InvitationController, TeamController } from "./team.controller.js";
 import { TeamService } from "./team.service.js";
 import { MerchantStockService } from "./merchant-stock.service.js";
 import { ShopAccessGuard } from "./shop-access.js";
+import { ShopReadinessService } from "./shop-readiness.js";
 
 @Module({
   imports: [PrismaModule, AuthModule, NotificationsModule, PushModule],
   controllers: [MeController, MerchantController, TeamController, InvitationController],
-  providers: [MerchantProfileService, MerchantDashboardService, MerchantStockService, MerchantCatalogService, MerchantOrdersService, ShopAccessGuard, TeamService],
+  providers: [MerchantProfileService, MerchantDashboardService, MerchantStockService, MerchantCatalogService, MerchantOrdersService, ShopAccessGuard, TeamService, ShopReadinessService],
 })
 export class MerchantModule {}

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isoTimestampSchema, pageMetaSchema, paginationQuerySchema } from "./common.js";
 import { contactMotifSchema } from "./contact.js";
 import { shopStatusSchema } from "./merchant.js";
+import { shopReadinessSchema } from "./shops.js";
 
 // ── Shop applications ────────────────────────────────────────────────────────
 
@@ -36,6 +37,8 @@ export const adminApplicationSchema = z.object({
     city: z.string(),
     hasLocation: z.boolean(),
   }),
+  /** Approved applications only: the shop's "prête à recevoir des commandes" checklist, and whether it is online. */
+  readiness: shopReadinessSchema.nullable(),
 });
 export type AdminApplicationDto = z.infer<typeof adminApplicationSchema>;
 

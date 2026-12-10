@@ -40,6 +40,8 @@ export const shopSummarySchema = z.object({
   distanceMeters: z.number().int(),
   openingHours: openingHoursSchema,
   promo: z.object({ label: z.string(), icon: z.string().nullable(), tone: badgeToneSchema }).nullable(),
+  /** False while the shop paused new orders: still listed, with a notice, and checkout refuses. */
+  acceptsOrders: z.boolean(),
 });
 export type ShopSummaryDto = z.infer<typeof shopSummarySchema>;
 
@@ -119,3 +121,43 @@ export const STANDARD_AISLES: ReadonlyArray<{
   { slug: "boissons", label: "Boissons", hint: "Bissap, gingembre", promoSectionTitle: "Boissons et jus" },
   { slug: "legumes", label: "Légumes", hint: "Gombos, carottes" },
 ];
+
+// ── Readiness ("prête à recevoir des commandes") ────────────────────────────
+
+/** Active products in stock a shop needs before it can open. */
+export const SHOP_READINESS_MIN_PRODUCTS = 10;
+
+export const shopReadinessItemKeySchema = z.enum([
+  "approved",
+  "location",
+  "opening-hours",
+  "phone",
+  "products",
+  "reachable-manager",
+  "card-payments",
+  "push",
+  "alert-test",
+]);
+export type ShopReadinessItemKey = z.infer<typeof shopReadinessItemKeySchema>;
+
+export const shopReadinessItemSchema = z.object({
+  key: shopReadinessItemKeySchema,
+  label: z.string(),
+  /** What is missing or what was found, in a sentence. */
+  detail: z.string(),
+  done: z.boolean(),
+  /** Required to open; the others are recommendations. */
+  required: z.boolean(),
+});
+export type ShopReadinessItemDto = z.infer<typeof shopReadinessItemSchema>;
+
+export const shopReadinessSchema = z.object({
+  items: z.array(shopReadinessItemSchema),
+  /** Every required item is done: "Ouvrir ma boutique" is allowed. */
+  canOpen: z.boolean(),
+  /** Listed for customers (approved and opened). */
+  isOnline: z.boolean(),
+  openedAtIso: z.string().nullable(),
+  ordersPausedAtIso: z.string().nullable(),
+});
+export type ShopReadinessDto = z.infer<typeof shopReadinessSchema>;

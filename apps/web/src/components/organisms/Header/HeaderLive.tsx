@@ -4,7 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { FEATURE_FLAGS } from "@/src/config/feature-flags";
-import { formatRadiusLabel } from "@/src/domain/user-location";
+import { formatPlaceShortLabel, formatRadiusLabel } from "@/src/domain/user-location";
 import { useFavorites } from "@/src/hooks/useFavorites";
 import { useUnreadNotificationsCount } from "@/src/hooks/useNotificationCounts";
 import { useCartItemCount } from "@/src/lib/cart/cart.store";
@@ -34,7 +34,7 @@ export function HeaderLive(props: Omit<HeaderProps, "actions" | "onLocationClick
   const { favoriteIds } = useFavorites("product");
   const unreadNotificationsCount = useUnreadNotificationsCount();
   const cartCount = useCartItemCount();
-  const { city, postalCode, radiusKm } = useUserLocationState();
+  const { place, radiusKm } = useUserLocationState();
   const { setLocation } = useUserLocationActions();
   const [isPickerOpen, setPickerOpen] = useState(false);
 
@@ -59,7 +59,7 @@ export function HeaderLive(props: Omit<HeaderProps, "actions" | "onLocationClick
       <Header
         {...props}
         actions={actions}
-        location={props.location ?? { location: city, radiusLabel: formatRadiusLabel(radiusKm) }}
+        location={props.location ?? { location: formatPlaceShortLabel(place), radiusLabel: formatRadiusLabel(radiusKm) }}
         onSearch={props.onSearch ?? handleSearch}
         onLocationClick={() => setPickerOpen(true)}
       />
@@ -68,8 +68,7 @@ export function HeaderLive(props: Omit<HeaderProps, "actions" | "onLocationClick
           key={isPickerOpen ? "open" : "closed"}
           open={isPickerOpen}
           onClose={() => setPickerOpen(false)}
-          city={city}
-          postalCode={postalCode}
+          place={place}
           radiusKm={radiusKm}
           onApply={setLocation}
         />

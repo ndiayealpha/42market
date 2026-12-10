@@ -18,8 +18,10 @@ import { OrderNotifier } from "../notifications/order-notifier.js";
 import { PaymentsService, toCents } from "../payments/payments.service.js";
 import { PaymentGateway } from "../payments/payment-gateway.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { acceptanceDeadline, isAcceptanceExpiry } from "./order-acceptance.js";
 import { canCustomerCancel, recordOrderEvent } from "./order-events.js";
 import { resolvePickupWindow } from "./pickup-slot.js";
+import { LISTED_SHOP } from "../shops/shop-visibility.js";
 
 // Matches apps/web's VAT_RATE_PERCENT (src/lib/constants.ts) — duplicated,
 // not imported: that constant lives in the frontend app, not a shared
@@ -52,8 +54,14 @@ export class OrdersService {
       throw AppError.badRequest("PAYMENT_METHOD_UNAVAILABLE", "Le paiement par carte n'est pas encore disponible : réglez sur place au retrait.");
     }
 
-    const shop = await this.db.shop.findFirst({ where: { slug: input.storeSlug, status: "ACTIVE" }, select: { id: true, name: true, openingHours: true } });
+    const shop = await this.db.shop.findFirst({
+      where: { slug: input.storeSlug, ...LISTED_SHOP },
+      select: { id: true, name: true, openingHours: true, ordersPausedAt: true },
+    });
     if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Cette épicerie n'accepte pas de commandes.");
+    if (shop.ordersPausedAt) {
+      throw AppError.conflict("SHOP_PAUSED", `${shop.name} ne prend pas de nouvelles commandes pour le moment. Réessayez plus tard ou choisissez une autre épicerie.`);
+    }
     // By card, the sale is made on the shop's own Stripe account: card payments and payouts must be active there.
     const stripeAccountId = byCard ? await this.payments.accountForCheckout(shop.id) : null;
 
@@ -109,6 +117,8 @@ export class OrdersService {
           vatRatePercent: VAT_RATE_PERCENT,
           paymentMethod: byCard ? "ONLINE" : "ONSITE",
           isPaid: false,
+          // Paid on site, the order reaches the shop now; by card, once authorized (see PaymentsService).
+          ...(byCard ? {} : { acceptanceDeadlineAt: acceptanceDeadline(now, hours.success ? hours.data : {}, pickupEndAt) }),
           // By card: invisible to the shop until the card is authorized (webhook).
           ...(byCard
             ? {
@@ -262,6 +272,9 @@ function toOrderDto(order: OrderWithItems): OrderDto {
     refusalReason: order.refusalReason,
     cancelledBy: order.cancelledBy,
     canCancel: canCustomerCancel(order),
+    acceptedAtIso: order.acceptedAt?.toISOString() ?? null,
+    acceptanceDeadlineIso: order.acceptedAt === null ? (order.acceptanceDeadlineAt?.toISOString() ?? null) : null,
+    acceptanceExpired: isAcceptanceExpiry(order),
     isExpress: order.isExpress,
     pickupStartIso: order.pickupStartAt.toISOString(),
     pickupEndIso: order.pickupEndAt.toISOString(),

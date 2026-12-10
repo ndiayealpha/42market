@@ -59,15 +59,39 @@ export class MailerService {
 
   /** The team approved the shop: it is now listed. */
   async sendApplicationApprovedEmail(to: string, managerName: string, shopName: string): Promise<void> {
-    await this.sendNotice(to, `« ${shopName} » est en ligne — ${this.appName}`, {
-      title: "Votre épicerie est en ligne",
+    await this.sendNotice(to, `« ${shopName} » est validée — ${this.appName}`, {
+      title: "Votre dossier est validé",
       greetingName: managerName,
       paragraphs: [
-        `Bonne nouvelle : nous avons vérifié votre dossier et « ${shopName} » est désormais visible par les clients de ${this.appName}.`,
-        "Depuis votre espace épicier, ajoutez vos produits, vos photos et vos horaires, puis invitez votre équipe.",
+        `Bonne nouvelle : nous avons vérifié votre dossier pour « ${shopName} ».`,
+        "Dernière étape avant d'être visible par les clients : depuis votre espace épicier, complétez la liste « Prête à recevoir des commandes » (horaires, produits en stock, alertes), puis cliquez sur « Ouvrir ma boutique ».",
       ],
-      cta: { label: "Ouvrir mon espace épicier", url: `${this.frontendUrl}/commercant` },
+      cta: { label: "Préparer mon ouverture", url: `${this.frontendUrl}/commercant` },
     });
+  }
+
+  /** Double opt-in of the waitlist: nothing is counted until `confirmPath` is opened. */
+  async sendWaitlistConfirmation(to: string, input: { city: string; role: "CUSTOMER" | "MERCHANT"; confirmPath: string; unsubscribePath: string }): Promise<void> {
+    const confirmUrl = `${this.frontendUrl}${input.confirmPath}`;
+    const what =
+      input.role === "MERCHANT"
+        ? `Vous souhaitez ouvrir votre épicerie sur ${this.appName} à ${input.city}.`
+        : `Vous souhaitez être prévenu quand une épicerie ${this.appName} ouvre près de ${input.city}.`;
+    await this.sendNotice(
+      to,
+      `Confirmez votre inscription — ${this.appName}`,
+      {
+        title: "Confirmez votre inscription",
+        greetingName: "",
+        paragraphs: [
+          what,
+          "Confirmez votre adresse pour que votre demande soit prise en compte. Le lien est valable 7 jours.",
+          `Ce n'était pas vous ? Ignorez cet e-mail : sans confirmation, l'inscription est supprimée. Pour vous désinscrire plus tard : ${this.frontendUrl}${input.unsubscribePath}`,
+        ],
+        cta: { label: "Confirmer mon inscription", url: confirmUrl },
+      },
+      confirmUrl
+    );
   }
 
   async sendApplicationRejectedEmail(to: string, managerName: string, shopName: string, reason: string): Promise<void> {

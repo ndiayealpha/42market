@@ -30,6 +30,7 @@ export const ORDER_SLOT_LABELS: Record<OrderSlot, string> = {
 };
 
 export const ORDER_STATE_LABELS: Record<OrderState, string> = {
+  "a-accepter": "Nouvelles commandes à accepter",
   "a-preparer": "À préparer en priorité",
   "pret-photo": "Prêt avec preuve photo validée",
   incident: "Commandes avec incident / manquant",
@@ -81,7 +82,7 @@ export function parseOrderFilter(value: string | undefined): OrderFilter {
 }
 
 /**
- * `a-preparer`/`en-preparation` are both surfaced under the "À préparer"
+ * `a-accepter`/`a-preparer`/`en-preparation` are all surfaced under the "À préparer"
  * filter chip (the merchant has started packing but isn't done) — same
  * "lens over one list" idea as `StockFilter`, not a filter per status.
  * `refuse` joins "Terminé": a refused order is closed, same as a
@@ -160,6 +161,10 @@ export interface MerchantOrder {
   handedOverBy?: string;
   /** The shop's photo of the packed order (optional proof). */
   packingPhoto?: { src: string; takenAtIso: string };
+  /** Status "a-accepter": past this instant, the order is cancelled if nobody accepted it. */
+  acceptanceDeadlineIso?: string;
+  /** Closed because nobody accepted it in time (cancelledBy SYSTEM). */
+  acceptanceExpired?: boolean;
 }
 
 /** What the counter must know about payment: card orders are charged automatically at handover (available items only). */
@@ -178,8 +183,9 @@ export function merchantPaymentLabel(order: Pick<MerchantOrder, "paymentMethod" 
 }
 
 /** "Refusée" is only true when the shop refused: a customer cancellation or an expiry says so. */
-export function closedOrderLabel(order: Pick<MerchantOrder, "cancelledBy">): string {
+export function closedOrderLabel(order: Pick<MerchantOrder, "cancelledBy" | "acceptanceExpired">): string {
   if (order.cancelledBy === "CUSTOMER") return "Annulée par le client";
+  if (order.acceptanceExpired) return "Annulée (non acceptée à temps)";
   if (order.cancelledBy === "SYSTEM") return "Expirée (non retirée)";
   return "Refusée";
 }
@@ -190,7 +196,7 @@ export function matchesOrderFilter(order: MerchantOrder, filter: OrderFilter): b
     case "toutes":
       return true;
     case "a-preparer":
-      return order.status === "a-preparer" || order.status === "en-preparation";
+      return order.status === "a-accepter" || order.status === "a-preparer" || order.status === "en-preparation";
     case "pret":
       return order.status === "pret";
     case "termine":

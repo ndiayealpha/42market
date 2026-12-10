@@ -18,6 +18,9 @@ self.addEventListener("push", (event) => {
       icon: "/logo-mark.svg",
       badge: "/logo-mark.svg",
       tag: message.tag,
+      // New orders for the shop: stays on screen until handled, and rings again for a reminder with the same tag.
+      requireInteraction: message.urgent === true,
+      renotify: message.urgent === true && Boolean(message.tag),
       data: { url: message.url },
       lang: "fr",
     })

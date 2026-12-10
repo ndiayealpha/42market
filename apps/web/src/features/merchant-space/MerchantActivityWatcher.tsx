@@ -7,7 +7,7 @@ import { describeActivity } from "@/src/domain/merchant-activity";
 import { merchantOrderRepository } from "@/src/services/merchant-orders.repository";
 import { useToast } from "@/src/providers/toast-provider";
 
-/** While the back-office is open and visible (react-query pauses intervals on hidden tabs). */
+/** While the back-office is open — hidden tab included: the counter is often in another tab or window. */
 const POLL_EVERY_MS = 20_000;
 
 /**
@@ -36,6 +36,7 @@ export function MerchantActivityWatcher({ shopId }: { shopId: string }) {
       return fresh;
     },
     refetchInterval: POLL_EVERY_MS,
+    refetchIntervalInBackground: true,
     // A stale "since" after an error is fine: the next success catches up.
     retry: false,
   });

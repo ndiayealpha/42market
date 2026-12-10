@@ -6,6 +6,7 @@ import {
   type AdminSummaryDto,
   type ApproveApplicationRequest,
   type ContactMotifDto,
+  type ShopReadinessDto,
 } from "@42markets/contracts";
 import { Injectable } from "@nestjs/common";
 import type { ContactRequestStatus, MerchantApplicationStatus, Prisma } from "@42markets/db";
@@ -14,6 +15,7 @@ import { MailerService } from "../auth/mailer.service.js";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { type StoredObject, StorageService } from "../storage/storage.service.js";
+import { ShopReadinessService } from "../merchant/shop-readiness.js";
 import { GeocodingService } from "./geocoding.service.js";
 
 const APPLICATION_INCLUDE = { shop: { select: { id: true, slug: true, name: true, status: true, street: true, postalCode: true, city: true } } } as const;
@@ -27,7 +29,8 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly geocoding: GeocodingService,
     private readonly mailer: MailerService,
-    private readonly storage: StorageService
+    private readonly storage: StorageService,
+    private readonly readiness: ShopReadinessService
   ) {}
 
   private get db() {
@@ -52,7 +55,8 @@ export class AdminService {
       take: PAGE_SIZE,
     });
     const located = await this.locatedShopIds(rows.map((row) => row.shop.id));
-    return rows.map((row) => toApplicationDto(row, located.has(row.shop.id)));
+    const readiness = await this.readinessOf(rows);
+    return rows.map((row) => toApplicationDto(row, located.has(row.shop.id), readiness.get(row.shop.id) ?? null));
   }
 
   /**
@@ -78,7 +82,8 @@ export class AdminService {
       await tx.$executeRaw`UPDATE shops SET location = ST_SetSRID(ST_MakePoint(${point.longitude}, ${point.latitude}), 4326) WHERE id = ${application.shop.id}`;
     });
     await this.mailer.sendApplicationApprovedEmail(application.email, application.managerName, application.shop.name);
-    return toApplicationDto(await this.findApplication(applicationId), true);
+    const approved = await this.findApplication(applicationId);
+    return toApplicationDto(approved, true, (await this.readinessOf([approved])).get(approved.shop.id) ?? null);
   }
 
   /** The shop stays offline (SUSPENDED), its owner keeps the account; the reason is e-mailed. */
@@ -96,7 +101,7 @@ export class AdminService {
     });
     await this.mailer.sendApplicationRejectedEmail(application.email, application.managerName, application.shop.name, reason);
     const located = await this.locatedShopIds([application.shop.id]);
-    return toApplicationDto(await this.findApplication(applicationId), located.has(application.shop.id));
+    return toApplicationDto(await this.findApplication(applicationId), located.has(application.shop.id), null);
   }
 
   async kbis(applicationId: string): Promise<StoredObject & { fileName: string }> {
@@ -110,6 +115,13 @@ export class AdminService {
     const application = await this.db.merchantApplication.findUnique({ where: { id }, include: APPLICATION_INCLUDE });
     if (!application) throw AppError.notFound("APPLICATION_NOT_FOUND", "Demande introuvable.");
     return application;
+  }
+
+  /** The checklist of each approved application's shop (the others aren't meant to open). */
+  private async readinessOf(rows: ApplicationRow[]): Promise<Map<string, ShopReadinessDto>> {
+    const approved = rows.filter((row) => row.status === "APPROVED");
+    const entries = await Promise.all(approved.map(async (row) => [row.shop.id, await this.readiness.readiness(row.shop.id)] as const));
+    return new Map(entries);
   }
 
   private async locatedShopIds(shopIds: string[]): Promise<Set<string>> {
@@ -148,7 +160,7 @@ export class AdminService {
   }
 }
 
-function toApplicationDto(row: ApplicationRow, hasLocation: boolean): AdminApplicationDto {
+function toApplicationDto(row: ApplicationRow, hasLocation: boolean, readiness: ShopReadinessDto | null): AdminApplicationDto {
   return {
     id: row.id,
     status: row.status,
@@ -165,6 +177,7 @@ function toApplicationDto(row: ApplicationRow, hasLocation: boolean): AdminAppli
     kbisFileName: row.kbisFileName,
     hasKbisFile: row.kbisStorageKey !== null,
     shop: { ...row.shop, hasLocation },
+    readiness,
   };
 }
 

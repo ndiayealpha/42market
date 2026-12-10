@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { describeCancellation, describeCardPayment, getAutomaticReminderTime, getTrackingSteps, REMINDER_LEAD_MINUTES, type FullOrder } from "@/src/domain/orders";
+import {
+  describeCancellation,
+  describeCardPayment,
+  getAutomaticReminderTime,
+  getOrderStatusHero,
+  getTrackingSteps,
+  isAwaitingAcceptance,
+  REMINDER_LEAD_MINUTES,
+  type FullOrder,
+} from "@/src/domain/orders";
 
 const BASE_ORDER: FullOrder = {
   id: "cmd-4289",
@@ -87,5 +96,30 @@ describe("card payment", () => {
   it("explains a cancellation caused by an unfinished card payment", () => {
     expect(describeCancellation({ cancelledBy: "SYSTEM", payment: { method: "online", isPaid: false, status: "FAILED" } })).toContain("paiement par carte n'a pas été finalisé");
     expect(describeCancellation({ cancelledBy: "SYSTEM", payment: { method: "online", isPaid: false, status: "CANCELLED" } })).toContain("24 h après la fin du créneau");
+  });
+});
+
+describe("shop acceptance", () => {
+  const awaiting: FullOrder = { ...BASE_ORDER, acceptanceDeadlineIso: "2026-11-10T14:47:00Z" };
+
+  it("keeps a new order at the first step, with the shop's deadline, until the shop accepts it", () => {
+    expect(isAwaitingAcceptance(awaiting)).toBe(true);
+    const steps = getTrackingSteps(awaiting);
+    expect(steps.map((s) => s.status)).toEqual(["current", "upcoming", "upcoming", "upcoming"]);
+    expect(steps[0].title).toBe("En attente de confirmation de l'épicerie");
+    expect(steps[0].description).toContain("jusqu'à 15h47");
+    expect(getOrderStatusHero(awaiting).title).toBe("Commande envoyée ! En attente de confirmation");
+  });
+
+  it("says the shop accepted it once it did", () => {
+    const accepted: FullOrder = { ...BASE_ORDER, acceptedAtIso: "2026-11-10T14:35:00Z" };
+    expect(isAwaitingAcceptance(accepted)).toBe(false);
+    expect(getTrackingSteps(accepted)[0]).toMatchObject({ title: "Commande acceptée par l'épicerie", timeLabel: "15h35", status: "done" });
+    expect(getOrderStatusHero(accepted).title).toBe("Commande validée ! Votre panier est en cours de préparation");
+  });
+
+  it("explains a cancellation because the shop didn't accept it in time", () => {
+    expect(describeCancellation({ cancelledBy: "SYSTEM", acceptanceExpired: true, payment: { method: "onsite", isPaid: false } })).toContain("n'a pas confirmé votre commande à temps");
+    expect(describeCancellation({ cancelledBy: "SYSTEM", acceptanceExpired: false, payment: { method: "onsite", isPaid: false } })).toContain("24 h après la fin du créneau");
   });
 });

@@ -4,6 +4,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { closedOrderLabel, computePackingProgress, type MerchantOrder } from "@/src/domain/merchant-orders";
+import { formatTime } from "@/src/lib/format";
 
 /**
  * The order screens' own small pieces (Figma "espace épicier"): square
@@ -87,6 +88,15 @@ export function OrderPill({ tone, icon, children, className = "" }: { tone: Orde
 /** The table's status cell: what the counter needs to know at a glance, with the packing progress while it's being prepared. */
 export function OrderStatusCell({ order }: { order: MerchantOrder }) {
   switch (order.status) {
+    case "a-accepter":
+      return (
+        <span className="flex w-fit flex-col gap-1">
+          <OrderPill tone="danger" className="uppercase tracking-wide">
+            À accepter
+          </OrderPill>
+          {order.acceptanceDeadlineIso && <span className="text-xs font-semibold text-catalog-danger">avant {formatTime(order.acceptanceDeadlineIso)}</span>}
+        </span>
+      );
     case "a-preparer":
       return (
         <OrderPill tone="cream" className="uppercase tracking-wide">

@@ -107,6 +107,9 @@ export async function toFullOrder(order: OrderDto): Promise<FullOrder> {
     pin: order.pin,
     preparerFirstName: order.preparerFirstName ?? undefined,
     canCancel: order.canCancel,
+    acceptanceDeadlineIso: order.acceptanceDeadlineIso ?? undefined,
+    acceptedAtIso: order.acceptedAtIso ?? undefined,
+    acceptanceExpired: order.acceptanceExpired,
     cancelledBy: order.cancelledBy ?? undefined,
     refusalReason: order.refusalReason ?? undefined,
   };

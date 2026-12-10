@@ -15,7 +15,7 @@ export interface CancelOrderCardProps {
   order: FullOrder;
 }
 
-/** Shown only while the shop hasn't started preparing (`order.canCancel`, decided by apps/api) — afterwards the customer has to call the shop. */
+/** Shown only while the shop hasn't accepted the order (`order.canCancel`, decided by apps/api) — afterwards the customer has to call the shop. */
 export function CancelOrderCard({ order }: CancelOrderCardProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const queryClient = useQueryClient();
@@ -38,7 +38,7 @@ export function CancelOrderCard({ order }: CancelOrderCardProps) {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
-      <p className="text-sm text-muted-foreground">Un empêchement ? Vous pouvez annuler tant que l&apos;épicerie n&apos;a pas commencé la préparation.</p>
+      <p className="text-sm text-muted-foreground">Un empêchement ? Vous pouvez annuler tant que l&apos;épicerie n&apos;a pas accepté la commande.</p>
       <Button variant="soft" onClick={() => setIsConfirming(true)} disabled={cancel.isPending}>
         Annuler la commande
       </Button>

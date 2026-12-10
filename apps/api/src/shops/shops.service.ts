@@ -15,6 +15,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { UploadsService } from "../storage/uploads.service.js";
+import { LISTED_SHOP } from "./shop-visibility.js";
 
 /** Saint-Étienne city center — the reference point for `distanceMeters` before the visitor shares a real position (the header's default "42000, Saint-Étienne"). */
 const CITY_CENTER = { lat: 45.4397, lng: 4.3872 };
@@ -50,13 +51,13 @@ export class ShopsService {
   }
 
   /**
-   * Every ACTIVE shop. `location` is a PostGIS column the generated Client
+   * Every listed shop (approved and opened, see LISTED_SHOP). `location` is a PostGIS column the generated Client
    * can't read, so coordinates and distance come from one raw query; a shop
    * with no location yet can't be placed on the map or sorted by distance,
    * so it isn't listed until it has one.
    */
   async listActive(): Promise<ShopSummaryDto[]> {
-    const shops = await this.db.shop.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } });
+    const shops = await this.db.shop.findMany({ where: LISTED_SHOP, orderBy: { name: "asc" } });
     const ids = shops.map((shop) => shop.id);
     const [geo, promos, ratings] = await Promise.all([this.getGeo(ids), this.runningPromoCounts(ids), this.reviewStats(ids)]);
     return shops.flatMap((shop) => {
@@ -174,7 +175,7 @@ export class ShopsService {
   }
 
   private async findActiveOrThrow(slug: string): Promise<Shop> {
-    const shop = await this.db.shop.findFirst({ where: { slug, status: "ACTIVE" } });
+    const shop = await this.db.shop.findFirst({ where: { slug, ...LISTED_SHOP } });
     if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
     return shop;
   }
@@ -250,6 +251,7 @@ export class ShopsService {
       // Derived from the shop's real promotions — the `promo_*` columns were
       // free text no merchant screen edits, so they are no longer published.
       promo: runningPromos > 0 ? { label: `${runningPromos} produit${runningPromos > 1 ? "s" : ""} en promo`, icon: null, tone: "danger" } : null,
+      acceptsOrders: shop.ordersPausedAt === null,
     };
   }
 }

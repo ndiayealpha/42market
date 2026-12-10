@@ -1,13 +1,15 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { type MerchantPayoutsResponse, PLATFORM_COMMISSION_PERCENT, platformFeeCents, type StripeAccountStatusDto, toStripeRequirements } from "@42markets/contracts";
+import { type MerchantPayoutsResponse, openingHoursSchema, PLATFORM_COMMISSION_PERCENT, platformFeeCents, type StripeAccountStatusDto, toStripeRequirements } from "@42markets/contracts";
 import type { Order, Prisma } from "@42markets/db";
 
 import { AppError } from "../common/app-error.js";
 import { OrderNotifier } from "../notifications/order-notifier.js";
+import { acceptanceDeadline } from "../orders/order-acceptance.js";
 import { recordOrderEvent, releaseStock } from "../orders/order-events.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { type ConnectedAccountSnapshot, type PaymentWebhookEvent, PaymentGateway } from "./payment-gateway.js";
 import { deriveStripeAccountStatus, disabledReasonLabel } from "./stripe-account-status.js";
+import { LISTED_SHOP } from "../shops/shop-visibility.js";
 
 type HoldOrder = Pick<Order, "id" | "paymentMethod" | "paymentStatus" | "stripePaymentIntentId" | "stripeCheckoutSessionId" | "stripeAccountId">;
 
@@ -86,10 +88,14 @@ export class PaymentsService {
       this.logger.warn(`Order ${order.reference}: checkout completed but payment ${paymentIntentId} is not capturable`);
       return;
     }
+    // The order reaches the shop now: its acceptance clock starts here, not when the payment page opened.
+    const shop = await this.db.shop.findUnique({ where: { id: order.shopId }, select: { openingHours: true } });
+    const hours = openingHoursSchema.safeParse(shop?.openingHours);
+    const acceptanceDeadlineAt = acceptanceDeadline(new Date(), hours.success ? hours.data : {}, order.pickupEndAt);
     const confirmed = await this.db.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
         where: { id: order.id, status: "AWAITING_PAYMENT" },
-        data: { status: "PREPARING", paymentStatus: "AUTHORIZED", stripePaymentIntentId: paymentIntentId },
+        data: { status: "PREPARING", paymentStatus: "AUTHORIZED", stripePaymentIntentId: paymentIntentId, acceptanceDeadlineAt },
       });
       if (updated.count === 0) return false;
       await recordOrderEvent(tx, { orderId: order.id, type: "PAYMENT_AUTHORIZED", actor: "SYSTEM", data: { amountCents: order.authorizedAmountCents } });
@@ -100,7 +106,7 @@ export class PaymentsService {
       await this.safeCancel(paymentIntentId, order.stripeAccountId);
       return;
     }
-    await this.notifier.notifyShop(order, "placed");
+    await this.notifier.notifyShop({ ...order, acceptanceDeadlineAt }, "placed");
   }
 
   private async releaseLateAuthorization(order: Pick<Order, "id" | "reference" | "stripePaymentIntentId" | "stripeAccountId">, paymentIntentId: string): Promise<void> {
@@ -226,7 +232,7 @@ export class PaymentsService {
   /** Whether a shop (by slug) offers card payment — the last synced status, for the checkout page. */
   async isCardPaymentEnabledForShop(slug: string): Promise<boolean> {
     if (!this.gateway.isEnabled()) return false;
-    const shop = await this.db.shop.findFirst({ where: { slug, status: "ACTIVE" }, select: { stripeAccountStatus: true } });
+    const shop = await this.db.shop.findFirst({ where: { slug, ...LISTED_SHOP }, select: { stripeAccountStatus: true } });
     return shop?.stripeAccountStatus === "ENABLED";
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdminApplicationDto, MerchantApplicationStatusDto } from "@42markets/contracts";
+import type { AdminApplicationDto, MerchantApplicationStatusDto, ShopReadinessDto } from "@42markets/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -69,7 +69,7 @@ function ApplicationCard({ application }: { application: AdminApplicationDto }) 
   const approve = useMutation({
     mutationFn: (body: { latitude?: number; longitude?: number }) => adminApi<AdminApplicationDto>(`applications/${application.id}/approve`, { method: "POST", body }),
     onSuccess: () => {
-      toast.show(`« ${application.shop.name} » est en ligne. Le gérant a été prévenu par e-mail.`, "success");
+      toast.show(`« ${application.shop.name} » est validée. Le gérant a été prévenu par e-mail : il ouvrira sa boutique une fois sa checklist complète.`, "success");
       refresh();
     },
     onError: (error) => {
@@ -125,11 +125,7 @@ function ApplicationCard({ application }: { application: AdminApplicationDto }) 
       </p>
 
       {application.status === "REJECTED" && application.rejectionReason && <p className="text-sm text-danger">Motif du refus : {application.rejectionReason}</p>}
-      {application.status === "APPROVED" && (
-        <Chip tone="success" size="xs">
-          En ligne{application.reviewedAtIso ? ` depuis le ${formatLongDate(application.reviewedAtIso)}` : ""}
-        </Chip>
-      )}
+      {application.status === "APPROVED" && application.readiness && <ReadinessSummary readiness={application.readiness} reviewedAtIso={application.reviewedAtIso} />}
 
       {application.status === "PENDING" && (
         <>
@@ -181,6 +177,34 @@ function ApplicationCard({ application }: { application: AdminApplicationDto }) 
         </form>
       </Dialog>
     </Card>
+  );
+}
+
+/** Approved shop: online or not, and what its checklist still misses. */
+function ReadinessSummary({ readiness, reviewedAtIso }: { readiness: ShopReadinessDto; reviewedAtIso: string | null }) {
+  const missing = readiness.items.filter((item) => !item.done);
+  const validated = reviewedAtIso ? `Validée le ${formatLongDate(reviewedAtIso)}` : "Validée";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Chip tone={readiness.isOnline ? "success" : "cream"} size="xs">
+          {readiness.isOnline
+            ? readiness.ordersPausedAtIso
+              ? "En ligne — commandes en pause"
+              : `En ligne${readiness.openedAtIso ? ` depuis le ${formatLongDate(readiness.openedAtIso)}` : ""}`
+            : `${validated} — pas encore ouverte`}
+        </Chip>
+      </div>
+      {missing.length > 0 && (
+        <ul className="flex flex-col gap-1 text-sm">
+          {missing.map((item) => (
+            <li key={item.key} className={item.required ? "text-danger" : "text-ink-muted"}>
+              {item.required ? "À faire" : "Recommandé"} : {item.label} — {item.detail}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

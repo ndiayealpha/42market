@@ -5,6 +5,7 @@ import type { Prisma } from "@42markets/db";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { NEW_PRODUCT_DAYS, toProductDto } from "./product-rules.js";
+import { LISTED_SHOP } from "../shops/shop-visibility.js";
 
 const PRODUCT_INCLUDE = {
   category: { select: { slug: true, label: true } },
@@ -12,7 +13,7 @@ const PRODUCT_INCLUDE = {
 } satisfies Prisma.ProductInclude;
 
 /** Customers only ever see active products of ACTIVE shops. */
-const VISIBLE: Prisma.ProductWhereInput = { isActive: true, shop: { status: "ACTIVE" } };
+const VISIBLE: Prisma.ProductWhereInput = { isActive: true, shop: LISTED_SHOP };
 
 /** Orders that count as a real sale for "populaires" / best-sellers. */
 const SOLD_ORDER_STATUSES = ["PREPARING", "READY", "COMPLETED"] as const;
@@ -32,7 +33,7 @@ export class CatalogService {
 
     const where: Prisma.ProductWhereInput = {
       ...VISIBLE,
-      shop: { slug: shopSlug, status: "ACTIVE" },
+      shop: { slug: shopSlug, ...LISTED_SHOP },
       ...(query.rayon ? { category: { slug: query.rayon } } : {}),
       ...(query.filter === "promo" ? this.runningPromo(now) : {}),
       // Two columns of the same row: a Prisma field reference, so paging and the count stay in SQL.
@@ -55,7 +56,7 @@ export class CatalogService {
 
   async getProduct(shopSlug: string, productSlug: string): Promise<{ product: ProductDto; similar: ProductDto[] }> {
     const now = new Date();
-    const row = await this.db.product.findFirst({ where: { ...VISIBLE, slug: productSlug, shop: { slug: shopSlug, status: "ACTIVE" } }, include: PRODUCT_INCLUDE });
+    const row = await this.db.product.findFirst({ where: { ...VISIBLE, slug: productSlug, shop: { slug: shopSlug, ...LISTED_SHOP } }, include: PRODUCT_INCLUDE });
     if (!row) throw AppError.notFound("PRODUCT_NOT_FOUND", "Produit introuvable.");
 
     const similar = await this.db.product.findMany({
@@ -118,7 +119,7 @@ export class CatalogService {
   }
 
   private async assertActiveShop(slug: string) {
-    const shop = await this.db.shop.findFirst({ where: { slug, status: "ACTIVE" }, select: { id: true } });
+    const shop = await this.db.shop.findFirst({ where: { slug, ...LISTED_SHOP }, select: { id: true } });
     if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
     return shop;
   }

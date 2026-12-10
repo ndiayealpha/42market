@@ -129,11 +129,11 @@ export function noticeEmailHtml(appName: string, notice: NoticeEmail): string {
     ? `<p style="margin:8px 0 24px;text-align:center;"><a href="${escapeHtml(notice.cta.url)}" style="display:inline-block;background:#1a1a1a;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 28px;border-radius:8px;">${escapeHtml(notice.cta.label)}</a></p>
        <p style="margin:0 0 16px;font-size:13px;word-break:break-all;color:#555;">${escapeHtml(notice.cta.url)}</p>`
     : "";
-  return layout(appName, notice.title, `<p style="margin:0 0 16px;font-size:15px;color:#1a1a1a;">Bonjour ${escapeHtml(notice.greetingName)},</p>${paragraphs}${cta}`);
+  return layout(appName, notice.title, `<p style="margin:0 0 16px;font-size:15px;color:#1a1a1a;">Bonjour${notice.greetingName ? ` ${escapeHtml(notice.greetingName)}` : ""},</p>${paragraphs}${cta}`);
 }
 
 export function noticeEmailText(notice: NoticeEmail): string {
-  return [`Bonjour ${notice.greetingName},`, ...notice.paragraphs, ...(notice.cta ? [`${notice.cta.label} : ${notice.cta.url}`] : [])].join("\n\n");
+  return [`Bonjour${notice.greetingName ? ` ${notice.greetingName}` : ""},`, ...notice.paragraphs, ...(notice.cta ? [`${notice.cta.label} : ${notice.cta.url}`] : [])].join("\n\n");
 }
 
 export interface ContactRequestEmail {

@@ -18,6 +18,7 @@ import { createId } from "@paralleldrive/cuid2";
 
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { LISTED_SHOP } from "../shops/shop-visibility.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -118,7 +119,7 @@ export class ReviewsService {
   // ── Public ────────────────────────────────────────────────────────────────
 
   async listForShop(slug: string, page: { cursor: number; limit: number }): Promise<ShopReviewsPageResponse> {
-    const shop = await this.db.shop.findFirst({ where: { slug, status: "ACTIVE" }, select: { id: true } });
+    const shop = await this.db.shop.findFirst({ where: { slug, ...LISTED_SHOP }, select: { id: true } });
     if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
     const where: Prisma.ReviewWhereInput = { shopId: shop.id, status: "PUBLISHED" };
     const [rows, stats] = await Promise.all([

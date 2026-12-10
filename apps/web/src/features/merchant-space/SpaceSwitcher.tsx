@@ -40,7 +40,7 @@ export function PendingShopBanner({ shop }: { shop: MyShop }) {
     <div role="status" className="bg-catalog-chip px-4 py-2 text-center text-sm text-foreground-strong">
       <strong>{shop.name}</strong> — {SHOP_STATUS_LABELS[shop.status]}.{" "}
       {shop.status === "PENDING"
-        ? "Vous pouvez déjà préparer votre catalogue ; la boutique sera visible des clients après validation par notre équipe."
+        ? "Vous pouvez déjà préparer votre catalogue ; une fois votre dossier validé par notre équipe, vous ouvrirez la boutique depuis le tableau de bord."
         : "La boutique n'est plus visible des clients et ne peut plus être modifiée."}
     </div>
   );

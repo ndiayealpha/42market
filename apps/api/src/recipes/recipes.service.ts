@@ -17,7 +17,7 @@ const RECIPE_INCLUDE = {
     orderBy: { position: "asc" },
     include: {
       product: {
-        include: { shop: { select: { slug: true, name: true, status: true } } },
+        include: { shop: { select: { slug: true, name: true, status: true, openedAt: true } } },
       },
     },
   },
@@ -163,9 +163,9 @@ export function toRecipeDto(row: RecipeRow, now: Date): RecipeDto {
     })),
     ingredients: row.ingredients.map((ingredient) => {
       const product = ingredient.product;
-      // A product of a shop that isn't public (pending review, suspended) is not shown.
+      // A product of a shop that isn't public (pending review, not opened yet, suspended) is not shown.
       const visible =
-        product && product.shop.status === "ACTIVE" ? product : null;
+        product && product.shop.status === "ACTIVE" && product.shop.openedAt !== null ? product : null;
       return {
         id: ingredient.id,
         label: ingredient.label,

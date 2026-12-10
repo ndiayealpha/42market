@@ -13,7 +13,7 @@ export function MerchantOrderRowMenu({ order }: { order: MerchantOrder }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const canRefuse = order.status === "a-preparer" || order.status === "en-preparation";
+  const canRefuse = order.status === "a-accepter" || order.status === "a-preparer" || order.status === "en-preparation";
 
   useEffect(() => {
     if (!open) return;

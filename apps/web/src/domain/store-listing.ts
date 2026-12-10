@@ -57,20 +57,9 @@ export function filterStores(stores: Store[], filters: StoreListingFilters): Sto
     .filter((store) => !filters.activePromosOnly || Boolean(store.promo));
 }
 
-/** Driven by the header's location/radius picker (global, persisted state — not a URL param like the filters above, since it applies across every page, not just this listing). */
+/** Driven by the header's location/radius picker (global, persisted state — not a URL param like the filters above, since it applies across every page). Expects distances from the visitor's place (`withComputedDistance`). */
 export function filterStoresByRadius(stores: Store[], radiusKm: number): Store[] {
   return stores.filter((store) => store.distanceMeters <= radiusKm * 1000);
-}
-
-/**
- * Driven by the header's city picker (same global, persisted state as
- * `filterStoresByRadius`). Every mock store is "Saint-Étienne" today, so
- * picking another real commune of the Métropole honestly empties the
- * list (a real empty state, not a silently-ignored pick) rather than
- * fabricating stores that don't exist there yet.
- */
-export function filterStoresByCity(stores: Store[], city: string): Store[] {
-  return stores.filter((store) => store.city === city);
 }
 
 /**
@@ -85,6 +74,11 @@ export function filterStoresByCity(stores: Store[], city: string): Store[] {
 export function withComputedDistance(stores: Store[], userCoordinates: Coordinates | null): Store[] {
   if (!userCoordinates) return stores;
   return stores.map((store) => ({ ...store, distanceMeters: Math.round(getDistanceMeters(userCoordinates, store.coordinates)) }));
+}
+
+/** The shops within `radiusKm` of the visitor's place, each with its real distance from it. */
+export function storesNear(stores: Store[], place: Coordinates, radiusKm: number): Store[] {
+  return filterStoresByRadius(withComputedDistance(stores, place), radiusKm);
 }
 
 export function sortStores(stores: Store[], sort: StoreListingSort): Store[] {

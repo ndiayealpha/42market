@@ -2,6 +2,7 @@ import { MerchantBottomNav } from "@/src/components/organisms/MerchantBottomNav/
 import { getCurrentUser } from "@/src/features/auth/server";
 import { resolveActiveShop } from "@/src/features/merchant-space/server";
 import { MerchantActivityWatcher } from "@/src/features/merchant-space/MerchantActivityWatcher";
+import { MerchantOrderAlerts } from "@/src/features/merchant-space/MerchantOrderAlerts";
 import { MerchantShell } from "@/src/features/merchant-space/MerchantShell";
 import { PendingShopBanner } from "@/src/features/merchant-space/SpaceSwitcher";
 
@@ -22,6 +23,7 @@ export default async function MerchantLayout({ children }: { children: React.Rea
         {activeShop && <PendingShopBanner shop={activeShop} />}
         {/* Keyed by shop: switching shops starts a fresh "since". */}
         {activeShop && <MerchantActivityWatcher key={activeShop.id} shopId={activeShop.id} />}
+        {activeShop && <MerchantOrderAlerts key={`alerts-${activeShop.id}`} />}
         {children}
       </MerchantShell>
       <MerchantBottomNav />

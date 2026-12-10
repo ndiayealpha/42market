@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatLocationLabel, formatRadiusLabel, isValidFrenchPostalCode, RADIUS_OPTIONS_KM } from "./user-location";
+import { DEFAULT_PLACE, formatLocationLabel, formatPlaceShortLabel, formatRadiusLabel, formatSearchArea, isValidFrenchPostalCode, RADIUS_OPTIONS_KM } from "./user-location";
 
 describe("formatRadiusLabel", () => {
   it("formats a radius in km", () => {
@@ -35,5 +35,18 @@ describe("isValidFrenchPostalCode", () => {
 describe("RADIUS_OPTIONS_KM", () => {
   it("is a sorted, ascending list", () => {
     expect([...RADIUS_OPTIONS_KM]).toEqual([...RADIUS_OPTIONS_KM].sort((a, b) => a - b));
+  });
+});
+
+describe("formatSearchArea / formatPlaceShortLabel", () => {
+  it("names the town when the place has one", () => {
+    expect(formatSearchArea(DEFAULT_PLACE, 5)).toBe("à moins de 5 km de Saint-Étienne (42000)");
+    expect(formatPlaceShortLabel(DEFAULT_PLACE)).toBe("Saint-Étienne");
+  });
+
+  it("speaks of the visitor for their own position", () => {
+    const here = { label: "Autour de moi", city: "", postalCode: "", coordinates: { latitude: 45.4, longitude: 4.4 } };
+    expect(formatSearchArea(here, 2)).toBe("à moins de 2 km de vous");
+    expect(formatPlaceShortLabel(here)).toBe("Autour de moi");
   });
 });

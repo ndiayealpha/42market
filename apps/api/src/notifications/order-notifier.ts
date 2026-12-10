@@ -10,14 +10,16 @@ import { PushService } from "../push/push.service.js";
  * What happened to a customer's order that they need to hear about. A
  * customer cancelling their own order is not one: they did it.
  */
-export type OrderNotice = "ready" | "reminder" | "refused" | "expired" | "items-unavailable";
+export type OrderNotice = "accepted" | "ready" | "reminder" | "refused" | "expired" | "not-accepted" | "items-unavailable";
 
 /** The in-app card each notice becomes — `type` is one of apps/web's `NotificationType`s. */
 export const NOTIFICATION_TYPE_BY_NOTICE: Record<OrderNotice, "pickup-reminder" | "order-cancelled"> = {
+  accepted: "pickup-reminder",
   ready: "pickup-reminder",
   reminder: "pickup-reminder",
   refused: "order-cancelled",
   expired: "order-cancelled",
+  "not-accepted": "order-cancelled",
   // Same card as a pickup update: a bell and "Voir ma commande".
   "items-unavailable": "pickup-reminder",
 };
@@ -55,6 +57,26 @@ function contentOf(order: NoticeOrder, notice: OrderNotice): NoticeContent {
   const byCard = order.paymentMethod === "ONLINE";
   const nothingPaid = byCard ? "Rien n'a été débité : l'autorisation sur votre carte est annulée." : "Vous n'avez rien payé.";
   switch (notice) {
+    case "accepted":
+      return {
+        title: `${order.storeName} a accepté votre commande ${order.reference}`,
+        description: `Elle va être préparée pour votre créneau de retrait. Vous serez prévenu dès qu'elle est prête.`,
+        paragraphs: [
+          `${order.storeName} a accepté votre commande ${order.reference} : elle sera préparée pour votre créneau de retrait.`,
+          "Vous recevrez un message dès qu'elle est prête à être retirée.",
+        ],
+        ctaLabel: "Voir ma commande",
+      };
+    case "not-accepted":
+      return {
+        title: `Votre commande ${order.reference} n'a pas pu être confirmée`,
+        description: `${order.storeName} n'a pas confirmé votre commande à temps : elle est annulée. ${nothingPaid}`,
+        paragraphs: [
+          `${order.storeName} n'a pas confirmé votre commande ${order.reference} à temps : elle est annulée et les produits ont été remis en rayon.`,
+          `${nothingPaid} Vous pouvez repasser commande chez cette épicerie ou une autre.`,
+        ],
+        ctaLabel: "Voir ma commande",
+      };
     case "ready":
       return {
         title: `Votre commande ${order.reference} est prête`,
@@ -177,7 +199,7 @@ export class OrderNotifier {
         select: { email: true, firstName: true, isActive: true, deletedAt: true, emailOnOrderReady: true },
       });
       if (!user || !user.isActive || user.deletedAt) return;
-      const optional = notice === "ready" || notice === "reminder";
+      const optional = notice === "accepted" || notice === "ready" || notice === "reminder";
       if (optional && !user.emailOnOrderReady) return;
 
       const content = contentOf(order, notice);
@@ -219,17 +241,57 @@ export class OrderNotifier {
       }
       await this.push.notifyUsers(
         members.map(({ user }) => user.id),
-        { title: content.title, body: content.paragraphs[0], url: `/commercant/commandes/${order.id}`, tag: `shop-order-${order.id}` }
+        {
+          title: content.title,
+          body: content.paragraphs[0],
+          url: `/commercant/commandes/${order.id}`,
+          tag: `shop-order-${order.id}`,
+          // An order waiting for an answer: the notification stays up and rings, even over the first one.
+          urgent: event === "placed" || event === "accept-reminder",
+        }
       );
     } catch (error) {
       this.logger.warn(`Order ${order.reference}: shop "${event}" e-mail not sent: ${(error as Error).message}`);
     }
   }
+
+  /**
+   * "Envoyer une alerte test": the same push and e-mail as a new order, to
+   * the member who asked only, so they can check that this phone rings and
+   * that the e-mails arrive. Reports what actually went out.
+   */
+  async sendShopTestAlert(userId: string, shopId: string): Promise<{ email: string; emailSent: boolean; pushDevices: number; pushDelivered: number }> {
+    const [user, shop, devices] = await Promise.all([
+      this.prisma.client.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, firstName: true, webPushEnabled: true } }),
+      this.prisma.client.shop.findUniqueOrThrow({ where: { id: shopId }, select: { name: true } }),
+      this.prisma.client.pushSubscription.count({ where: { userId } }),
+    ]);
+    const title = `Alerte test — ${shop.name}`;
+    const body = "Si vous lisez ceci, les nouvelles commandes vous parviendront aussi ici.";
+    const emailSent = await this.mailer
+      .sendOrderNotice(user.email, title, {
+        title,
+        greetingName: user.firstName,
+        paragraphs: [
+          `Ceci est une alerte test envoyée depuis l'espace épicier de ${shop.name}.`,
+          "Chaque nouvelle commande vous est annoncée ainsi, par e-mail et par notification. Pensez à l'accepter rapidement : sans réponse avant l'échéance, elle est annulée automatiquement.",
+        ],
+        cta: { label: "Ouvrir mes commandes", path: "/commercant/commandes" },
+      })
+      .catch((error: unknown) => {
+        this.logger.warn(`Test alert e-mail not sent: ${(error as Error).message}`);
+        return false;
+      });
+    const pushDelivered = await this.push.notifyUser(userId, { title, body, url: "/commercant/commandes", tag: "shop-test-alert", urgent: true });
+    // The readiness checklist's "Alerte test reçue": something actually went out.
+    if (emailSent || pushDelivered > 0) await this.prisma.client.shop.update({ where: { id: shopId }, data: { alertTestedAt: new Date() } });
+    return { email: user.email, emailSent, pushDevices: user.webPushEnabled ? devices : 0, pushDelivered };
+  }
 }
 
-export type ShopNotice = "placed" | "cancelled-by-customer";
+export type ShopNotice = "placed" | "accept-reminder" | "cancelled-by-customer" | "not-accepted";
 
-type ShopNoticeOrder = Pick<Order, "id" | "shopId" | "userId" | "reference" | "isExpress" | "pickupStartAt" | "pickupEndAt">;
+type ShopNoticeOrder = Pick<Order, "id" | "shopId" | "userId" | "reference" | "isExpress" | "pickupStartAt" | "pickupEndAt" | "acceptanceDeadlineAt">;
 
 const parisDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
 const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -244,14 +306,40 @@ function shopContentOf(
   if (event === "placed") {
     const articles = items.reduce((sum, item) => sum + item.quantity, 0);
     const total = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const deadline = order.acceptanceDeadlineAt
+      ? `Acceptez-la avant ${parisDay.format(order.acceptanceDeadlineAt)} à ${parisTime.format(order.acceptanceDeadlineAt)} : sans réponse, elle sera annulée automatiquement. Le stock est déjà réservé.`
+      : "Le stock est déjà réservé.";
     return {
       title: `Nouvelle commande ${order.reference}${order.isExpress ? " (express)" : ""}`,
       description: "",
       paragraphs: [
         `${customerName} a passé une commande de ${articles} article${articles > 1 ? "s" : ""} (${euros.format(total)}), à retirer ${order.isExpress ? "en express, " : ""}${window}.`,
-        "Le stock est déjà réservé. Préparez-la depuis votre espace épicier, ou refusez-la si un produit manque.",
+        `${deadline} Acceptez-la depuis votre espace épicier, ou refusez-la si un produit manque.`,
       ],
-      ctaLabel: "Préparer la commande",
+      ctaLabel: "Accepter la commande",
+    };
+  }
+  if (event === "accept-reminder") {
+    const deadline = order.acceptanceDeadlineAt ? ` avant ${parisTime.format(order.acceptanceDeadlineAt)}` : "";
+    return {
+      title: `Rappel : commande ${order.reference} toujours à accepter`,
+      description: "",
+      paragraphs: [
+        `La commande ${order.reference} de ${customerName} (retrait prévu ${window}) attend toujours votre réponse. Acceptez-la${deadline}, sinon elle sera annulée automatiquement et le client prévenu.`,
+        "Si un produit manque, vous pouvez aussi la refuser depuis votre espace épicier.",
+      ],
+      ctaLabel: "Accepter la commande",
+    };
+  }
+  if (event === "not-accepted") {
+    return {
+      title: `Commande ${order.reference} annulée : pas acceptée à temps`,
+      description: "",
+      paragraphs: [
+        `La commande ${order.reference} de ${customerName} (retrait prévu ${window}) n'a pas été acceptée avant l'échéance : elle a été annulée et le client prévenu.`,
+        "Les produits ont été remis en stock automatiquement. Pour ne plus manquer de commande, activez les notifications sur le téléphone de la boutique.",
+      ],
+      ctaLabel: "Voir la commande",
     };
   }
   return {

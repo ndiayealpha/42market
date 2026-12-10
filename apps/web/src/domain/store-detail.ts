@@ -19,6 +19,8 @@ export interface StoreDetail {
   openingHours: Partial<Record<Weekday, { open: string; close: string }>>;
   /** `fit` carries through from the shop's `image.fit` for stores whose image is a logo mark rather than a photo — `Media` itself stays photo-shaped for every other consumer. */
   image: Media & { fit?: "cover" | "contain" };
+  /** False while the shop paused new orders (still listed, checkout refused). Absent = takes orders. */
+  acceptsOrders?: boolean;
 }
 
 /** The narrower shape Checkout relies on — it only ever renders a store whose contact details are known, so its components can assume `phone`/`address` are always present instead of guarding against the general case. */

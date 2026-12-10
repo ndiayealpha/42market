@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import { toOrdersSummary, toRevenueSummary } from "@/src/domain/merchant-dashboard";
 import { useMerchantAntiGaspiSummary, useMerchantReviewsSummary, useMerchantTopProducts } from "@/src/hooks/useMerchantDashboard";
+import { MerchantAlertSettingsCard } from "@/src/features/merchant-space/MerchantAlertSettingsCard";
+import { MerchantReadinessCard } from "@/src/features/merchant-space/MerchantReadinessCard";
 import { useMerchantOrdersPage, useMerchantStats } from "@/src/hooks/useMerchantOrders";
 import { useMerchantProfile } from "@/src/hooks/useMerchantProfile";
 import { useMerchantStockPage } from "@/src/hooks/useMerchantStock";
@@ -15,6 +17,7 @@ const LOW_STOCK_ITEMS_LIMIT = 2;
 
 const NO_STATS = {
   orderCounts: { toutes: 0, "a-preparer": 0, pret: 0, termine: 0 },
+  toAcceptCount: 0,
   revenue: { today: 0, completedToday: 0, averageBasket: 0, yesterday: 0, changePercent: null },
 };
 
@@ -26,7 +29,7 @@ const NO_STATS = {
  * products, rating and anti-gaspi figures load on their own: a failure
  * there only blanks that card, never the whole dashboard.
  */
-export function MerchantDashboardView() {
+export function MerchantDashboardView({ userId, canManageShop }: { userId: string; canManageShop: boolean }) {
   // Real wall-clock time, frozen for the render (same pattern as the checkout's `now` prop).
   const [now] = useState(() => new Date());
   const { stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useMerchantStats();
@@ -62,6 +65,8 @@ export function MerchantDashboardView() {
       isLoading={statsLoading || lowStock.isLoading || profileLoading}
       isError={statsError || nextReady.isError || lowStock.isError || profileError}
       onRetry={handleRetry}
+      alertSettings={<MerchantAlertSettingsCard userId={userId} />}
+      readinessCard={<MerchantReadinessCard canManage={canManageShop} />}
     />
   );
 }

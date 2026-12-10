@@ -25,5 +25,7 @@ export const pushMessageSchema = z.object({
   /** App path opened on click. */
   url: z.string(),
   tag: z.string().optional(),
+  /** Stays on screen until dismissed and rings again even if a notification with the same tag is shown (new orders for the shop). */
+  urgent: z.boolean().optional(),
 });
 export type PushMessage = z.infer<typeof pushMessageSchema>;

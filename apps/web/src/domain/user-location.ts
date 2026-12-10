@@ -1,33 +1,57 @@
+import { DEFAULT_SEARCH_RADIUS_KM, SEARCH_RADIUS_OPTIONS_KM } from "@42markets/contracts";
+
+import type { Coordinates } from "./geolocation";
+
 /**
- * Real communes of Saint-Étienne Métropole — the only cities this app can
- * honestly offer (no other city has any store data). Picking one other
- * than `DEFAULT_CITY` is expected to show a genuine empty state rather
- * than fabricated stores (see `filterStoresByCity`).
+ * The place the visitor searches around: picked in the header's location
+ * picker (a commune, postal code or address found by the place search, or
+ * the browser's own position). Shops are filtered by real distance from
+ * `coordinates`, never by matching a city name.
  */
-export const CITY_OPTIONS = [
-  "Saint-Étienne",
-  "Saint-Chamond",
-  "Firminy",
-  "Rive-de-Gier",
-  "Le Chambon-Feugerolles",
-  "Saint-Just-Saint-Rambert",
-] as const;
+export interface UserPlace {
+  /** What the header shows: "Saint-Étienne (42000)", an address, or "Autour de moi". */
+  label: string;
+  /** Empty for "Autour de moi" (the browser gives a position, not a town). */
+  city: string;
+  postalCode: string;
+  coordinates: Coordinates;
+}
 
-export const DEFAULT_CITY = "Saint-Étienne";
+/** Until the visitor picks a place: Saint-Étienne's center, where the network starts. */
+export const DEFAULT_PLACE: UserPlace = {
+  label: "Saint-Étienne (42000)",
+  city: "Saint-Étienne",
+  postalCode: "42000",
+  coordinates: { latitude: 45.4397, longitude: 4.3872 },
+};
 
-export const RADIUS_OPTIONS_KM = [1, 3, 5, 10, 20] as const;
+export const DEFAULT_CITY = DEFAULT_PLACE.city;
+export const DEFAULT_RADIUS_KM = DEFAULT_SEARCH_RADIUS_KM;
+export const RADIUS_OPTIONS_KM = SEARCH_RADIUS_OPTIONS_KM;
 
-/** "Rayon 3 km" — same label shown in the header pill and the picker's own options. */
+export const CURRENT_POSITION_LABEL = "Autour de moi";
+
+/** "Rayon 5 km" — same label shown in the header pill and the picker's own options. */
 export function formatRadiusLabel(radiusKm: number): string {
   return `Rayon ${radiusKm} km`;
 }
 
-/** "42000, FR" — France-only demo, so the country suffix is always the same. */
+/** The header pill's place: the town when known, else the place's own label. */
+export function formatPlaceShortLabel(place: UserPlace): string {
+  return place.city || place.label;
+}
+
+/** "à moins de 5 km de Saint-Étienne (42000)" / "à moins de 5 km de vous". */
+export function formatSearchArea(place: UserPlace, radiusKm: number): string {
+  return `à moins de ${radiusKm} km ${place.city ? `de ${place.label}` : "de vous"}`;
+}
+
+/** "42000, FR" — France-only, so the country suffix is always the same. */
 export function formatLocationLabel(postalCode: string): string {
   return `${postalCode}, FR`;
 }
 
-/** 5 digits, same leniency as a plain `<input inputMode="numeric">` — not a real postal-code database lookup (none exists in this app). */
+/** 5 digits — the waitlist's postal code when the place didn't give one. */
 export function isValidFrenchPostalCode(value: string): boolean {
   return /^\d{5}$/.test(value.trim());
 }

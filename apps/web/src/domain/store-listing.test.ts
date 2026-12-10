@@ -5,8 +5,8 @@ import type { Store } from "@/src/domain/store";
 import {
   DEFAULT_STORE_LISTING_FILTERS,
   filterStores,
-  filterStoresByCity,
   filterStoresByRadius,
+  storesNear,
   formatStoreCountLabel,
   getStoreNeighborhoods,
   parseStoreListingNeighborhood,
@@ -156,26 +156,21 @@ describe("filterStoresByRadius", () => {
   });
 });
 
-describe("filterStoresByCity", () => {
-  const stores = [
-    makeStore({ id: "a", city: "Saint-Étienne" }),
-    makeStore({ id: "b", city: "Saint-Chamond" }),
-    makeStore({ id: "c", city: "Saint-Étienne" }),
-  ];
-
-  it("keeps only stores in the chosen city", () => {
-    expect(filterStoresByCity(stores, "Saint-Étienne").map((s) => s.id)).toEqual(["a", "c"]);
-  });
-
-  it("a city with no stores yet honestly empties the list", () => {
-    expect(filterStoresByCity(stores, "Firminy")).toHaveLength(0);
-  });
-});
-
 describe("formatStoreCountLabel", () => {
   it("pluralizes correctly, including 0", () => {
     expect(formatStoreCountLabel(0)).toBe("0 épiceries");
     expect(formatStoreCountLabel(1)).toBe("1 épicerie");
     expect(formatStoreCountLabel(18)).toBe("18 épiceries");
+  });
+});
+
+describe("storesNear", () => {
+  it("keeps the shops within the radius of the place, with their distance from it", () => {
+    const base = { latitude: 45.4397, longitude: 4.3872 };
+    const near = { ...makeStore({ id: "near" }), coordinates: { latitude: 45.45, longitude: 4.39 }, distanceMeters: 99_999 };
+    const far = { ...makeStore({ id: "far" }), coordinates: { latitude: 45.75, longitude: 4.85 }, distanceMeters: 0 };
+    const result = storesNear([near, far], base, 5);
+    expect(result.map((store) => store.id)).toEqual(["near"]);
+    expect(result[0].distanceMeters).toBeLessThan(2_000);
   });
 });

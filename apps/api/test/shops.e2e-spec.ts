@@ -70,6 +70,7 @@ describe("ShopsController (e2e)", () => {
         slug: ACTIVE_SLUG,
         name: "E2E Active",
         status: "ACTIVE",
+        openedAt: new Date(),
         city: "Saint-Étienne",
         street: "1 rue Test",
         phone: "04 00 00 00 00",

@@ -61,6 +61,10 @@ export const routes = {
     about: "/main/a-propos",
     /** Public contact form; accepts `?motif=` and `?epicerie=` to prefill from a deep link. */
     contact: "/main/contact",
+    /** The waitlist's e-mailed links (double opt-in, unsubscribe) — public, no account. */
+    waitlist: "/main/liste-attente",
+    waitlistConfirm: "/main/liste-attente/confirmer",
+    waitlistUnsubscribe: "/main/liste-attente/desinscription",
     /** Landing + formulaire d'adhésion commerçant — replaces the generic `auth.createAccount` destination used until now by every "devenir commerçant" CTA. */
     merchantOnboarding: "/main/commercants/ouvrir-une-boutique",
     /** Minimal real pages so footer legal links are never "#" — content is a placeholder, see compte-rendu. */
@@ -112,6 +116,9 @@ export const routes = {
     messages: "/admin/messages",
     /** Review moderation (hide / publish again). */
     reviews: "/admin/avis",
+    /** "Pas d'épicerie près de chez moi" requests, per postal code (+ CSV export). */
+    waitlist: "/admin/liste-attente",
+    waitlistCsv: "/api/admin/waitlist.csv",
     kbis: (applicationId: string) => `/api/admin/applications/${applicationId}/kbis`,
   },
   api: {
@@ -155,6 +162,7 @@ const PROTECTED_EXCEPTIONS: string[] = [
   routes.main.carnet,
   routes.main.about,
   routes.main.contact,
+  routes.main.waitlist,
   routes.main.merchantOnboarding,
   routes.main.legalNotice,
   routes.main.privacyPolicy,
@@ -171,6 +179,13 @@ const PROTECTED_EXCEPTIONS: string[] = [
  * exception for the same discovery/SEO reasoning.
  */
 const PROTECTED_EXCEPTION_PATTERNS: RegExp[] = [
+  /**
+   * The home page and the cart — public so a visitor can discover shops and
+   * fill a cart before having an account. Exact matches only: the checkout
+   * nested under the cart (`/main/panier/retrait`) keeps requiring a session.
+   */
+  /^\/main\/home\/?$/,
+  /^\/main\/panier\/?$/,
   /^\/main\/epiceries\/[^/]+\/produits\/[^/]+\/?$/,
   /^\/main\/recettes\/[^/]+\/?$/,
   /^\/main\/carnet-du-terroir\/[^/]+\/?$/,

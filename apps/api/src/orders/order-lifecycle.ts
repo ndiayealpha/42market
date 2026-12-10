@@ -1,5 +1,10 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { CHECKOUT_SESSION_TTL_MINUTES, ORDER_EXPIRY_GRACE_HOURS, PICKUP_REMINDER_LEAD_MINUTES } from "@42markets/contracts";
+import {
+  CHECKOUT_SESSION_TTL_MINUTES,
+  ORDER_ACCEPTANCE_REMINDER_MINUTES,
+  ORDER_EXPIRY_GRACE_HOURS,
+  PICKUP_REMINDER_LEAD_MINUTES,
+} from "@42markets/contracts";
 
 import { AppError } from "../common/app-error.js";
 import { OrderNotifier } from "../notifications/order-notifier.js";
@@ -35,13 +40,13 @@ export class OrderLifecycleService {
     if (!order || order.userId !== userId) throw AppError.notFound("ORDER_NOT_FOUND", "Commande introuvable.");
 
     await this.db.$transaction(async (tx) => {
-      // Conditional: if the shop started preparing it in the meantime, nothing changes.
+      // Conditional: if the shop accepted it (or started preparing it) in the meantime, nothing changes.
       const cancelled = await tx.order.updateMany({
-        where: { id: order.id, OR: [{ status: "PREPARING", preparationStartedAt: null }, { status: "AWAITING_PAYMENT" }] },
+        where: { id: order.id, OR: [{ status: "PREPARING", preparationStartedAt: null, acceptedAt: null }, { status: "AWAITING_PAYMENT" }] },
         data: { status: "CANCELLED", cancelledBy: "CUSTOMER", cancelledAt: new Date() },
       });
       if (cancelled.count === 0) {
-        throw AppError.conflict("ORDER_NOT_CANCELLABLE", "L'épicerie a déjà commencé à préparer cette commande : contactez-la directement pour l'annuler.");
+        throw AppError.conflict("ORDER_NOT_CANCELLABLE", "L'épicerie a déjà accepté cette commande : contactez-la directement pour l'annuler.");
       }
       await releaseStock(tx, order.shopId, order.items);
       await recordOrderEvent(tx, { orderId: order.id, type: "CANCELLED_BY_CUSTOMER", actor: "CUSTOMER", actorUserId: userId });
@@ -72,6 +77,72 @@ export class OrderLifecycleService {
     }
     if (cancelled > 0) this.logger.log(`Cancelled ${cancelled} unpaid card order(s)`);
     return cancelled;
+  }
+
+  /**
+   * Second alert to the shop (urgent push + e-mail to the owner and managers)
+   * for new orders still not accepted ORDER_ACCEPTANCE_REMINDER_MINUTES before
+   * their deadline. Once per order: the conditional update on
+   * `acceptanceRemindedAt` decides, whatever the number of sweeps or workers.
+   * Run by apps/worker with the other sweeps, before `expireUnaccepted`.
+   */
+  async remindUnaccepted(now: Date, scope: { shopId?: string } = {}): Promise<number> {
+    const pending = { status: "PREPARING" as const, acceptedAt: null, preparationStartedAt: null, acceptanceRemindedAt: null };
+    const soon = new Date(now.getTime() + ORDER_ACCEPTANCE_REMINDER_MINUTES * 60_000);
+    const due = await this.db.order.findMany({
+      where: { ...pending, acceptanceDeadlineAt: { gte: now, lte: soon }, ...(scope.shopId ? { shopId: scope.shopId } : {}) },
+      orderBy: { acceptanceDeadlineAt: "asc" },
+      take: EXPIRY_BATCH,
+    });
+
+    let reminded = 0;
+    for (const order of due) {
+      const claimed = await this.db.order.updateMany({ where: { id: order.id, ...pending }, data: { acceptanceRemindedAt: now } });
+      if (claimed.count === 0) continue;
+      reminded += 1;
+      await this.notifier.notifyShop(order, "accept-reminder");
+    }
+    if (reminded > 0) this.logger.log(`Re-alerted shops about ${reminded} order(s) still waiting for acceptance`);
+    return reminded;
+  }
+
+  /**
+   * New orders nobody at the shop accepted before their acceptance deadline:
+   * cancelled (stock back on the shelf, card hold released), the customer
+   * and the shop told. Idempotent and race-safe — an acceptance landing at
+   * the same moment wins or loses on the conditional update, never both.
+   * Run by apps/worker with the other sweeps.
+   */
+  async expireUnaccepted(now: Date, scope: { shopId?: string } = {}): Promise<number> {
+    const pending = { status: "PREPARING" as const, acceptedAt: null, preparationStartedAt: null };
+    const late = await this.db.order.findMany({
+      where: { ...pending, acceptanceDeadlineAt: { lt: now }, ...(scope.shopId ? { shopId: scope.shopId } : {}) },
+      include: { items: true },
+      orderBy: { acceptanceDeadlineAt: "asc" },
+      take: EXPIRY_BATCH,
+    });
+
+    let expired = 0;
+    for (const order of late) {
+      const done = await this.db.$transaction(async (tx) => {
+        const updated = await tx.order.updateMany({
+          where: { id: order.id, ...pending },
+          data: { status: "CANCELLED", cancelledBy: "SYSTEM", cancelledAt: now },
+        });
+        if (updated.count === 0) return false;
+        await releaseStock(tx, order.shopId, order.items);
+        await recordOrderEvent(tx, { orderId: order.id, type: "ACCEPTANCE_EXPIRED", actor: "SYSTEM" });
+        await this.notifier.recordInApp(tx, order, "not-accepted");
+        return true;
+      });
+      if (!done) continue;
+      expired += 1;
+      await this.payments.releaseHold(order);
+      await this.notifier.email(order, "not-accepted");
+      await this.notifier.notifyShop(order, "not-accepted");
+    }
+    if (expired > 0) this.logger.log(`Cancelled ${expired} order(s) not accepted in time`);
+    return expired;
   }
 
   /**

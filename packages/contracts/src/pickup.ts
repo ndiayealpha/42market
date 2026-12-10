@@ -23,5 +23,18 @@ export const PICKUP_RULES = {
 /** An order still open this long after its pickup window ended is cancelled and its stock released. */
 export const ORDER_EXPIRY_GRACE_HOURS = 24;
 
+/**
+ * How long the shop has to accept a new order once it reaches it, counted in
+ * opening time (an order placed while the shop is closed waits for it to
+ * open). Past that, the order is cancelled and the customer told.
+ */
+export const ORDER_ACCEPTANCE_MINUTES = 15;
+
+/**
+ * Still not accepted this many minutes before its deadline: the worker
+ * alerts the shop a second time (push + e-mail to the owner and managers).
+ */
+export const ORDER_ACCEPTANCE_REMINDER_MINUTES = 5;
+
 /** A READY order not collected yet gets one reminder (in-app + e-mail) this long before its window closes. */
 export const PICKUP_REMINDER_LEAD_MINUTES = 30;

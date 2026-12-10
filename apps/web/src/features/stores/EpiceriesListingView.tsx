@@ -12,8 +12,7 @@ import { StoreMap } from "@/src/components/molecules/StoreMap/StoreMap";
 import { ReassuranceBand } from "@/src/components/organisms/ReassuranceBand/ReassuranceBand";
 import {
   filterStores,
-  filterStoresByCity,
-  filterStoresByRadius,
+  storesNear,
   formatStoreCountLabel,
   sortStores,
   type StoreListingFilters as StoreListingFiltersValue,
@@ -22,6 +21,8 @@ import {
 import { useAllStores } from "@/src/hooks/useAllStores";
 import { useCatalogReassuranceCards } from "@/src/hooks/useCatalogReassuranceCards";
 import { useUserLocationState } from "@/src/lib/location/location.store";
+import { formatSearchArea } from "@/src/domain/user-location";
+import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 import { routes } from "@/src/lib/routing/routes";
 
 import { FindStoreCta } from "./FindStoreCta";
@@ -52,9 +53,11 @@ export function EpiceriesListingView({ neighborhoods, filters, sort, view }: Epi
   const router = useRouter();
   const { stores: allStores, isLoading, isError, refetch } = useAllStores();
   const reassurance = useCatalogReassuranceCards();
-  const { city, radiusKm } = useUserLocationState();
+  const { place, radiusKm } = useUserLocationState();
 
-  const visibleStores = sortStores(filterStoresByCity(filterStoresByRadius(filterStores(allStores, filters), radiusKm), city), sort);
+  const nearbyStores = storesNear(allStores, place.coordinates, radiusKm);
+  const visibleStores = sortStores(filterStores(nearbyStores, filters), sort);
+  const noShopNearby = !isLoading && !isError && nearbyStores.length === 0;
 
   function navigate(nextFilters: StoreListingFiltersValue, nextSort: StoreListingSort, nextView: StoreListingViewMode) {
     const search = new URLSearchParams();
@@ -74,19 +77,18 @@ export function EpiceriesListingView({ neighborhoods, filters, sort, view }: Epi
         <Breadcrumb
           items={[
             { label: "Accueil", href: routes.main.home },
-            { label: "Saint-Étienne" },
-            { label: "Épiceries de la ville & Agglomération" },
+            { label: "Épiceries près de chez vous" },
           ]}
         />
         <span className="inline-flex w-fit items-center gap-2 rounded-full bg-catalog-chip px-3 py-1 text-xs font-bold text-foreground-strong">
           <span aria-hidden className="h-2 w-2 rounded-full bg-catalog-success" />
-          {formatStoreCountLabel(allStores.length)} partenaires prêtes pour votre Click &amp; Collect
+          {formatStoreCountLabel(nearbyStores.length)} {formatSearchArea(place, radiusKm)}
         </span>
         <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">
-          Toutes les épiceries exotiques de Saint-Étienne &amp; Agglomération
+          Les épiceries exotiques près de {place.city || "chez vous"}
         </h1>
         <p className="max-w-2xl text-sm text-ink-muted">
-          Explorez les boutiques indépendantes africaines, antillaises, maghrébines, asiatiques et créoles de votre ville. Chaque commande est
+          Explorez les boutiques indépendantes africaines, antillaises, maghrébines, asiatiques et créoles autour de vous. Chaque commande est
           préparée avec soin et respect de la fraîcheur par votre commerçant pour un retrait sans frais en 10 à 30 minutes.
         </p>
       </Card>
@@ -120,6 +122,8 @@ export function EpiceriesListingView({ neighborhoods, filters, sort, view }: Epi
       >
         {view === "map" ? (
           <StoreMap directionsUrl={SAINT_ETIENNE_DIRECTIONS_URL} caption="Épiceries de Saint-Étienne & Agglomération" />
+        ) : noShopNearby ? (
+          <WaitlistCard place={place} radiusKm={radiusKm} />
         ) : visibleStores.length === 0 ? (
           <EmptyState
             icon="store"

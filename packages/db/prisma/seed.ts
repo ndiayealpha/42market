@@ -115,7 +115,8 @@ async function main() {
   const shop = await prisma.shop.upsert({
     where: { slug: "loirivoire" },
     update: shopData,
-    create: { id: createId(), slug: "loirivoire", ...shopData },
+    // Opened on creation only: a re-seed never re-opens a shop the team paused or closed.
+    create: { id: createId(), slug: "loirivoire", ...shopData, openedAt: new Date() },
   });
   // `location` is Unsupported("geography(...)") — invisible to the generated
   // Client; set via raw SQL. Idempotent: overwrites the same row.

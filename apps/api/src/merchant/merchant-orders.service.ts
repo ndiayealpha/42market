@@ -3,6 +3,7 @@ import { Injectable } from "@nestjs/common";
 import {
   nextCursorOf,
   type MerchantActivityResponse,
+  type MerchantAlertTestResult,
   type MerchantOrderDto,
   type MerchantOrderFilterDto,
   type MerchantOrdersPageResponse,
@@ -22,6 +23,7 @@ import { parisDate, parisInstant } from "../common/paris-time.js";
 import { OrderNotifier } from "../notifications/order-notifier.js";
 import { type HandoverCapture, PaymentsService } from "../payments/payments.service.js";
 import { recordOrderEvent, releaseStock } from "../orders/order-lifecycle.js";
+import { isAcceptanceExpiry } from "../orders/order-acceptance.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
 import type { ShopAccess } from "./shop-access.js";
@@ -94,6 +96,7 @@ function slotWhere(slot: MerchantOrderSlotDto, now: Date): Prisma.OrderWhereInpu
 }
 
 const STATE_WHERE: Record<MerchantOrderStateDto, Prisma.OrderWhereInput> = {
+  "a-accepter": { status: "PREPARING", acceptedAt: null, preparationStartedAt: null },
   "a-preparer": { status: "PREPARING" },
   "pret-photo": { status: "READY", packingPhotoUrl: { not: null } },
   incident: { OR: [{ items: { some: { isAvailable: false } } }, { status: "CANCELLED", cancelledBy: "MERCHANT" }] },
@@ -123,12 +126,13 @@ function roundCents(amount: number): number {
   return Math.round(amount * 100) / 100;
 }
 
-export function toMerchantStatus(order: Pick<Order, "status" | "preparationStartedAt">): MerchantOrderStatusDto {
+export function toMerchantStatus(order: Pick<Order, "status" | "preparationStartedAt" | "acceptedAt">): MerchantOrderStatusDto {
   switch (order.status) {
     // Never shown to the shop (filtered out everywhere); listed for exhaustiveness.
     case "AWAITING_PAYMENT":
     case "PREPARING":
-      return order.preparationStartedAt ? "en-preparation" : "a-preparer";
+      if (order.preparationStartedAt) return "en-preparation";
+      return order.acceptedAt ? "a-preparer" : "a-accepter";
     case "READY":
       return "pret";
     case "COMPLETED":
@@ -138,15 +142,20 @@ export function toMerchantStatus(order: Pick<Order, "status" | "preparationStart
   }
 }
 
-/** Which merchant actions are valid from which state — anything else is a 409. */
+/**
+ * Which merchant actions are valid from which state — anything else is a 409.
+ * Starting a new order, or marking it ready, accepts it on the way.
+ */
 export function canTransition(from: MerchantOrderStatusDto, to: UpdateMerchantOrderRequest["status"]): boolean {
   switch (to) {
+    case "a-preparer":
+      return from === "a-accepter";
     case "en-preparation":
-      return from === "a-preparer";
+      return from === "a-accepter" || from === "a-preparer";
     case "pret":
-      return from === "a-preparer" || from === "en-preparation";
+      return from === "a-accepter" || from === "a-preparer" || from === "en-preparation";
     case "refuse":
-      return from === "a-preparer" || from === "en-preparation";
+      return from === "a-accepter" || from === "a-preparer" || from === "en-preparation";
     case "termine":
       return from === "pret";
   }
@@ -163,6 +172,11 @@ export class MerchantOrdersService {
 
   private get db() {
     return this.prisma.client;
+  }
+
+  /** Sends the requesting member (only them) a test new-order alert. */
+  sendTestAlert(access: ShopAccess, userId: string): Promise<MerchantAlertTestResult> {
+    return this.notifier.sendShopTestAlert(userId, access.shopId);
   }
 
   /** One page of the shop's orders for a chip of the Commandes screen (see `FILTER_WHERE` / `FILTER_ORDER`). */
@@ -224,6 +238,7 @@ export class MerchantOrdersService {
           { type: "PLACED", order: { paymentMethod: "ONSITE" } },
           { type: "PAYMENT_AUTHORIZED" },
           { type: "CANCELLED_BY_CUSTOMER", order: { OR: [{ paymentMethod: "ONSITE" }, { events: { some: { type: "PAYMENT_AUTHORIZED" } } }] } },
+          { type: "ACCEPTANCE_EXPIRED" },
         ],
       },
       include: { order: { select: { reference: true, isExpress: true, user: { select: { firstName: true, lastName: true } } } } },
@@ -233,7 +248,7 @@ export class MerchantOrdersService {
     return {
       events: events.map((event) => ({
         id: event.id,
-        type: event.type === "CANCELLED_BY_CUSTOMER" ? ("CANCELLED_BY_CUSTOMER" as const) : ("NEW_ORDER" as const),
+        type: event.type === "CANCELLED_BY_CUSTOMER" || event.type === "ACCEPTANCE_EXPIRED" ? event.type : ("NEW_ORDER" as const),
         orderId: event.orderId,
         orderNumber: event.order.reference,
         customerName: `${event.order.user.firstName} ${event.order.user.lastName.charAt(0).toUpperCase()}.`,
@@ -274,6 +289,8 @@ export class MerchantOrdersService {
       }
     }
 
+    const toAcceptCount = await this.db.order.count({ where: { shopId: access.shopId, ...STATE_WHERE["a-accepter"] } });
+
     const lowStockCount = await this.db.product.count({
       where: { shopId: access.shopId, isActive: true, stockQuantity: { gt: 0, lte: this.db.product.fields.lowStockThreshold } },
     });
@@ -285,6 +302,7 @@ export class MerchantOrdersService {
         pret: count("READY"),
         termine: count("COMPLETED") + count("CANCELLED"),
       },
+      toAcceptCount,
       revenue: {
         today: roundCents(todayRevenue),
         completedToday,
@@ -323,9 +341,18 @@ export class MerchantOrdersService {
         const updated = await tx.order.updateMany({ where: { id: order.id, ...where }, data });
         if (updated.count === 0) throw AppError.conflict("ORDER_CHANGED", "Cette commande a changé entre-temps (annulée par le client ?). Rechargez la page.");
       };
+      // Starting or finishing a new order accepts it too: recorded once, as its own event.
+      const acceptedAt = order.acceptedAt ?? new Date();
+      if (order.acceptedAt === null && patch.status !== "refuse") {
+        await recordOrderEvent(tx, { orderId: order.id, type: "ACCEPTED", ...actor });
+        if (patch.status !== "pret") await this.notifier.recordInApp(tx, order, "accepted");
+      }
       switch (patch.status) {
+        case "a-preparer":
+          await apply({ status: "PREPARING", acceptedAt: null, preparationStartedAt: null }, { acceptedAt });
+          break;
         case "en-preparation":
-          await apply({ status: "PREPARING", preparationStartedAt: null }, { preparationStartedAt: new Date(), preparerFirstName: member.firstName });
+          await apply({ status: "PREPARING", preparationStartedAt: null }, { preparationStartedAt: new Date(), preparerFirstName: member.firstName, acceptedAt });
           await recordOrderEvent(tx, { orderId: order.id, type: "PREPARATION_STARTED", ...actor });
           break;
         case "pret": {
@@ -338,7 +365,7 @@ export class MerchantOrdersService {
           }
           await apply(
             { status: "PREPARING" },
-            { status: "READY", preparationStartedAt: order.preparationStartedAt ?? new Date(), preparerFirstName: order.preparerFirstName ?? member.firstName }
+            { status: "READY", acceptedAt, preparationStartedAt: order.preparationStartedAt ?? new Date(), preparerFirstName: order.preparerFirstName ?? member.firstName }
           );
           await recordOrderEvent(tx, { orderId: order.id, type: "READY", ...actor });
           await this.notifier.recordInApp(tx, order, "ready");
@@ -363,6 +390,8 @@ export class MerchantOrdersService {
     });
     if (chargesCard) await this.captureClaimedHandover(order, actor);
     // After commit: the customer hears about it only once it really happened.
+    // Accepted and started at once: "accepted" still goes out; marked ready at once: "ready" says it all.
+    if (order.acceptedAt === null && (patch.status === "a-preparer" || patch.status === "en-preparation")) await this.notifier.email(order, "accepted");
     if (patch.status === "pret") await this.notifier.email(order, "ready");
     if (patch.status === "refuse") {
       await this.payments.releaseHold(order);
@@ -532,7 +561,7 @@ export function toMerchantOrderDto(order: OrderWithRelations, now: Date): Mercha
     // First name + initial: enough for the counter, no full surname exposed to staff.
     customerName: `${order.user.firstName} ${order.user.lastName.charAt(0).toUpperCase()}.`,
     status,
-    isUrgent: (status === "a-preparer" || status === "en-preparation") && (order.isExpress || minutesToPickup <= URGENT_WITHIN_MINUTES),
+    isUrgent: (status === "a-accepter" || status === "a-preparer" || status === "en-preparation") && (order.isExpress || minutesToPickup <= URGENT_WITHIN_MINUTES),
     pickupAtIso: order.pickupStartAt.toISOString(),
     receivedAtIso: order.createdAt.toISOString(),
     note: order.note,
@@ -556,5 +585,7 @@ export function toMerchantOrderDto(order: OrderWithRelations, now: Date): Mercha
     handedOverBy: completed?.actorUser?.firstName ?? null,
     packingPhotoUrl: order.packingPhotoUrl,
     packingPhotoAtIso: order.packingPhotoAt?.toISOString() ?? null,
+    acceptanceDeadlineIso: status === "a-accepter" ? (order.acceptanceDeadlineAt?.toISOString() ?? null) : null,
+    acceptanceExpired: isAcceptanceExpiry(order),
   };
 }

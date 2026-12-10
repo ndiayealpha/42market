@@ -55,8 +55,8 @@ export function MerchantOrderPackingView({ orderId }: MerchantOrderPackingViewPr
   const allPacked = available.length > 0 && available.every((item) => item.isPacked);
 
   function handleToggleItem(itemId: string, isPacked: boolean) {
-    // The first article packed starts the preparation (the board then shows it "en cours").
-    if (currentOrder.status === "a-preparer" && !startRequested.current) {
+    // The first article packed starts the preparation (the board then shows it "en cours"), accepting a new order on the way.
+    if ((currentOrder.status === "a-accepter" || currentOrder.status === "a-preparer") && !startRequested.current) {
       startRequested.current = true;
       updateOrder.mutate({ id: currentOrder.id, patch: { status: "en-preparation" } });
     }

@@ -40,6 +40,12 @@ function Actions({ order }: { order: MerchantOrder }) {
           </MerchantButtonLink>
         </>
       );
+    case "a-accepter":
+      return (
+        <MerchantButtonLink href={routes.commercant.orderDetail(order.id)} tone="dark" icon={<MerchantOrderIcon name="check" size={16} />} className="h-10 flex-1 md:flex-none">
+          Accepter
+        </MerchantButtonLink>
+      );
     case "a-preparer":
       return (
         <MerchantButtonLink href={routes.commercant.orderDetail(order.id)} tone="dark" icon={<Icon name="package" size={16} decorative />} className="h-10 flex-1 md:flex-none">

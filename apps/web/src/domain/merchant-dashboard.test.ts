@@ -4,12 +4,13 @@ import { formatRevenueChange, formatStoreLocation, formatUnitsSold, toOrdersSumm
 
 const STATS = {
   orderCounts: { toutes: 12, "a-preparer": 3, pret: 2, termine: 7 },
+  toAcceptCount: 1,
   revenue: { today: 48.5, completedToday: 4, averageBasket: 12.13, yesterday: 40, changePercent: 21 },
 };
 
 describe("merchant dashboard summaries", () => {
   it("maps the API's chip counts onto the dashboard tiles", () => {
-    expect(toOrdersSummary(STATS)).toEqual({ aPreparer: 3, pret: 2, termine: 7, total: 12 });
+    expect(toOrdersSummary(STATS)).toEqual({ toAccept: 1, aPreparer: 3, pret: 2, termine: 7, total: 12 });
   });
 
   it("maps today's revenue, keeping a missing trend as null", () => {

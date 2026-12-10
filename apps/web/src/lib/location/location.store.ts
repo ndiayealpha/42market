@@ -1,41 +1,39 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { DEFAULT_CITY } from "@/src/domain/user-location";
+import { DEFAULT_PLACE, DEFAULT_RADIUS_KM, type UserPlace } from "@/src/domain/user-location";
 
 /**
- * The header's "Saint-Étienne · Rayon 3 km" control, previously a static
- * label with a dead `onClick` (no page ever wired one) — this is the one
- * shared, persisted source of truth for it, read by the header everywhere
- * and by any page that wants to actually filter by distance (see
- * `filterStoresByRadius` in `store-listing.ts`, used by the épiceries
- * listing) or by city (`filterStoresByCity`, used there and by the home
- * page's "Épiceries près de vous"). Persisted to `sessionStorage`, same
- * tab-scoped convention as `cart-lines.store.ts`.
+ * The header's "Saint-Étienne · Rayon 5 km" control: the place the visitor
+ * searches around and the radius, shared by every page that lists shops
+ * (home "Épiceries près de vous", /main/epiceries) and remembered on this
+ * browser (`localStorage`: a visitor's town doesn't change between visits).
  */
 export interface UserLocationState {
-  city: string;
-  postalCode: string;
+  place: UserPlace;
   radiusKm: number;
 }
 
 interface UserLocationActions {
-  setLocation: (city: string, postalCode: string, radiusKm: number) => void;
+  setLocation: (place: UserPlace, radiusKm: number) => void;
 }
 
-const DEFAULT_STATE: UserLocationState = { city: DEFAULT_CITY, postalCode: "42000", radiusKm: 3 };
+const DEFAULT_STATE: UserLocationState = { place: DEFAULT_PLACE, radiusKm: DEFAULT_RADIUS_KM };
 
 const useUserLocationInternal = create<{ state: UserLocationState; actions: UserLocationActions }>()(
   persist(
     (set) => ({
       state: DEFAULT_STATE,
       actions: {
-        setLocation: (city, postalCode, radiusKm) => set({ state: { city, postalCode, radiusKm } }),
+        setLocation: (place, radiusKm) => set({ state: { place, radiusKm } }),
       },
     }),
     {
       name: "42markets-user-location",
-      storage: createJSONStorage(() => sessionStorage),
+      storage: createJSONStorage(() => localStorage),
+      // v1 stored a city name and a postal code without a position: start again from the default.
+      version: 2,
+      migrate: () => ({ state: DEFAULT_STATE }),
       partialize: (store) => ({ state: store.state }),
     }
   )

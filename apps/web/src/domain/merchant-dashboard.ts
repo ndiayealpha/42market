@@ -3,6 +3,8 @@ import type { MerchantStatsResponse } from "@42markets/contracts";
 import type { Media } from "@/src/domain/store-merchandising";
 
 export interface OrdersSummary {
+  /** New orders waiting for the shop's acceptance (part of `aPreparer`). */
+  toAccept: number;
   aPreparer: number;
   pret: number;
   termine: number;
@@ -10,9 +12,9 @@ export interface OrdersSummary {
 }
 
 /** The Commandes chips' counts, as apps/api computed them over every order of the shop. */
-export function toOrdersSummary(stats: Pick<MerchantStatsResponse, "orderCounts">): OrdersSummary {
+export function toOrdersSummary(stats: Pick<MerchantStatsResponse, "orderCounts" | "toAcceptCount">): OrdersSummary {
   const counts = stats.orderCounts;
-  return { aPreparer: counts["a-preparer"], pret: counts.pret, termine: counts.termine, total: counts.toutes };
+  return { toAccept: stats.toAcceptCount, aPreparer: counts["a-preparer"], pret: counts.pret, termine: counts.termine, total: counts.toutes };
 }
 
 export interface RevenueSummary {

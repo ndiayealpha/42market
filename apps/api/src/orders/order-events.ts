@@ -25,8 +25,8 @@ export async function releaseStock(tx: Tx, shopId: string, items: Array<Pick<Ord
   }
 }
 
-/** Until the shop starts preparing it (or while the card payment isn't done), the order is the customer's to cancel. */
-export function canCustomerCancel(order: Pick<Order, "status" | "preparationStartedAt">): boolean {
-  return order.status === "AWAITING_PAYMENT" || (order.status === "PREPARING" && order.preparationStartedAt === null);
+/** Until the shop accepts it (or while the card payment isn't done), the order is the customer's to cancel. */
+export function canCustomerCancel(order: Pick<Order, "status" | "preparationStartedAt" | "acceptedAt">): boolean {
+  return order.status === "AWAITING_PAYMENT" || (order.status === "PREPARING" && order.preparationStartedAt === null && order.acceptedAt === null);
 }
 

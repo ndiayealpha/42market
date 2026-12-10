@@ -47,6 +47,7 @@ export function toStoreDetail(shop: ShopDetailDto): StoreDetail {
     address: shop.address ? { street: shop.address.street, city: shop.address.city } : undefined,
     openingHours: shop.openingHours,
     image: shop.image.url ? { src: shop.image.url, alt: shop.name, fit: shop.image.fit } : { alt: shop.name, fit: "contain" },
+    acceptsOrders: shop.acceptsOrders,
   };
 }
 

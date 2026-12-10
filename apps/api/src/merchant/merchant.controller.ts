@@ -41,6 +41,7 @@ import { MerchantOrdersService } from "./merchant-orders.service.js";
 import { MerchantProfileService } from "./merchant-profile.service.js";
 import { MerchantStockService } from "./merchant-stock.service.js";
 import { CurrentShop, hasShopPermission, RequireShopPermission, type ShopAccess, ShopAccessGuard } from "./shop-access.js";
+import { ShopReadinessService } from "./shop-readiness.js";
 
 // See app.module.ts's comment on this same dynamic import.
 const { Throttle } = await import("@nestjs/throttler");
@@ -84,7 +85,8 @@ export class MerchantController {
     private readonly uploads: UploadsService,
     private readonly dashboard: MerchantDashboardService,
     private readonly payments: PaymentsService,
-    private readonly catalog: MerchantCatalogService
+    private readonly catalog: MerchantCatalogService,
+    private readonly readiness: ShopReadinessService
   ) {}
 
   @Get("aisles")
@@ -127,6 +129,37 @@ export class MerchantController {
   @Throttle({ default: { limit: throttleLimit(10), ttl: 60_000 } })
   async payoutsSync(@CurrentShop() access: ShopAccess) {
     return { success: true, message: "Statut actualisé.", data: await this.payments.syncShopPayouts(access.shopId, hasShopPermission(access.role, "payouts:manage")) };
+  }
+
+  // ── Opening ("prête à recevoir des commandes") ──
+  /** The checklist, and whether the shop is online / paused. */
+  @Get("readiness")
+  @RequireShopPermission("profile:read")
+  async getReadiness(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "OK", data: await this.readiness.readiness(access.shopId) };
+  }
+
+  /** "Ouvrir ma boutique": refused (409 SHOP_NOT_READY) until every required item is done. */
+  @Post("open")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("profile:write")
+  async openShop(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "Votre boutique est en ligne.", data: await this.readiness.open(access.shopId) };
+  }
+
+  /** "Mettre en pause": still listed, no new orders. Orders already placed go on. */
+  @Post("pause")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("profile:write")
+  async pauseOrders(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "Les nouvelles commandes sont en pause.", data: await this.readiness.setPaused(access.shopId, true) };
+  }
+
+  @Post("resume")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("profile:write")
+  async resumeOrders(@CurrentShop() access: ShopAccess) {
+    return { success: true, message: "Vous recevez de nouveau des commandes.", data: await this.readiness.setPaused(access.shopId, false) };
   }
 
   // ── Profile ──
@@ -229,6 +262,15 @@ export class MerchantController {
   @RequireShopPermission("orders:manage")
   async activity(@CurrentShop() access: ShopAccess, @Query(new ZodValidationPipe(merchantActivityQuerySchema)) query: { since?: string }) {
     return { success: true, message: "OK", data: await this.orders.activity(access, query.since) };
+  }
+
+  /** "Envoyer une alerte test": a new-order push and e-mail to the member asking, so they can check this device rings. */
+  @Post("alerts/test")
+  @HttpCode(HttpStatus.OK)
+  @RequireShopPermission("orders:manage")
+  @Throttle({ default: { limit: throttleLimit(3), ttl: 60_000 } })
+  async testAlert(@CurrentShop() access: ShopAccess, @CurrentUser() user: AccessTokenPayload) {
+    return { success: true, message: "Alerte test envoyée.", data: await this.orders.sendTestAlert(access, user.sub) };
   }
 
   /** Dashboard figures (order counts per chip, today's revenue, low-stock count). */

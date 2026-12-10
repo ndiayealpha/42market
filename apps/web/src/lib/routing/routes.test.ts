@@ -4,7 +4,7 @@ import { buildLoginUrl, isProtectedRoute, isPublicRoute, resolveCallbackUrl, rou
 
 describe("routes", () => {
   it("identifies protected routes and their nested paths", () => {
-    expect(isProtectedRoute(routes.main.home)).toBe(true);
+    expect(isProtectedRoute(routes.main.profile)).toBe(true);
     expect(isProtectedRoute(routes.main.root)).toBe(true);
     expect(isProtectedRoute(routes.auth.login)).toBe(false);
   });
@@ -14,6 +14,11 @@ describe("routes", () => {
     expect(isProtectedRoute(routes.main.search)).toBe(false);
     expect(isProtectedRoute(routes.main.notifications)).toBe(true);
     expect(isProtectedRoute(routes.main.favorites)).toBe(true);
+  });
+
+  it("keeps the waitlist's e-mailed links public (no account needed)", () => {
+    expect(isProtectedRoute(`${routes.main.waitlistConfirm}?token=abc`.split("?")[0])).toBe(false);
+    expect(isProtectedRoute(routes.main.waitlistUnsubscribe)).toBe(false);
   });
 
   it("carves out Page P (fiche produit) as public despite its dynamic segments", () => {
@@ -38,6 +43,14 @@ describe("routes", () => {
     expect(isProtectedRoute(routes.main.privacyPolicy)).toBe(false);
     expect(isProtectedRoute(routes.main.termsOfSale)).toBe(false);
     expect(isProtectedRoute(routes.main.cookiePolicy)).toBe(false);
+  });
+
+  it("carves out the home page and the cart as public, but not the checkout nested under the cart", () => {
+    expect(isProtectedRoute(routes.main.home)).toBe(false);
+    expect(isProtectedRoute(routes.main.cart)).toBe(false);
+    expect(isProtectedRoute(`${routes.main.cart}/`)).toBe(false);
+    expect(isProtectedRoute(routes.main.checkout)).toBe(true);
+    expect(isProtectedRoute(routes.main.orders)).toBe(true);
   });
 
   it("identifies public routes", () => {

@@ -17,6 +17,7 @@ export interface MerchantOrderDetailViewProps {
 export function MerchantOrderDetailView({ orderId }: MerchantOrderDetailViewProps) {
   const { order, isLoading, isError, refetch } = useMerchantOrder(orderId);
   const updateOrder = useUpdateMerchantOrder();
+  const acceptOrder = useUpdateMerchantOrder();
   const router = useRouter();
   const [now] = useState(() => new Date());
 
@@ -25,9 +26,23 @@ export function MerchantOrderDetailView({ orderId }: MerchantOrderDetailViewProp
 
   function handleAccept() {
     // Already started (another device)? Just open the checklist.
-    if (order?.status !== "a-preparer") return router.push(routes.commercant.orderPacking(orderId));
+    if (order?.status !== "a-accepter" && order?.status !== "a-preparer") return router.push(routes.commercant.orderPacking(orderId));
     updateOrder.mutate({ id: orderId, patch: { status: "en-preparation" } }, { onSuccess: () => router.push(routes.commercant.orderPacking(orderId)) });
   }
 
-  return <MerchantOrderDetailTemplate order={order} now={now} onAccept={handleAccept} isAccepting={updateOrder.isPending} />;
+  /** Accepted, prepared later: the order stays on this screen, now "À préparer". */
+  function handleAcceptOnly() {
+    acceptOrder.mutate({ id: orderId, patch: { status: "a-preparer" } }, { onSuccess: () => refetch() });
+  }
+
+  return (
+    <MerchantOrderDetailTemplate
+      order={order}
+      now={now}
+      onAccept={handleAccept}
+      isAccepting={updateOrder.isPending}
+      onAcceptOnly={handleAcceptOnly}
+      isAcceptingOnly={acceptOrder.isPending}
+    />
+  );
 }

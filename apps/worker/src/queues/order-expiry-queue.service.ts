@@ -8,17 +8,20 @@ import { redisConnection } from "./ping-queue.service.js";
 const QUEUE_NAME = "order-expiry";
 const SCHEDULER_ID = "order-expiry-sweep";
 /**
- * How often open orders are looked at: pickup reminders (due
- * PICKUP_REMINDER_LEAD_MINUTES before a window closes, so the sweep must be
- * well under that) and expiry (ORDER_EXPIRY_GRACE_HOURS after the window).
+ * How often open orders are looked at: new orders past their acceptance
+ * deadline (ORDER_ACCEPTANCE_MINUTES — the customer shouldn't wait long
+ * after it to learn the order is off, hence every minute), pickup reminders
+ * (due PICKUP_REMINDER_LEAD_MINUTES before a window closes) and expiry
+ * (ORDER_EXPIRY_GRACE_HOURS after the window). Each sweep is one indexed query when idle.
  */
-export const SWEEP_EVERY_MS = 5 * 60_000;
+export const SWEEP_EVERY_MS = 60_000;
 
 /**
  * Reminds customers whose order closes soon, and releases the stock of
- * orders nobody came to collect: a BullMQ job scheduler runs
- * `OrderLifecycleService.sendPickupReminders`, `expireOverdue` and
- * `expireUnpaid` (abandoned card payments) every 5 minutes.
+ * orders nobody came to collect or nobody at the shop accepted: a BullMQ job
+ * scheduler runs `OrderLifecycleService.expireUnaccepted`,
+ * `sendPickupReminders`, `expireOverdue` and `expireUnpaid` (abandoned card
+ * payments) every minute.
  * `upsertJobScheduler` is idempotent — several worker replicas (or
  * restarts) still produce one schedule, and the sweep itself is race-safe.
  */

@@ -48,6 +48,10 @@ export interface MerchantDashboardTemplateProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  /** "Alertes de nouvelles commandes" (ring, notifications, test) — a slot so stories can leave it out. */
+  alertSettings?: ReactNode;
+  /** "Prête à recevoir des commandes" / pause — first thing on the dashboard. */
+  readinessCard?: ReactNode;
 }
 
 /** Figma-measured surfaces of the dashboard cards (PIL on frame 218-1680) — the shell's `--merchant-*` vars cover the rest. */
@@ -146,6 +150,8 @@ export function MerchantDashboardTemplate({
   isLoading,
   isError,
   onRetry,
+  alertSettings,
+  readinessCard,
 }: MerchantDashboardTemplateProps) {
   const openingStatus = profile ? getOpeningStatus(profile.weeklyHours, now) : null;
   const scanHref = nextReadyOrderId ? routes.commercant.orderPickup(nextReadyOrderId) : `${routes.commercant.orders}?filtre=pret`;
@@ -158,6 +164,8 @@ export function MerchantDashboardTemplate({
         backHref={null}
         pill={openingStatus ? { label: openingStatus.label, tone: openingStatus.isOpen ? "success" : "danger" } : null}
       />
+
+      {readinessCard}
 
       <AsyncSection isLoading={isLoading} isError={isError} onRetry={onRetry} skeleton={<DashboardSkeleton />}>
         {/* Greeting + store bar */}
@@ -223,6 +231,17 @@ export function MerchantDashboardTemplate({
               </h3>
               <span className="text-xs text-catalog-text-secondary">Aujourd&apos;hui</span>
             </div>
+            {ordersSummary.toAccept > 0 && (
+              <Link
+                href={`${routes.commercant.orders}?filtre=a-preparer&etat=a-accepter`}
+                className="mt-4 flex items-center gap-2 bg-catalog-danger/10 px-4 py-3 text-sm font-semibold text-catalog-danger hover:underline"
+              >
+                <span className="flex-1">
+                  {ordersSummary.toAccept} nouvelle{ordersSummary.toAccept > 1 ? "s" : ""} commande{ordersSummary.toAccept > 1 ? "s" : ""} à accepter
+                </span>
+                <Icon name="arrow-right" size={16} decorative />
+              </Link>
+            )}
             <div className="mt-4 grid grid-cols-2 gap-3">
               <CounterTile
                 label="À préparer"
@@ -367,6 +386,8 @@ export function MerchantDashboardTemplate({
           )}
         </section>
       </AsyncSection>
+
+      {alertSettings}
     </Container>
   );
 }

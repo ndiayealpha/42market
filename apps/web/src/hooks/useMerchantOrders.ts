@@ -56,10 +56,12 @@ export function useMerchantOrdersPaged(filter: OrderFilter, search: string, filt
 }
 
 /** Chip counts, today's revenue and the low-stock count — computed server-side over the whole shop. */
-export function useMerchantStats(options: { enabled?: boolean } = {}) {
+/** `pollEveryMs`: keeps re-reading, hidden tab included (the new-order alerts rely on it). */
+export function useMerchantStats(options: { enabled?: boolean; pollEveryMs?: number } = {}) {
   const query = useQuery({
     queryKey: ["merchant-orders", "stats"],
     enabled: options.enabled ?? true,
+    ...(options.pollEveryMs ? { refetchInterval: options.pollEveryMs, refetchIntervalInBackground: true } : {}),
     queryFn: () => merchantOrderRepository.getStats(),
   });
 

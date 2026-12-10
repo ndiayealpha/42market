@@ -64,8 +64,14 @@ export const orderDtoSchema = z.object({
   refusalReason: z.enum(["PRODUITS_MANQUANTS", "RUPTURE_STOCK", "BOUTIQUE_FERMEE"]).nullable(),
   /** Who cancelled it (status CANCELLED): the shop (refusal), the customer, or SYSTEM (expired uncollected). */
   cancelledBy: orderActorSchema.nullable(),
-  /** The customer may still cancel: the shop hasn't started preparing it. */
+  /** The customer may still cancel: the shop hasn't accepted it yet. */
   canCancel: z.boolean(),
+  /** When the shop accepted it; null while it waits for the shop's answer. */
+  acceptedAtIso: isoTimestampSchema.nullable(),
+  /** While not accepted: past this instant, the order is cancelled. */
+  acceptanceDeadlineIso: isoTimestampSchema.nullable(),
+  /** Cancelled because the shop didn't accept it in time (cancelledBy SYSTEM). */
+  acceptanceExpired: z.boolean(),
   pickupStartIso: isoTimestampSchema,
   pickupEndIso: isoTimestampSchema,
   vatRatePercent: z.number(),

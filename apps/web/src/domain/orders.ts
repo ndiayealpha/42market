@@ -94,10 +94,13 @@ const REFUSAL_LABELS: Record<OrderRefusalReason, string> = {
 };
 
 /** Why a CANCELLED order was cancelled, in the customer's words — the tracking page's only explanation. */
-export function describeCancellation(order: Pick<FullOrder, "cancelledBy" | "refusalReason"> & { payment?: FullOrder["payment"] }): string {
+export function describeCancellation(order: Pick<FullOrder, "cancelledBy" | "refusalReason" | "acceptanceExpired"> & { payment?: FullOrder["payment"] }): string {
   // Card payment never completed (page expired, abandoned or declined).
   if (order.cancelledBy === "SYSTEM" && order.payment?.status === "FAILED") {
     return "Le paiement par carte n'a pas été finalisé à temps : la commande a été annulée et les articles remis en rayon. Rien ne vous a été débité.";
+  }
+  if (order.cancelledBy === "SYSTEM" && order.acceptanceExpired) {
+    return "L'épicerie n'a pas confirmé votre commande à temps : elle a été annulée et les articles remis en rayon. Rien ne vous a été facturé. Vous pouvez repasser commande chez cette épicerie ou une autre.";
   }
   switch (order.cancelledBy) {
     case "CUSTOMER":
@@ -140,8 +143,14 @@ export interface FullOrder {
   qrToken: string;
   pin: string;
   preparerFirstName?: string;
-  /** The shop hasn't started preparing it yet: the customer can still cancel. */
+  /** The shop hasn't accepted it yet: the customer can still cancel. */
   canCancel?: boolean;
+  /** Set while the shop hasn't accepted the order: past it, the order is cancelled. Absent once accepted. */
+  acceptanceDeadlineIso?: string;
+  /** When the shop accepted it. */
+  acceptedAtIso?: string;
+  /** Cancelled because the shop didn't accept it in time. */
+  acceptanceExpired?: boolean;
   cancelledBy?: OrderCancelledBy;
   refusalReason?: OrderRefusalReason;
 }
@@ -189,6 +198,23 @@ export const ORDER_STATUS_HERO_CONFIG: Record<OrderStatus, OrderStatusHeroConfig
   },
 };
 
+/** Placed (and paid, by card), but the shop hasn't accepted it yet. */
+export function isAwaitingAcceptance(order: Pick<FullOrder, "status" | "acceptanceDeadlineIso">): boolean {
+  return order.status === "PREPARING" && Boolean(order.acceptanceDeadlineIso);
+}
+
+const AWAITING_ACCEPTANCE_HERO: OrderStatusHeroConfig = {
+  icon: "clock",
+  tone: "warning",
+  title: "Commande envoyée ! En attente de confirmation",
+  description: (storeName) => `${storeName} doit confirmer votre commande. Vous serez prévenu dès qu'elle est acceptée.`,
+};
+
+/** The hero's content: the status table, with the "waiting for the shop" stage in front of PREPARING. */
+export function getOrderStatusHero(order: Pick<FullOrder, "status" | "acceptanceDeadlineIso">): OrderStatusHeroConfig {
+  return isAwaitingAcceptance(order) ? AWAITING_ACCEPTANCE_HERO : ORDER_STATUS_HERO_CONFIG[order.status];
+}
+
 export type TrackingStepStatus = "done" | "current" | "upcoming";
 
 export interface TrackingStep {
@@ -222,7 +248,8 @@ export function describeCardPayment(payment: FullOrder["payment"]): { title: str
 
 /** Pure, tested — the 4 steps and their statuses derive entirely from `order.status`/`order.preparerFirstName`, never from component state. */
 export function getTrackingSteps(order: FullOrder): TrackingStep[] {
-  const current = order.status === "CANCELLED" ? 0 : TRACKING_STAGE_INDEX[order.status];
+  const awaiting = isAwaitingAcceptance(order);
+  const current = order.status === "CANCELLED" || awaiting ? 0 : TRACKING_STAGE_INDEX[order.status];
   const preparerLabel = order.preparerFirstName ? `${order.preparerFirstName} de l'épicerie` : "l'épicier";
 
   const statusFor = (stepIndex: number): TrackingStepStatus => {
@@ -232,16 +259,29 @@ export function getTrackingSteps(order: FullOrder): TrackingStep[] {
   };
 
   return [
-    {
-      id: "transmitted",
-      title: order.status === "AWAITING_PAYMENT" ? "En attente du paiement par carte" : "Commande transmise & validée",
-      description:
-        order.status === "AWAITING_PAYMENT"
-          ? "La commande sera transmise à l'épicerie dès la confirmation du paiement."
-          : "Le bon de préparation a été transmis à l'épicerie.",
-      timeLabel: formatTime(order.createdAtIso),
-      status: statusFor(0),
-    },
+    order.status === "AWAITING_PAYMENT"
+      ? {
+          id: "transmitted",
+          title: "En attente du paiement par carte",
+          description: "La commande sera transmise à l'épicerie dès la confirmation du paiement.",
+          timeLabel: formatTime(order.createdAtIso),
+          status: statusFor(0),
+        }
+      : awaiting
+        ? {
+            id: "transmitted",
+            title: "En attente de confirmation de l'épicerie",
+            description: `L'épicerie a jusqu'à ${formatTime(order.acceptanceDeadlineIso as string)} pour accepter votre commande. Sans réponse, elle est annulée et rien ne vous est facturé.`,
+            timeLabel: formatTime(order.createdAtIso),
+            status: statusFor(0),
+          }
+        : {
+            id: "transmitted",
+            title: order.acceptedAtIso ? "Commande acceptée par l'épicerie" : "Commande transmise & validée",
+            description: "Le bon de préparation a été transmis à l'épicerie.",
+            timeLabel: formatTime(order.acceptedAtIso ?? order.createdAtIso),
+            status: statusFor(0),
+          },
     {
       id: "preparing",
       title: `En cours de préparation par ${preparerLabel}`,

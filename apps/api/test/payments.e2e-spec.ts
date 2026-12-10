@@ -257,7 +257,9 @@ describe("Card payments (e2e)", () => {
     const view = await request(app.getHttpServer()).get(`/api/v1/orders/${orderId}`).set(auth(customer)).expect(200);
     expect(view.body.data).toMatchObject({ status: "PREPARING", paymentStatus: "AUTHORIZED" });
     const board = await request(app.getHttpServer()).get(merchant(`/orders/${orderId}`)).set(auth(owner)).expect(200);
-    expect(board.body.data).toMatchObject({ status: "a-preparer", paymentMethod: "ONLINE", paymentStatus: "AUTHORIZED" });
+    // Its acceptance clock starts at authorization: the shop now has to accept it.
+    expect(board.body.data).toMatchObject({ status: "a-accepter", paymentMethod: "ONLINE", paymentStatus: "AUTHORIZED" });
+    expect(board.body.data.acceptanceDeadlineIso).not.toBeNull();
     expect(shopEmails.filter((mail) => mail.to === emails.owner && mail.subject.includes(`Nouvelle commande ${placed.body.data.reference}`))).toHaveLength(1);
   });
 

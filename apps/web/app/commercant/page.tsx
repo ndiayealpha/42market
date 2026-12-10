@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 /** Merchant dashboard — commandes du jour, alertes stock et chiffre d'affaires, all real counts/sums over the mock repositories (see `domain/merchant-dashboard`). */
 export default async function MerchantDashboardPage() {
-  await verifyMerchantSession(routes.commercant.root);
+  const { user, activeShop } = await verifyMerchantSession(routes.commercant.root);
 
-  return <MerchantDashboardView />;
+  return <MerchantDashboardView userId={user.id} canManageShop={activeShop.role !== "MEMBER"} />;
 }

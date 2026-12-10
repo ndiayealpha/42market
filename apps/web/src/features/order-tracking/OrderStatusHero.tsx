@@ -2,7 +2,7 @@
 
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { getAutomaticReminderTime, ORDER_STATUS_HERO_CONFIG, type FullOrder } from "@/src/domain/orders";
+import { getAutomaticReminderTime, getOrderStatusHero, type FullOrder } from "@/src/domain/orders";
 import { formatTime } from "@/src/lib/format";
 
 export interface OrderStatusHeroProps {
@@ -17,7 +17,7 @@ export interface OrderStatusHeroProps {
  * shared vocabulary (flagged in the compte-rendu).
  */
 export function OrderStatusHero({ order, now }: OrderStatusHeroProps) {
-  const heroConfig = ORDER_STATUS_HERO_CONFIG[order.status];
+  const heroConfig = getOrderStatusHero(order);
   const reminderAt = getAutomaticReminderTime(order, now);
   const description = heroConfig.description(order.store.name);
   const [before, after] = description.split(order.store.name);

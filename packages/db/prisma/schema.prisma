@@ -65,6 +65,10 @@ enum OrderEventType {
   PAYMENT_CAPTURED
   PAYMENT_CANCELLED
   PAYMENT_FAILED
+  /// The shop accepted the order (explicitly, or by starting to prepare it).
+  ACCEPTED
+  /// Nobody at the shop accepted the order before its acceptance deadline: cancelled by the system.
+  ACCEPTANCE_EXPIRED
 
   @@map("order_event_type")
 }
@@ -453,6 +457,16 @@ model Shop {
   stripeAccountSnapshot Json?               @map("stripe_account_snapshot")
   stripeAccountSyncedAt DateTime?           @map("stripe_account_synced_at")
 
+  /// When the shop went online for customers ("Ouvrir ma boutique", only
+  /// once its readiness checklist was complete). Null: approved or not, it
+  /// is not listed and takes no orders yet.
+  openedAt              DateTime?           @map("opened_at")
+  /// Set while the shop takes no new orders ("Mettre en pause"): it stays
+  /// listed, with a notice; orders already placed go on as usual.
+  ordersPausedAt        DateTime?           @map("orders_paused_at")
+  /// Last "Envoyer une alerte test" that reached a team member (e-mail or push).
+  alertTestedAt         DateTime?           @map("alert_tested_at")
+
   members                ShopMember[]
   invitations            ShopInvitation[]
   categories             ShopCategory[]
@@ -635,6 +649,15 @@ model Order {
   /// When the shop started preparing (merchant "en préparation" step);
   /// null while the order is still waiting in the "à préparer" queue.
   preparationStartedAt    DateTime?           @map("preparation_started_at")
+  /// When the shop accepted the order — explicitly, or by starting to
+  /// prepare it. Null while it waits for the shop's answer ("à accepter").
+  acceptedAt              DateTime?           @map("accepted_at")
+  /// Past this instant, an order still not accepted is cancelled by the
+  /// worker (stock released, card hold cancelled). Set when the order reaches
+  /// the shop: at checkout (on-site payment) or at card authorization.
+  acceptanceDeadlineAt    DateTime?           @map("acceptance_deadline_at")
+  /// When the worker re-alerted the shop about this still-unaccepted order (once per order).
+  acceptanceRemindedAt    DateTime?           @map("acceptance_reminded_at")
   /// Set with status CANCELLED: the shop refused it, the customer cancelled
   /// it, or it expired uncollected (SYSTEM). Null on orders cancelled before
   /// this column existed (they were all shop refusals).
@@ -667,6 +690,8 @@ model Order {
   @@index([shopId, status])
   /// The expiry sweep: open orders whose pickup window ended long ago.
   @@index([status, pickupEndAt])
+  /// The acceptance sweep: open orders whose acceptance deadline passed.
+  @@index([status, acceptanceDeadlineAt])
   @@map("orders")
 }
 
@@ -837,4 +862,42 @@ model PushSubscription {
 
   @@index([userId])
   @@map("push_subscriptions")
+}
+
+enum WaitlistRole {
+  CUSTOMER
+  MERCHANT
+
+  @@map("waitlist_role")
+}
+
+/// "Prévenez-moi quand une épicerie ouvre près de chez moi" (customers) or
+/// "je veux ouvrir ici" (merchants), left where no shop is within reach.
+/// No account needed; counted only once the e-mail is confirmed (double
+/// opt-in). Never shared with third parties.
+model WaitlistEntry {
+  id         String       @id
+  /// Lower-cased.
+  email      String
+  postalCode String       @map("postal_code")
+  city       String
+  latitude   Float
+  longitude  Float
+  role       WaitlistRole
+  /// When the person ticked the consent box (last submission).
+  consentAt  DateTime     @map("consent_at")
+  /// Null until the link in the confirmation e-mail is opened.
+  confirmedAt DateTime?   @map("confirmed_at")
+  /// SHA-256 of the confirmation link's token (the token itself is only e-mailed).
+  confirmTokenHash String?  @unique @map("confirm_token_hash")
+  confirmTokenExpiresAt DateTime? @map("confirm_token_expires_at")
+  /// In every e-mail's "se désinscrire" link; only ever unsubscribes this entry.
+  unsubscribeToken String  @unique @map("unsubscribe_token")
+  unsubscribedAt   DateTime? @map("unsubscribed_at")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([email, postalCode])
+  @@index([postalCode])
+  @@map("waitlist_entries")
 }

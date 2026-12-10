@@ -4,21 +4,20 @@ import { CountdownBar } from "@/src/components/organisms/CountdownBar/CountdownB
 import { PromoSection } from "@/src/components/organisms/PromoSection/PromoSection";
 import { PROMO_ITEMS, PROMO_SECTION_CONTENT, withLiveDealFigures } from "@/src/components/organisms/PromoSection/PromoSection.data";
 import { FEATURE_FLAGS } from "@/src/config/feature-flags";
-import { DEFAULT_CITY } from "@/src/domain/user-location";
-import { filterStoresByCity, sortStores, withComputedDistance } from "@/src/domain/store-listing";
+import { formatSearchArea } from "@/src/domain/user-location";
+import { sortStores, storesNear } from "@/src/domain/store-listing";
 import { StoreGridSection } from "@/src/features/stores/StoreGridSection";
 import { PreordersSection } from "@/src/features/preorders/PreordersSection";
 import { RecipesSection } from "@/src/features/recipes/RecipesSection";
 import { useAllStores } from "@/src/hooks/useAllStores";
 import { useStoreDeals } from "@/src/hooks/useStoreDeals";
 import { usePreorderCampaigns } from "@/src/hooks/usePreorderCampaigns";
-import { useUserGeolocation } from "@/src/hooks/useUserGeolocation";
 import { useUserLocationState } from "@/src/lib/location/location.store";
+import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 
 export function DashboardView() {
   const { stores, isLoading: storesLoading } = useAllStores();
-  const { coordinates, status: geolocationStatus } = useUserGeolocation();
-  const { city } = useUserLocationState();
+  const { place, radiusKm } = useUserLocationState();
   const preorders = usePreorderCampaigns();
   const deals = useStoreDeals();
   // Real figures only: how many products are on promotion right now, and the best real discount.
@@ -29,16 +28,9 @@ export function DashboardView() {
         maxDiscountPercent: deals.stores.reduce((max, store) => Math.max(max, store.maxDiscountPercent), 0),
       };
 
-  const sortedStores = sortStores(withComputedDistance(filterStoresByCity(stores, city), coordinates), "distance");
-  // Not just "error"/"unsupported": the server has no `navigator` at all, so it always
-  // renders as if geolocation were unsupported — matching that on the client's first
-  // render too (i.e. "loading" also counts as fallback) avoids a hydration mismatch
-  // (found live-testing the city picker, pre-existing, unrelated to it).
-  const usesFallbackDistance = geolocationStatus !== "success";
-  const emptyMessage =
-    city === DEFAULT_CITY
-      ? "Aucune épicerie à afficher pour l'instant."
-      : `Aucune épicerie 42 Markets à ${city} pour l'instant — le réseau n'est disponible qu'à ${DEFAULT_CITY} actuellement.`;
+  // Real distances from the visitor's chosen place (header picker), within their radius.
+  const sortedStores = sortStores(storesNear(stores, place.coordinates, radiusKm), "distance");
+  const noShopNearby = !storesLoading && sortedStores.length === 0;
 
   return (
     <>
@@ -57,20 +49,24 @@ export function DashboardView() {
       />
 
       <div className="mx-auto max-w-[1280px] space-y-12 px-4 pt-6 pb-12 sm:px-6 xl:px-0">
-        <StoreGridSection
-          id="nearby-stores"
-          title="Épiceries près de vous"
-          subtitle={usesFallbackDistance ? "Distances estimées — partagez votre position pour un tri plus précis." : undefined}
-          action={
-            <p className="text-sm">
-              <span className="font-semibold text-ink-muted">Classées par : </span>
-              <span className="font-bold text-foreground-strong">distance la plus courte</span>
-            </p>
-          }
-          stores={sortedStores}
-          isLoading={storesLoading}
-          emptyMessage={emptyMessage}
-        />
+        {noShopNearby ? (
+          <WaitlistCard place={place} radiusKm={radiusKm} />
+        ) : (
+          <StoreGridSection
+            id="nearby-stores"
+            title="Épiceries près de vous"
+            subtitle={`Épiceries ${formatSearchArea(place, radiusKm)} — changez de lieu ou de rayon en haut de la page.`}
+            action={
+              <p className="text-sm">
+                <span className="font-semibold text-ink-muted">Classées par : </span>
+                <span className="font-bold text-foreground-strong">distance la plus courte</span>
+              </p>
+            }
+            stores={sortedStores}
+            isLoading={storesLoading}
+            emptyMessage="Aucune épicerie à afficher pour l'instant."
+          />
+        )}
 
         <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
 

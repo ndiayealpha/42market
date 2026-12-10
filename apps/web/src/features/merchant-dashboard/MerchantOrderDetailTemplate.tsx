@@ -19,6 +19,7 @@ import { MerchantButton, MerchantButtonLink, MerchantPanel, OrderPill } from "./
 import { MerchantPageHeader } from "./MerchantPageHeader";
 
 const STATUS_LABEL: Record<MerchantOrder["status"], string> = {
+  "a-accepter": "À accepter",
   "a-preparer": "À préparer",
   "en-preparation": "En préparation",
   pret: "Prêt",
@@ -29,9 +30,12 @@ const STATUS_LABEL: Record<MerchantOrder["status"], string> = {
 export interface MerchantOrderDetailTemplateProps {
   order: MerchantOrder;
   now: Date;
-  /** "Accepter & Préparer": starts the preparation, then opens the packing checklist. */
+  /** "Accepter & Préparer" / "Commencer la préparation": starts the preparation (accepting a new order on the way), then opens the packing checklist. */
   onAccept: () => void;
   isAccepting: boolean;
+  /** "Accepter" a new order without starting it yet (prepared later, for its pickup slot). */
+  onAcceptOnly: () => void;
+  isAcceptingOnly: boolean;
 }
 
 function InfoTile({ label, icon, children }: { label: string; icon: React.ReactNode; children: React.ReactNode }) {
@@ -70,8 +74,9 @@ function ItemCard({ item }: { item: MerchantOrder["items"][number] }) {
   );
 }
 
-export function MerchantOrderDetailTemplate({ order, now, onAccept, isAccepting }: MerchantOrderDetailTemplateProps) {
-  const isOpen = order.status === "a-preparer" || order.status === "en-preparation";
+export function MerchantOrderDetailTemplate({ order, now, onAccept, isAccepting, onAcceptOnly, isAcceptingOnly }: MerchantOrderDetailTemplateProps) {
+  const isOpen = order.status === "a-accepter" || order.status === "a-preparer" || order.status === "en-preparation";
+  const isBusy = isAccepting || isAcceptingOnly;
   const refusal = order.refusalReasonId ? REFUSAL_REASONS.find((reason) => reason.id === order.refusalReasonId) : undefined;
   const total = order.status === "refuse" ? computeOrderedTotal(order) : computeOrderTotal(order);
 
@@ -99,6 +104,17 @@ export function MerchantOrderDetailTemplate({ order, now, onAccept, isAccepting 
             </InfoTile>
           </div>
         </div>
+
+        {order.status === "a-accepter" && (
+          <p role="status" className="flex items-start gap-2 bg-catalog-danger/10 px-4 py-3 text-sm font-semibold text-catalog-danger">
+            <MerchantOrderIcon name="warning" size={16} className="mt-0.5 shrink-0" />
+            <span>
+              Nouvelle commande à accepter
+              {order.acceptanceDeadlineIso ? ` avant ${formatOrderDayTime(order.acceptanceDeadlineIso, now).toLowerCase()}` : ""}. Sans réponse, elle sera annulée
+              automatiquement et le client prévenu.
+            </span>
+          </p>
+        )}
 
         {order.status === "termine" && order.closedAtIso && (
           <p className="flex items-center gap-2 text-sm text-catalog-success">
@@ -150,9 +166,14 @@ export function MerchantOrderDetailTemplate({ order, now, onAccept, isAccepting 
               Refuser et signaler une rupture
             </MerchantButtonLink>
           )}
-          {order.status === "a-preparer" && (
-            <MerchantButton tone="dark" size="lg" icon={<MerchantOrderIcon name="check-double" size={18} />} onClick={onAccept} disabled={isAccepting} aria-busy={isAccepting}>
-              {isAccepting ? "Ouverture…" : "Accepter & Préparer"}
+          {order.status === "a-accepter" && (
+            <MerchantButton tone="outline" size="lg" icon={<Icon name="check-circle" size={16} decorative />} onClick={onAcceptOnly} disabled={isBusy} aria-busy={isAcceptingOnly}>
+              {isAcceptingOnly ? "Acceptation…" : "Accepter"}
+            </MerchantButton>
+          )}
+          {(order.status === "a-accepter" || order.status === "a-preparer") && (
+            <MerchantButton tone="dark" size="lg" icon={<MerchantOrderIcon name="check-double" size={18} />} onClick={onAccept} disabled={isBusy} aria-busy={isAccepting}>
+              {isAccepting ? "Ouverture…" : order.status === "a-accepter" ? "Accepter & Préparer" : "Commencer la préparation"}
             </MerchantButton>
           )}
           {order.status === "en-preparation" && (

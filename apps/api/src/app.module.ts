@@ -24,6 +24,7 @@ import { ShopsModule } from "./shops/shops.module.js";
 import { CatalogModule } from "./catalog/catalog.module.js";
 import { MerchantModule } from "./merchant/merchant.module.js";
 import { ContactModule } from "./contact/contact.module.js";
+import { WaitlistModule } from "./waitlist/waitlist.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
 import { PushModule } from "./push/push.module.js";
 import { RecipesModule } from "./recipes/recipes.module.js";
@@ -49,6 +50,7 @@ import { ReviewsModule } from "./reviews/reviews.module.js";
     CatalogModule,
     MerchantModule,
     ContactModule,
+    WaitlistModule,
     PaymentsModule,
     ReviewsModule,
     RecipesModule,

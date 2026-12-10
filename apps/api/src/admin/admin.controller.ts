@@ -18,6 +18,7 @@ import type { AccessTokenPayload } from "../auth/token.service.js";
 import { AppExceptionFilter } from "../common/app-exception.filter.js";
 import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { AdminGuard } from "./admin.guard.js";
+import { WaitlistService } from "../waitlist/waitlist.service.js";
 import { AdminService } from "./admin.service.js";
 
 /** The platform team's back-office: shop applications and contact messages. */
@@ -25,7 +26,10 @@ import { AdminService } from "./admin.service.js";
 @UseFilters(AppExceptionFilter)
 @UseGuards(JwtAuthGuard, AdminGuard)
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly waitlist: WaitlistService
+  ) {}
 
   @Get("summary")
   async summary() {
@@ -40,7 +44,7 @@ export class AdminController {
   @Post("applications/:id/approve")
   @HttpCode(HttpStatus.OK)
   async approve(@CurrentUser() user: AccessTokenPayload, @Param("id") id: string, @Body(new ZodValidationPipe(approveApplicationSchema)) body: ApproveApplicationRequest) {
-    return { success: true, message: "Épicerie mise en ligne.", data: await this.admin.approve(user.sub, id, body ?? {}) };
+    return { success: true, message: "Dossier validé : le gérant peut ouvrir sa boutique.", data: await this.admin.approve(user.sub, id, body ?? {}) };
   }
 
   @Post("applications/:id/reject")
@@ -58,6 +62,22 @@ export class AdminController {
     response.setHeader("Cache-Control", "private, no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.send(file.body);
+  }
+
+  // ── Waitlist ("pas d'épicerie près de chez moi") ──
+  @Get("waitlist")
+  async waitlistAreas() {
+    return { success: true, message: "OK", data: await this.waitlist.areas() };
+  }
+
+  /** Confirmed entries as CSV (e-mails included: team only, never cached). */
+  @Get("waitlist.csv")
+  async waitlistCsv(@Res() response: Response) {
+    response.setHeader("Content-Type", "text/csv; charset=utf-8");
+    response.setHeader("Content-Disposition", 'attachment; filename="liste-attente.csv"');
+    response.setHeader("Cache-Control", "private, no-store");
+    // BOM: Excel reads the accents as UTF-8.
+    response.send(`\uFEFF${await this.waitlist.csv()}`);
   }
 
   @Get("contact-requests")

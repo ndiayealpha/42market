@@ -12,6 +12,7 @@ const TABS = [
   { href: routes.admin.applications, label: "Épiceries" },
   { href: routes.admin.messages, label: "Messages" },
   { href: routes.admin.reviews, label: "Avis" },
+  { href: routes.admin.waitlist, label: "Liste d'attente" },
 ];
 
 /** Plain, functional frame for the platform team — not a customer-facing screen. */

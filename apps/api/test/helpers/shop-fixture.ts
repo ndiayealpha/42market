@@ -29,6 +29,8 @@ export async function createTestShop(
   input: {
     slug: string;
     status?: "ACTIVE" | "PENDING" | "SUSPENDED";
+    /** Online for customers (`openedAt` set). Default: true for an ACTIVE shop. */
+    opened?: boolean;
     members?: Array<{ userId: string; role: "OWNER" | "MANAGER" | "MEMBER" }>;
     products?: Array<{ slug: string; price: number; stockQuantity: number; lowStockThreshold?: number; compareAtPrice?: number }>;
   }
@@ -41,6 +43,7 @@ export async function createTestShop(
       slug: input.slug,
       name: `Shop ${input.slug}`,
       status: input.status ?? "ACTIVE",
+      openedAt: (input.opened ?? (input.status ?? "ACTIVE") === "ACTIVE") ? new Date() : null,
       city: "Saint-Étienne",
       openingHours: TEST_OPENING_HOURS,
       categories: { create: [{ id: categoryId, slug: "fruits", label: "Fruits" }] },

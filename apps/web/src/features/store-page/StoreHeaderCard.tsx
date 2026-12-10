@@ -97,6 +97,11 @@ export function StoreHeaderCard({ store, now }: StoreHeaderCardProps) {
           <FavoriteButton itemId={store.id} isFavorite={isFavorite} label={getFavoriteLabel(store.name, isFavorite)} tone="solid" kind="store" />
         </div>
       </div>
+      {store.acceptsOrders === false && (
+        <p role="status" className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm font-semibold text-catalog-danger">
+          {store.name} ne prend pas de nouvelles commandes pour le moment. Vous pouvez parcourir ses rayons et revenir plus tard.
+        </p>
+      )}
     </div>
   );
 }

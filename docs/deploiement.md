@@ -5,7 +5,7 @@ Tout tourne sur un seul serveur avec Docker Compose ([docker-compose.prod.yml](.
 ```
 Internet ─▶ caddy (HTTPS auto) ─┬─▶ web (Next.js) ─▶ api (NestJS) ─▶ postgres (PostGIS), redis
                                 └─▶ api : webhook Stripe uniquement
-            worker : tâches toutes les 5 min (rappels, commandes non retirées, paiements abandonnés)
+            worker : tâches chaque minute (relance puis annulation des commandes non acceptées, rappels, non retirées, paiements abandonnés)
             backup : sauvegarde quotidienne de la base et des fichiers envoyés
 ```
 
