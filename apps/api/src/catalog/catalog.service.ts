@@ -1,0 +1,126 @@
+import { Injectable } from "@nestjs/common";
+import type { ProductDto, ProductSearchQuery, ProductsPageDto, ProductsQuery } from "@42markets/contracts";
+import type { Prisma } from "@42markets/db";
+
+import { AppError } from "../common/app-error.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { NEW_PRODUCT_DAYS, toProductDto } from "./product-rules.js";
+import { LISTED_SHOP } from "../shops/shop-visibility.js";
+
+const PRODUCT_INCLUDE = {
+  category: { select: { slug: true, label: true } },
+  shop: { select: { slug: true, name: true } },
+} satisfies Prisma.ProductInclude;
+
+/** Customers only ever see active products of ACTIVE shops. */
+const VISIBLE: Prisma.ProductWhereInput = { isActive: true, shop: LISTED_SHOP };
+
+/** Orders that count as a real sale for "populaires" / best-sellers. */
+const SOLD_ORDER_STATUSES = ["PREPARING", "READY", "COMPLETED"] as const;
+
+/** PUBLIC catalog reads (no session). */
+@Injectable()
+export class CatalogService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private get db() {
+    return this.prisma.client;
+  }
+
+  async listShopProducts(shopSlug: string, query: ProductsQuery): Promise<ProductsPageDto> {
+    await this.assertActiveShop(shopSlug);
+    const now = new Date();
+
+    const where: Prisma.ProductWhereInput = {
+      ...VISIBLE,
+      shop: { slug: shopSlug, ...LISTED_SHOP },
+      ...(query.rayon ? { category: { slug: query.rayon } } : {}),
+      ...(query.filter === "promo" ? this.runningPromo(now) : {}),
+      // Two columns of the same row: a Prisma field reference, so paging and the count stay in SQL.
+      ...(query.filter === "low-stock" ? { stockQuantity: { gt: 0, lte: this.db.product.fields.lowStockThreshold } } : {}),
+    };
+
+    const orderBy: Prisma.ProductOrderByWithRelationInput[] =
+      query.filter === "low-stock"
+        ? [{ stockQuantity: "asc" }, { name: "asc" }]
+        : query.sort === "nouveautes"
+          ? [{ createdAt: "desc" }, { name: "asc" }]
+          : [{ orderItems: { _count: "desc" } }, { name: "asc" }];
+
+    const [rows, totalCount] = await Promise.all([
+      this.db.product.findMany({ where, include: PRODUCT_INCLUDE, orderBy, skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
+      this.db.product.count({ where }),
+    ]);
+    return { products: rows.map((row) => toProductDto(row, now)), page: query.page, pageSize: query.pageSize, totalCount };
+  }
+
+  async getProduct(shopSlug: string, productSlug: string): Promise<{ product: ProductDto; similar: ProductDto[] }> {
+    const now = new Date();
+    const row = await this.db.product.findFirst({ where: { ...VISIBLE, slug: productSlug, shop: { slug: shopSlug, ...LISTED_SHOP } }, include: PRODUCT_INCLUDE });
+    if (!row) throw AppError.notFound("PRODUCT_NOT_FOUND", "Produit introuvable.");
+
+    const similar = await this.db.product.findMany({
+      where: { ...VISIBLE, shopId: row.shopId, categoryId: row.categoryId, id: { not: row.id }, stockQuantity: { gt: 0 } },
+      include: PRODUCT_INCLUDE,
+      orderBy: [{ orderItems: { _count: "desc" } }, { name: "asc" }],
+      take: 4,
+    });
+    return { product: toProductDto(row, now), similar: similar.map((entry) => toProductDto(entry, now)) };
+  }
+
+  /** Ranked by units actually ordered (refused orders don't count). */
+  async getBestSellers(shopSlug: string, limit: number): Promise<Array<{ rank: number; product: ProductDto }>> {
+    const shop = await this.assertActiveShop(shopSlug);
+    const sales = await this.db.orderItem.groupBy({
+      by: ["productId"],
+      where: { productId: { not: null }, order: { shopId: shop.id, status: { in: [...SOLD_ORDER_STATUSES] } }, product: { isActive: true } },
+      _sum: { quantity: true },
+      orderBy: { _sum: { quantity: "desc" } },
+      take: limit,
+    });
+    const ids = sales.map((sale) => sale.productId).filter((id): id is string => id !== null);
+    const rows = await this.db.product.findMany({ where: { id: { in: ids } }, include: PRODUCT_INCLUDE });
+    const now = new Date();
+    return ids.flatMap((id, index) => {
+      const row = rows.find((candidate) => candidate.id === id);
+      return row ? [{ rank: index + 1, product: toProductDto(row, now) }] : [];
+    });
+  }
+
+  /** Cross-shop listing: text search, running promotions, or recent arrivals. */
+  async search(query: ProductSearchQuery): Promise<ProductDto[]> {
+    const now = new Date();
+    const where: Prisma.ProductWhereInput = {
+      ...VISIBLE,
+      ...(query.ids ? { id: { in: query.ids } } : {}),
+      ...(query.q ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { description: { contains: query.q, mode: "insensitive" } }] } : {}),
+      ...(query.filter === "promo" ? this.runningPromo(now) : {}),
+      ...(query.filter === "new" ? { createdAt: { gte: new Date(now.getTime() - NEW_PRODUCT_DAYS * 24 * 60 * 60 * 1000) } } : {}),
+    };
+    const rows = await this.db.product.findMany({
+      where,
+      include: PRODUCT_INCLUDE,
+      orderBy: query.filter === "new" ? [{ createdAt: "desc" }] : [{ orderItems: { _count: "desc" } }, { name: "asc" }],
+      take: query.limit,
+    });
+    return rows.map((row) => toProductDto(row, now));
+  }
+
+  /**
+   * A promotion running now, as the DTO itself defines it (crossed-out price
+   * above the price, inside its dates) — in SQL, so a page is never short
+   * and the total matches what is listed.
+   */
+  private runningPromo(now: Date): Prisma.ProductWhereInput {
+    return {
+      compareAtPrice: { not: null, gt: this.db.product.fields.price },
+      AND: [{ OR: [{ promoStartsAt: null }, { promoStartsAt: { lte: now } }] }, { OR: [{ promoEndsAt: null }, { promoEndsAt: { gte: now } }] }],
+    };
+  }
+
+  private async assertActiveShop(slug: string) {
+    const shop = await this.db.shop.findFirst({ where: { slug, ...LISTED_SHOP }, select: { id: true } });
+    if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
+    return shop;
+  }
+}

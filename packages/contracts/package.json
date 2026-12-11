@@ -1,0 +1,21 @@
+{
+  "name": "@42markets/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@42markets/config": "workspace:*",
+    "@types/node": "^22.10.5",
+    "typescript": "^6.0.2"
+  }
+}

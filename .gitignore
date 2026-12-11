@@ -1,7 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# dependencies
-/node_modules
+# dependencies (unanchored: matches node_modules at root AND in every
+# apps/*, packages/* workspace)
+node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -10,15 +11,22 @@
 !.yarn/releases
 !.yarn/versions
 
+# monorepo build tooling
+.turbo
+dist
+
 # testing
-/coverage
+coverage
 
 # next.js
-/.next/
+.next/
 /out/
 
 # production
 /build
+
+# prisma
+packages/db/generated
 
 # misc
 .DS_Store
@@ -32,9 +40,14 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+!.env.prod.example
 
 # vercel
 .vercel
+
+# local (no-Docker) dev Postgres+PostGIS/Redis — see scripts/local-db.sh
+.devtools/
 
 # typescript
 *.tsbuildinfo
@@ -42,3 +55,9 @@ next-env.d.ts
 
 *storybook.log
 storybook-static
+
+# Local uploads (StorageService "local" driver)
+/.data/
+
+# Production backups (docker-compose.prod.yml service "backup")
+/backups/

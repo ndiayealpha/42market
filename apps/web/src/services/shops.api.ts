@@ -1,0 +1,139 @@
+import type { ProductDto, ProductsPageDto, ProductsQuery, ProductSearchQuery, ShopCategoryDto, ShopDetailDto, ShopSummaryDto } from "@42markets/contracts";
+
+import type { Product } from "@/src/domain/catalog";
+import type { Store } from "@/src/domain/store";
+import { getStoreStatus, type StoreDetail } from "@/src/domain/store-detail";
+import type { Category } from "@/src/domain/store-merchandising";
+import { publicApiUrl } from "@/src/lib/backend/public-fetch";
+import { routes } from "@/src/lib/routing/routes";
+
+/** Shown when a shop has no photo yet — the brand mark, letterboxed rather than cropped. */
+const PLACEHOLDER_IMAGE = { src: "/logo-mark.svg", fit: "contain" as const };
+
+async function getJson<T>(path: string): Promise<T | null> {
+  const response = await fetch(publicApiUrl(path), { cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`GET ${path} failed with ${response.status}`);
+  const json: { data: T } = await response.json();
+  return json.data;
+}
+
+export function toStore(shop: ShopSummaryDto, now: Date): Store {
+  return {
+    id: shop.slug,
+    href: routes.main.epicerieDetail(shop.slug),
+    name: shop.name,
+    image: shop.image.url ? { src: shop.image.url, alt: shop.name, fit: shop.image.fit } : { ...PLACEHOLDER_IMAGE, alt: shop.name },
+    rating: shop.rating,
+    distanceMeters: shop.distanceMeters,
+    coordinates: shop.coordinates,
+    status: getStoreStatus(shop.openingHours, now),
+    description: shop.description,
+    pickupMinutes: shop.pickupMinutes,
+    promo: shop.promo ? { label: shop.promo.label, icon: shop.promo.icon ?? undefined, tone: shop.promo.tone } : undefined,
+    neighborhood: shop.neighborhood ?? "",
+    city: shop.city,
+  };
+}
+
+export function toStoreDetail(shop: ShopDetailDto): StoreDetail {
+  return {
+    id: shop.slug,
+    name: shop.name,
+    isIndependent: shop.isIndependent,
+    rating: { average: shop.rating, reviewCount: shop.reviewCount },
+    coordinates: shop.coordinates,
+    phone: shop.phone ?? undefined,
+    address: shop.address ? { street: shop.address.street, city: shop.address.city } : undefined,
+    openingHours: shop.openingHours,
+    image: shop.image.url ? { src: shop.image.url, alt: shop.name, fit: shop.image.fit } : { alt: shop.name, fit: "contain" },
+    acceptsOrders: shop.acceptsOrders,
+  };
+}
+
+export function toCategory(shopSlug: string, category: ShopCategoryDto): Category {
+  return {
+    id: category.slug,
+    label: category.label,
+    hint: category.hint,
+    promoSectionTitle: category.promoSectionTitle ?? undefined,
+    variant: category.variant,
+    href: category.variant === "deals" ? routes.main.epicerieBonsPlans(shopSlug) : routes.main.epicerieRayon(shopSlug, category.slug),
+    image: { src: category.imageUrl ?? undefined, alt: category.label },
+  };
+}
+
+/** `GET /shops*` on apps/api — every ACTIVE épicerie lives in the `shops` table now, none are hard-coded. Works from Server and Client Components alike (see `publicApiUrl`). */
+export type { ProductDto, ShopSummaryDto } from "@42markets/contracts";
+
+export const shopsApi = {
+  /** Raw summaries (opening hours, promo, coordinates…) for screens that need more than a `Store` card. */
+  async listSummaries(): Promise<ShopSummaryDto[]> {
+    const data = await getJson<{ shops: ShopSummaryDto[] }>("/shops");
+    return data?.shops ?? [];
+  },
+
+  async list(): Promise<Store[]> {
+    const data = await getJson<{ shops: ShopSummaryDto[] }>("/shops");
+    const now = new Date();
+    return (data?.shops ?? []).map((shop) => toStore(shop, now));
+  },
+
+  async get(slug: string): Promise<StoreDetail | null> {
+    const data = await getJson<{ shop: ShopDetailDto }>(`/shops/${encodeURIComponent(slug)}`);
+    return data ? toStoreDetail(data.shop) : null;
+  },
+
+  async getCategories(slug: string): Promise<Category[]> {
+    const data = await getJson<{ categories: ShopCategoryDto[] }>(`/shops/${encodeURIComponent(slug)}/categories`);
+    return (data?.categories ?? []).map((category) => toCategory(slug, category));
+  },
+};
+
+// ── Products (public catalog) ────────────────────────────────────────────────
+
+export function toCatalogProduct(dto: ProductDto): Product {
+  return {
+    id: dto.id,
+    slug: dto.slug,
+    name: dto.name,
+    packagingLabel: dto.packagingLabel,
+    price: dto.price,
+    compareAtPrice: dto.compareAtPrice ?? undefined,
+    image: { src: dto.imageUrl ?? undefined, alt: dto.name },
+    tag: dto.tag ?? undefined,
+    isOutOfStock: dto.isOutOfStock,
+    aisleSlug: dto.aisleSlug,
+    storeSlug: dto.storeSlug,
+    storeName: dto.storeName,
+  };
+}
+
+export const productsApi = {
+  async listShopProducts(
+    shopSlug: string,
+    query: Partial<ProductsQuery>
+  ): Promise<ProductsPageDto> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, String(value));
+    const data = await getJson<ProductsPageDto>(`/shops/${encodeURIComponent(shopSlug)}/products?${params}`);
+    return data ?? { products: [], page: query.page ?? 1, pageSize: query.pageSize ?? 24, totalCount: 0 };
+  },
+
+  async getProduct(shopSlug: string, productSlug: string): Promise<{ product: ProductDto; similar: ProductDto[] } | null> {
+    return getJson(`/shops/${encodeURIComponent(shopSlug)}/products/${encodeURIComponent(productSlug)}`);
+  },
+
+  async getBestSellers(shopSlug: string, limit = 4): Promise<Array<{ rank: number; product: ProductDto }>> {
+    const data = await getJson<{ bestSellers: Array<{ rank: number; product: ProductDto }> }>(`/shops/${encodeURIComponent(shopSlug)}/best-sellers?limit=${limit}`);
+    return data?.bestSellers ?? [];
+  },
+
+  /** `ids` is comma-separated on the wire (the API splits it). */
+  async search(query: { q?: string; ids?: string; filter?: ProductSearchQuery["filter"]; limit?: number }): Promise<ProductDto[]> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
+    const data = await getJson<{ products: ProductDto[] }>(`/products?${params}`);
+    return data?.products ?? [];
+  },
+};

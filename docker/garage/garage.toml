@@ -1,0 +1,23 @@
+# Single-node dev config for Garage (S3-compatible storage, replacing MinIO —
+# see README "Points d'attention": MinIO's community edition/images are no
+# longer freely distributable as of this setup).
+#
+# `rpc_secret` and `[admin].admin_token` are intentionally NOT set here: Garage
+# reads them from GARAGE_RPC_SECRET / GARAGE_ADMIN_TOKEN at startup, so no
+# secret is baked into this (committed) file — see docker-compose.yml.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "garage:3901"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+
+[admin]
+api_bind_addr = "[::]:3903"

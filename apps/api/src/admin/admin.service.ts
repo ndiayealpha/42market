@@ -1,0 +1,198 @@
+import {
+  type AdminApplicationDto,
+  type AdminContactRequestDto,
+  type AdminContactRequestsPageResponse,
+  nextCursorOf,
+  type AdminSummaryDto,
+  type ApproveApplicationRequest,
+  type ContactMotifDto,
+  type ShopReadinessDto,
+} from "@42markets/contracts";
+import { Injectable } from "@nestjs/common";
+import type { ContactRequestStatus, MerchantApplicationStatus, Prisma } from "@42markets/db";
+
+import { MailerService } from "../auth/mailer.service.js";
+import { AppError } from "../common/app-error.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { type StoredObject, StorageService } from "../storage/storage.service.js";
+import { ShopReadinessService } from "../merchant/shop-readiness.js";
+import { GeocodingService } from "./geocoding.service.js";
+
+const APPLICATION_INCLUDE = { shop: { select: { id: true, slug: true, name: true, status: true, street: true, postalCode: true, city: true } } } as const;
+type ApplicationRow = Prisma.MerchantApplicationGetPayload<{ include: typeof APPLICATION_INCLUDE }>;
+
+const PAGE_SIZE = 50;
+
+@Injectable()
+export class AdminService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly geocoding: GeocodingService,
+    private readonly mailer: MailerService,
+    private readonly storage: StorageService,
+    private readonly readiness: ShopReadinessService
+  ) {}
+
+  private get db() {
+    return this.prisma.client;
+  }
+
+  async summary(): Promise<AdminSummaryDto> {
+    const [pendingApplications, newContactRequests] = await Promise.all([
+      this.db.merchantApplication.count({ where: { status: "PENDING" } }),
+      this.db.contactRequest.count({ where: { status: "NEW" } }),
+    ]);
+    return { pendingApplications, newContactRequests };
+  }
+
+  // ── Applications ───────────────────────────────────────────────────────────
+
+  async listApplications(status: MerchantApplicationStatus): Promise<AdminApplicationDto[]> {
+    const rows = await this.db.merchantApplication.findMany({
+      where: { status },
+      include: APPLICATION_INCLUDE,
+      orderBy: { createdAt: status === "PENDING" ? "asc" : "desc" },
+      take: PAGE_SIZE,
+    });
+    const located = await this.locatedShopIds(rows.map((row) => row.shop.id));
+    const readiness = await this.readinessOf(rows);
+    return rows.map((row) => toApplicationDto(row, located.has(row.shop.id), readiness.get(row.shop.id) ?? null));
+  }
+
+  /**
+   * Puts the shop online. It needs a map position first: geocoded from its
+   * address unless the team gives coordinates (422 GEOCODING_FAILED asks for
+   * them when the address can't be placed).
+   */
+  async approve(reviewerId: string, applicationId: string, input: ApproveApplicationRequest): Promise<AdminApplicationDto> {
+    const application = await this.findApplication(applicationId);
+    if (application.status !== "PENDING") throw AppError.conflict("APPLICATION_ALREADY_REVIEWED", "Cette demande a déjà été traitée.");
+
+    let point = input.latitude !== undefined && input.longitude !== undefined ? { latitude: input.latitude, longitude: input.longitude } : null;
+    point ??= await this.geocoding.geocode(application.shop);
+    if (!point) {
+      throw new AppError(422, "GEOCODING_FAILED", "Adresse introuvable dans la Base Adresse Nationale : vérifiez-la, ou indiquez la latitude et la longitude de l'épicerie.");
+    }
+
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.merchantApplication.updateMany({ where: { id: application.id, status: "PENDING" }, data: { status: "APPROVED", reviewedAt: now, reviewedById: reviewerId } });
+      if (updated.count === 0) throw AppError.conflict("APPLICATION_ALREADY_REVIEWED", "Cette demande a déjà été traitée.");
+      await tx.shop.update({ where: { id: application.shop.id }, data: { status: "ACTIVE" } });
+      await tx.$executeRaw`UPDATE shops SET location = ST_SetSRID(ST_MakePoint(${point.longitude}, ${point.latitude}), 4326) WHERE id = ${application.shop.id}`;
+    });
+    await this.mailer.sendApplicationApprovedEmail(application.email, application.managerName, application.shop.name);
+    const approved = await this.findApplication(applicationId);
+    return toApplicationDto(approved, true, (await this.readinessOf([approved])).get(approved.shop.id) ?? null);
+  }
+
+  /** The shop stays offline (SUSPENDED), its owner keeps the account; the reason is e-mailed. */
+  async reject(reviewerId: string, applicationId: string, reason: string): Promise<AdminApplicationDto> {
+    const application = await this.findApplication(applicationId);
+    if (application.status !== "PENDING") throw AppError.conflict("APPLICATION_ALREADY_REVIEWED", "Cette demande a déjà été traitée.");
+
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.merchantApplication.updateMany({
+        where: { id: application.id, status: "PENDING" },
+        data: { status: "REJECTED", reviewedAt: new Date(), reviewedById: reviewerId, rejectionReason: reason },
+      });
+      if (updated.count === 0) throw AppError.conflict("APPLICATION_ALREADY_REVIEWED", "Cette demande a déjà été traitée.");
+      await tx.shop.update({ where: { id: application.shop.id }, data: { status: "SUSPENDED" } });
+    });
+    await this.mailer.sendApplicationRejectedEmail(application.email, application.managerName, application.shop.name, reason);
+    const located = await this.locatedShopIds([application.shop.id]);
+    return toApplicationDto(await this.findApplication(applicationId), located.has(application.shop.id), null);
+  }
+
+  async kbis(applicationId: string): Promise<StoredObject & { fileName: string }> {
+    const application = await this.findApplication(applicationId);
+    const object = application.kbisStorageKey ? await this.storage.get(application.kbisStorageKey) : null;
+    if (!object) throw AppError.notFound("KBIS_NOT_FOUND", "Aucun fichier Kbis n'a été envoyé avec cette demande.");
+    return { ...object, fileName: application.kbisFileName };
+  }
+
+  private async findApplication(id: string): Promise<ApplicationRow> {
+    const application = await this.db.merchantApplication.findUnique({ where: { id }, include: APPLICATION_INCLUDE });
+    if (!application) throw AppError.notFound("APPLICATION_NOT_FOUND", "Demande introuvable.");
+    return application;
+  }
+
+  /** The checklist of each approved application's shop (the others aren't meant to open). */
+  private async readinessOf(rows: ApplicationRow[]): Promise<Map<string, ShopReadinessDto>> {
+    const approved = rows.filter((row) => row.status === "APPROVED");
+    const entries = await Promise.all(approved.map(async (row) => [row.shop.id, await this.readiness.readiness(row.shop.id)] as const));
+    return new Map(entries);
+  }
+
+  private async locatedShopIds(shopIds: string[]): Promise<Set<string>> {
+    if (shopIds.length === 0) return new Set();
+    const rows = await this.db.$queryRaw<Array<{ id: string }>>`SELECT id FROM shops WHERE id = ANY(${shopIds}) AND location IS NOT NULL`;
+    return new Set(rows.map((row) => row.id));
+  }
+
+  // ── Contact messages ───────────────────────────────────────────────────────
+
+  /** To handle: oldest first (first come, first served). Handled: most recent first. */
+  async listContactRequests(query: { status: ContactRequestStatus; cursor: number; limit: number }): Promise<AdminContactRequestsPageResponse> {
+    const where = { status: query.status };
+    const [rows, totalCount] = await Promise.all([
+      this.db.contactRequest.findMany({
+        where,
+        include: { shop: { select: { slug: true, name: true } } },
+        orderBy: [{ createdAt: query.status === "NEW" ? "asc" : "desc" }, { id: "asc" }],
+        skip: query.cursor,
+        take: query.limit,
+      }),
+      this.db.contactRequest.count({ where }),
+    ]);
+    return { requests: rows.map(toContactRequestDto), nextCursor: nextCursorOf(query.cursor, query.limit, totalCount), totalCount };
+  }
+
+  async setContactRequestStatus(id: string, status: ContactRequestStatus): Promise<AdminContactRequestDto> {
+    const existing = await this.db.contactRequest.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw AppError.notFound("CONTACT_REQUEST_NOT_FOUND", "Message introuvable.");
+    const row = await this.db.contactRequest.update({
+      where: { id },
+      data: { status, handledAt: status === "HANDLED" ? new Date() : null },
+      include: { shop: { select: { slug: true, name: true } } },
+    });
+    return toContactRequestDto(row);
+  }
+}
+
+function toApplicationDto(row: ApplicationRow, hasLocation: boolean, readiness: ShopReadinessDto | null): AdminApplicationDto {
+  return {
+    id: row.id,
+    status: row.status,
+    createdAtIso: row.createdAt.toISOString(),
+    reviewedAtIso: row.reviewedAt?.toISOString() ?? null,
+    rejectionReason: row.rejectionReason,
+    managerName: row.managerName,
+    email: row.email,
+    phone: row.phone,
+    siret: row.siret,
+    specialties: row.specialties,
+    services: row.services,
+    estimatedReferenceCount: row.estimatedReferenceCount,
+    kbisFileName: row.kbisFileName,
+    hasKbisFile: row.kbisStorageKey !== null,
+    shop: { ...row.shop, hasLocation },
+    readiness,
+  };
+}
+
+function toContactRequestDto(
+  row: Prisma.ContactRequestGetPayload<{ include: { shop: { select: { slug: true; name: true } } } }>
+): AdminContactRequestDto {
+  return {
+    id: row.id,
+    fullName: row.fullName,
+    phone: row.phone,
+    motif: row.motif.toLowerCase().replaceAll("_", "-") as ContactMotifDto,
+    message: row.message,
+    shop: row.shop,
+    status: row.status,
+    createdAtIso: row.createdAt.toISOString(),
+    handledAtIso: row.handledAt?.toISOString() ?? null,
+  };
+}

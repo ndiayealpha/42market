@@ -1,0 +1,178 @@
+# Production stack — ONE server runs everything (see docs/deploiement.md):
+#
+#   Internet ─▶ caddy (HTTPS) ─┬─▶ web (Next.js)  ─▶ api (NestJS) ─▶ postgres, redis
+#                              └─▶ api: Stripe webhook only
+#               worker (jobs every 5 min) ─▶ postgres, redis
+#               backup (daily pg_dump + uploads)
+#
+# Only Caddy publishes ports (80/443): the API, the database and Redis are on
+# the private Docker network, unreachable from outside. Secrets live in
+# .env.prod on the server (never committed — template: .env.prod.example):
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Images are built on the server by default; set IMAGE_REGISTRY/IMAGE_TAG to
+# pull the ones CI publishes instead (.github/workflows/deploy.yml).
+
+name: 42markets
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  REDIS_URL: redis://redis:6379
+  API_PORT: "4000"
+  FRONTEND_URL: https://${DOMAIN}
+  BACKEND_URL: https://${DOMAIN}
+  # Requests come from web/caddy on the private network: the client IP is
+  # read from X-Forwarded-For (per-customer rate limits).
+  TRUST_PROXY: uniquelocal
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+  STORAGE_LOCAL_DIR: /data/uploads
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    image: ${IMAGE_REGISTRY:-42markets}/web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      BACKEND_URL: http://api:4000
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET manquant dans .env.prod}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Applies pending migrations (additive only) then exits; api and worker
+  # wait for it. Never seeds: the seed creates demo shops.
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+      target: migrate
+    image: ${IMAGE_REGISTRY:-42markets}/migrate:${IMAGE_TAG:-latest}
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+      target: runner
+    image: ${IMAGE_REGISTRY:-42markets}/api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env.prod
+    environment: *backend-env
+    volumes:
+      - uploads:/data/uploads
+    healthcheck:
+      # 200 only when Postgres and Redis both answer (503 otherwise).
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:4000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Background jobs (BullMQ, every 5 min): pickup reminders, uncollected
+  # orders, abandoned card payments. One replica is enough (idempotent scheduler).
+  worker:
+    image: ${IMAGE_REGISTRY:-42markets}/api:${IMAGE_TAG:-latest}
+    command: ["node", "apps/worker/dist/main.js"]
+    restart: unless-stopped
+    env_file: .env.prod
+    environment: *backend-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+
+  postgres:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # AOF: queued jobs survive a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Daily database dump + uploads archive into ./backups on the host (kept
+  # BACKUP_RETENTION_DAYS days). Copy that folder off the server too — see
+  # docs/deploiement.md: a backup on the same disk doesn't survive its loss.
+  backup:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./docker/backup/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+      - uploads:/data/uploads:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  redis_data:
+  uploads:

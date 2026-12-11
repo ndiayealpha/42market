@@ -1,0 +1,30 @@
+# Production reverse proxy (docker-compose.prod.yml). Caddy obtains and
+# renews the HTTPS certificate on its own (Let's Encrypt) once DOMAIN points
+# at this server. It overwrites X-Forwarded-For with the real client address
+# (it trusts no upstream proxy), which web and api rely on for rate limits.
+{
+	email {$ACME_EMAIL}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# The only API route the outside world calls directly: Stripe's webhooks
+	# (signature-checked by the API). Everything else goes through the web app.
+	handle /api/v1/payments/stripe/webhook {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
