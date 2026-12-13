@@ -5,14 +5,22 @@ import { DEFAULT_COUNTRY_CODE } from "../schemas/countries.data";
 
 export type OnboardingStep = "account" | "preferences" | "done";
 
+/** The account just created — memory only (never persisted), for the "check your inbox" screen. */
+export interface CreatedAccount {
+  email: string;
+  emailVerified: boolean;
+}
+
 interface OnboardingState {
   step: OnboardingStep;
+  createdAccount: CreatedAccount | null;
   hasSkippedAccount: boolean;
   preferredCountryCode: string;
 }
 
 interface OnboardingActions {
   setStep: (step: OnboardingStep) => void;
+  setCreatedAccount: (account: CreatedAccount | null) => void;
   skipAccount: () => void;
   setPreferredCountryCode: (code: string) => void;
   reset: () => void;
@@ -22,6 +30,7 @@ type OnboardingStore = OnboardingState & { actions: OnboardingActions };
 
 const initialState: OnboardingState = {
   step: "account",
+  createdAccount: null,
   hasSkippedAccount: false,
   preferredCountryCode: DEFAULT_COUNTRY_CODE,
 };
@@ -51,6 +60,7 @@ const useOnboardingStoreInternal = create<OnboardingStore>()(
       ...initialState,
       actions: {
         setStep: (step) => set({ step }),
+        setCreatedAccount: (createdAccount) => set({ createdAccount }),
         skipAccount: () => set({ hasSkippedAccount: true, step: "preferences" }),
         setPreferredCountryCode: (preferredCountryCode) => set({ preferredCountryCode }),
         reset: () => set({ ...initialState }),
@@ -75,6 +85,7 @@ export const useOnboardingStep = (): OnboardingStep => useOnboardingStoreInterna
 export const useHasSkippedAccount = (): boolean => useOnboardingStoreInternal((state) => state.hasSkippedAccount);
 export const usePreferredCountryCode = (): string =>
   useOnboardingStoreInternal((state) => state.preferredCountryCode);
+export const useCreatedAccount = (): CreatedAccount | null => useOnboardingStoreInternal((state) => state.createdAccount);
 export const useOnboardingActions = (): OnboardingActions => useOnboardingStoreInternal((state) => state.actions);
 
 /** Test-only escape hatch to reset store state between tests/stories. */

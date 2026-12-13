@@ -53,7 +53,7 @@ export function SignupPage({ googleEnabled = false }: SignupPageProps = {}) {
     >
       <AuthTabs />
 
-      <TextLink href={routes.auth.onboarding} variant="skip" onClick={() => skipAccount()} className="self-start">
+      <TextLink href={routes.main.home} variant="skip" onClick={() => skipAccount()} className="self-start">
         Passer l&apos;étape
       </TextLink>
 

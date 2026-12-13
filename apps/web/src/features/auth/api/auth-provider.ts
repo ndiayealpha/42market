@@ -179,6 +179,7 @@ export const authProvider = {
         email: user.email,
         role: mapRole(user.role),
       },
+      emailVerified: user.emailVerified,
     };
   },
 };
@@ -190,4 +191,5 @@ export interface RegisterInput {
   password: string;
 }
 
-export type RegisterResult = { user: SessionUser } | { error: string; message: string };
+/** `emailVerified` false: the account stays locked until the link sent by e-mail is opened. */
+export type RegisterResult = { user: SessionUser; emailVerified: boolean } | { error: string; message: string };

@@ -160,6 +160,7 @@ describe("authProvider", () => {
       email: "new@example.com",
       role: "customer",
     });
+    expect("emailVerified" in result && result.emailVerified).toBe(false);
   });
 
   it("register() surfaces EMAIL_TAKEN as a generic error field", async () => {
