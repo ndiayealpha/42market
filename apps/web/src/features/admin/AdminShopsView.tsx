@@ -1,0 +1,247 @@
+"use client";
+
+import { ADMIN_SHOP_FILTERS, type AdminShopFilter, type AdminShopRow, type AdminShopsPage } from "@42markets/contracts";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState } from "react";
+
+import { formatPrice } from "@/src/lib/format";
+import { adminApi } from "@/src/lib/backend/admin-api";
+import { routes } from "@/src/lib/routing/routes";
+import { useToast } from "@/src/providers/toast-provider";
+
+import { formatShortDate, shopPill, STRIPE_STATUS_LABELS } from "./admin-labels";
+import { AdminPage } from "./AdminShell";
+import {
+  AdminCard,
+  AdminEmpty,
+  AdminError,
+  AdminPagination,
+  AdminPill,
+  AdminSearch,
+  AdminSkeletonRows,
+  AdminTable,
+  adminButtonClass,
+  ConfirmDialog,
+  FilterTabs,
+  rowTone,
+  Td,
+  Th,
+  Thumb,
+} from "./ui/admin-ui";
+import { adminListQuery, useAdminListParams } from "./use-admin-params";
+
+const FILTER_LABELS: Record<AdminShopFilter, string> = { all: "Toutes", pending: "En attente KYC", active: "Validées", suspended: "Suspendues" };
+const LIMIT = 20;
+
+/** Figma "Épiceries & Onboarding": KYC banner, directory with tabs, suspend / reactivate. */
+export function AdminShopsView() {
+  const params = useAdminListParams(ADMIN_SHOP_FILTERS);
+  const shops = useQuery({
+    queryKey: ["admin", "shops", params.filter, params.q, params.cursor],
+    queryFn: () => adminApi<AdminShopsPage>(`shops?${adminListQuery({ filter: params.filter, q: params.q, cursor: params.cursor, limit: LIMIT })}`),
+    placeholderData: keepPreviousData,
+  });
+  const [target, setTarget] = useState<{ shop: AdminShopRow; status: "ACTIVE" | "SUSPENDED" } | null>(null);
+  const pending = shops.data?.counts.pending ?? 0;
+
+  return (
+    <AdminPage
+      title="Épiceries & Onboarding"
+      actions={
+        <Link href={routes.admin.applications} className={adminButtonClass("outline")}>
+          Toutes les demandes d&apos;ouverture
+        </Link>
+      }
+    >
+      {pending > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e3dabd] bg-[#fff7d6] px-6 py-5">
+          <div>
+            <p className="font-heading text-lg font-semibold text-(--merchant-ink)">
+              {pending} dossier{pending > 1 ? "s" : ""} KYC en attente de validation
+            </p>
+            <p className="text-sm text-[#5d4a2f]">Vérifiez le SIRET, le Kbis et l&apos;adresse avant de valider l&apos;épicerie.</p>
+          </div>
+          <Link href={routes.admin.applications} className={adminButtonClass("dark")}>
+            Examiner les dossiers
+          </Link>
+        </div>
+      )}
+
+      <AdminCard>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--merchant-line-soft) px-6 py-5">
+          <FilterTabs
+            label="Filtrer les épiceries"
+            value={params.filter}
+            onChange={params.setFilter}
+            options={ADMIN_SHOP_FILTERS.map((value) => ({ value, label: FILTER_LABELS[value], count: shops.data?.counts[value], tone: value === "pending" ? "cream" : undefined }))}
+          />
+          <AdminSearch label="Rechercher une épicerie" placeholder="Nom, ville, SIRET, e-mail…" value={params.q} onSearch={params.setQ} />
+        </div>
+        {shops.isError ? (
+          <div className="p-6">
+            <AdminError onRetry={() => shops.refetch()}>Impossible de charger les épiceries.</AdminError>
+          </div>
+        ) : shops.data && shops.data.shops.length === 0 ? (
+          <AdminEmpty title="Aucune épicerie" icon="store">
+            {params.q ? `Aucun résultat pour « ${params.q} ».` : "Aucune épicerie dans cette catégorie."}
+          </AdminEmpty>
+        ) : (
+          <AdminTable caption="Annuaire des épiceries" minWidth={980}>
+            <thead>
+              <tr>
+                <Th>Épicerie</Th>
+                <Th>Gérant</Th>
+                <Th>Statut</Th>
+                <Th>Paiement carte</Th>
+                <Th align="right">Ventes 30 j</Th>
+                <Th align="right">Actions</Th>
+              </tr>
+            </thead>
+            {!shops.data ? (
+              <AdminSkeletonRows columns={6} />
+            ) : (
+              <tbody className={shops.isPlaceholderData ? "opacity-60" : ""}>
+                {shops.data.shops.map((shop) => (
+                  <ShopRow key={shop.id} shop={shop} onStatus={(status) => setTarget({ shop, status })} />
+                ))}
+              </tbody>
+            )}
+          </AdminTable>
+        )}
+        {shops.data && (
+          <AdminPagination cursor={params.cursor} limit={LIMIT} totalCount={shops.data.totalCount} shownCount={shops.data.shops.length} noun={["épicerie", "épiceries"]} onCursorChange={params.setCursor} />
+        )}
+      </AdminCard>
+
+      <ShopStatusDialog target={target} onClose={() => setTarget(null)} />
+    </AdminPage>
+  );
+}
+
+function ShopRow({ shop, onStatus }: { shop: AdminShopRow; onStatus: (status: "ACTIVE" | "SUSPENDED") => void }) {
+  const pill = shopPill(shop);
+  const stripe = STRIPE_STATUS_LABELS[shop.stripeAccountStatus];
+  return (
+    <tr className={`border-t border-(--merchant-line-soft) ${rowTone(shop.status === "PENDING" ? "cream" : null)}`}>
+      <Td>
+        <div className="flex items-center gap-3">
+          <Thumb src={shop.imageUrl} />
+          <div className="min-w-0">
+            <p className="font-semibold text-(--merchant-ink)">{shop.name}</p>
+            <p className="text-xs text-ink-muted">
+              {[shop.postalCode, shop.city].filter(Boolean).join(" ")}
+              {shop.siret && <> • SIRET {shop.siret}</>}
+            </p>
+          </div>
+        </div>
+      </Td>
+      <Td>
+        {shop.owner ? (
+          <>
+            <p className="font-medium text-(--merchant-ink)">{shop.owner.name}</p>
+            <p className="break-all text-xs text-ink-muted">{shop.owner.email}</p>
+          </>
+        ) : (
+          <span className="text-ink-muted">—</span>
+        )}
+      </Td>
+      <Td>
+        <AdminPill tone={pill.tone} dot>
+          {pill.label}
+        </AdminPill>
+        <p className="mt-1 text-xs text-ink-muted">Inscrite le {formatShortDate(shop.createdAtIso)}</p>
+      </Td>
+      <Td>
+        <AdminPill tone={stripe.tone}>{stripe.label}</AdminPill>
+      </Td>
+      <Td align="right">
+        <p className="font-semibold tabular-nums text-(--merchant-ink)">{formatPrice(shop.revenue30d)}</p>
+        <p className="text-xs text-ink-muted">
+          {shop.orders30d} commande{shop.orders30d > 1 ? "s" : ""}
+        </p>
+      </Td>
+      <Td align="right">
+        <div className="flex flex-wrap justify-end gap-2">
+          {shop.status === "PENDING" && shop.application ? (
+            <Link href={routes.admin.application(shop.application.id)} className={adminButtonClass("dark", "sm")}>
+              Valider KYC<span className="sr-only"> de {shop.name}</span>
+            </Link>
+          ) : (
+            <>
+              {shop.application && (
+                <Link href={routes.admin.application(shop.application.id)} className={adminButtonClass("outline", "sm")}>
+                  Dossier<span className="sr-only"> de {shop.name}</span>
+                </Link>
+              )}
+              {shop.isListed && (
+                <a href={routes.main.epicerieDetail(shop.slug)} target="_blank" rel="noreferrer" className={adminButtonClass("outline", "sm")}>
+                  Voir<span className="sr-only"> la page publique de {shop.name} (nouvel onglet)</span>
+                </a>
+              )}
+              {shop.status === "ACTIVE" && (
+                <button type="button" onClick={() => onStatus("SUSPENDED")} className={adminButtonClass("danger-outline", "sm")}>
+                  Suspendre<span className="sr-only"> {shop.name}</span>
+                </button>
+              )}
+              {shop.status === "SUSPENDED" && shop.application?.status !== "REJECTED" && (
+                <button type="button" onClick={() => onStatus("ACTIVE")} className={adminButtonClass("cream", "sm")}>
+                  Réactiver<span className="sr-only"> {shop.name}</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </Td>
+    </tr>
+  );
+}
+
+function ShopStatusDialog({ target, onClose }: { target: { shop: AdminShopRow; status: "ACTIVE" | "SUSPENDED" } | null; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [reason, setReason] = useState("");
+  const mutation = useMutation({
+    mutationFn: (body: { status: "ACTIVE" | "SUSPENDED"; reason?: string }) => adminApi<AdminShopRow>(`shops/${target!.shop.id}/status`, { method: "PATCH", body }),
+    onSuccess: (_, body) => {
+      toast.show(
+        body.status === "SUSPENDED"
+          ? `« ${target!.shop.name} » est suspendue : elle n'apparaît plus aux clients. Le gérant a été prévenu par e-mail.`
+          : `« ${target!.shop.name} » est réactivée. Le gérant a été prévenu par e-mail.`,
+        "success"
+      );
+      setReason("");
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (error) => toast.show(error.message, "error"),
+  });
+  if (!target) return null;
+  const suspending = target.status === "SUSPENDED";
+  return (
+    <ConfirmDialog
+      open
+      title={suspending ? `Suspendre « ${target.shop.name} » ?` : `Réactiver « ${target.shop.name} » ?`}
+      confirmLabel={suspending ? "Suspendre l'épicerie" : "Réactiver l'épicerie"}
+      tone={suspending ? "danger" : "dark"}
+      pending={mutation.isPending}
+      onClose={() => {
+        setReason("");
+        onClose();
+      }}
+      onConfirm={() => mutation.mutate({ status: target.status, ...(suspending && reason.trim() ? { reason: reason.trim() } : {}) })}
+      reasonLabel={suspending ? "Motif (facultatif, envoyé au gérant)" : undefined}
+      reason={reason}
+      onReasonChange={suspending ? setReason : undefined}
+    >
+      {suspending ? (
+        <p>
+          L&apos;épicerie disparaît immédiatement de la recherche, de la carte et de sa page publique : plus aucune nouvelle commande. Les commandes déjà passées ne sont pas annulées automatiquement. Le gérant
+          est prévenu par e-mail.
+        </p>
+      ) : (
+        <p>L&apos;épicerie redevient visible pour les clients (si son équipe l&apos;avait déjà ouverte). Le gérant est prévenu par e-mail.</p>
+      )}
+    </ConfirmDialog>
+  );
+}

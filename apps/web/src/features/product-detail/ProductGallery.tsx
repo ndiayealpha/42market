@@ -15,8 +15,10 @@ import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
 import { IconButton } from "@/src/components/atoms/IconButton/IconButton";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
+import { freePickupLabel } from "@/src/domain/pickup-promise";
 import type { ProductMedia } from "@/src/domain/product-detail";
 import { useFavorites } from "@/src/hooks/useFavorites";
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
 import {
   ProductGalleryLightbox,
@@ -32,8 +34,8 @@ export interface ProductGalleryProps {
   /** Precomputed by the view model (`computeDiscountPercent`) — the gallery never does its own price math. */
   discountPercent?: number;
   isOutOfStock?: boolean;
-  /** Shown on the same row as the thumbnails (cahier de recette: "Retrait en boutique" on the same line as the miniatures) — previously a separate bullet further down in `ProductPurchaseBox`. */
-  pickupLabel?: string;
+  /** The free-pickup promise ("Retrait gratuit · express en N min…", from the platform rules) on the same row as the thumbnails (cahier de recette: "Retrait en boutique" on the same line as the miniatures). */
+  showFreePickup?: boolean;
 }
 
 type GallerySlide = Extract<
@@ -116,8 +118,10 @@ export function ProductGallery({
   bioCertificationCode,
   discountPercent,
   isOutOfStock = false,
-  pickupLabel,
+  showFreePickup = false,
 }: ProductGalleryProps) {
+  const rules = usePlatformRules();
+  const pickupLabel = showFreePickup ? freePickupLabel(rules) : null;
   const { favoriteIds } = useFavorites();
   const isFavorite = favoriteIds.has(productId);
   const favoriteLabel = isFavorite

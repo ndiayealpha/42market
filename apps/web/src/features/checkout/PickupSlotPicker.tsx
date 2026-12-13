@@ -11,6 +11,7 @@ import { DayTabs } from "./DayTabs";
 import { buildPickupDays } from "./pickup-schedule";
 import { SlotGrid } from "./SlotGrid";
 import { buildSlotsByDay } from "./slot-params";
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
 export interface PickupSlotPickerProps {
   now: Date;
@@ -40,6 +41,7 @@ function findNextAvailableSlotId(daySlots: PickupSlot[], afterStartIso: string |
  * without the visitor having to reload or interact.
  */
 export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, initialDateIso }: PickupSlotPickerProps) {
+  const rules = usePlatformRules();
   const [liveNow, setLiveNow] = useState(now);
   useEffect(() => {
     const id = setInterval(() => setLiveNow(new Date()), 60_000);
@@ -49,7 +51,7 @@ export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, ini
   const days = useMemo(() => buildPickupDays(liveNow, store.openingHours), [liveNow, store.openingHours]);
   const [selectedDateIso, setSelectedDateIso] = useState(() => initialDateIso ?? days[0]?.dateIso ?? "");
 
-  const slotsByDay = useMemo(() => buildSlotsByDay(store, liveNow), [store, liveNow]);
+  const slotsByDay = useMemo(() => buildSlotsByDay(store, liveNow, rules), [store, liveNow, rules]);
   const allSlots = useMemo(() => Array.from(slotsByDay.values()).flat(), [slotsByDay]);
   const selectedSlot = selectedSlotId ? allSlots.find((slot) => slot.id === selectedSlotId) : undefined;
   const isSelectionInvalid = selectedSlotId !== undefined && selectedSlot?.status !== "available";

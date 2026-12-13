@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import { TRUST_ITEMS } from "@/src/components/organisms/Footer/Footer.constants";
+import { DEFAULT_PLATFORM_RULES } from "@42markets/contracts";
+
+import { trustItems } from "@/src/components/organisms/Footer/Footer.constants";
 
 import { ReassuranceBand } from "./ReassuranceBand";
 
@@ -8,7 +10,7 @@ const meta = {
   title: "Organisms/ReassuranceBand",
   component: ReassuranceBand,
   tags: ["autodocs"],
-  args: { items: TRUST_ITEMS, variant: "inline" },
+  args: { items: trustItems(DEFAULT_PLATFORM_RULES), variant: "inline" },
 } satisfies Meta<typeof ReassuranceBand>;
 
 export default meta;

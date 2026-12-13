@@ -1,14 +1,37 @@
+import type { PlatformRules } from "@42markets/contracts";
+
 import { routes } from "@/src/lib/routing/routes";
 
-import type { FooterBrandConfig, FooterLinkGroupConfig, LegalLink, TrustItemConfig } from "./Footer.types";
+import type {
+  FooterBrandConfig,
+  FooterLinkGroupConfig,
+  LegalLink,
+  TrustItemConfig,
+} from "./Footer.types";
 
 /** Config-driven footer content — every link below resolves to a real route or anchor, no placeholders. */
-export const TRUST_ITEMS: TrustItemConfig[] = [
-  // Pickup timings mirror PICKUP_RULES (@42markets/contracts): first slot ~20 min after ordering, express ready in ~15 min while the shop is open.
-  { icon: "clock", title: "Click & Collect gratuit", description: "Créneaux dès 20 min, express en 15 min" },
-  { icon: "shield", title: "Origine des produits", description: "Indiquée par l'épicier sur chaque fiche" },
-  { icon: "store", title: "Soutien au commerce local", description: "Circuit court et épiceries indépendantes" },
-];
+export function trustItems(
+  rules: Pick<PlatformRules, "pickupLeadMinutes" | "expressReadyMinutes">,
+): TrustItemConfig[] {
+  return [
+    // Pickup timings are the platform rules the checkout enforces (edited by the team in the admin space).
+    {
+      icon: "clock",
+      title: "Click & Collect gratuit",
+      description: `Créneaux dès ${rules.pickupLeadMinutes} min, express en ${rules.expressReadyMinutes} min`,
+    },
+    {
+      icon: "shield",
+      title: "Origine des produits",
+      description: "Indiquée par l'épicier sur chaque fiche",
+    },
+    {
+      icon: "store",
+      title: "Soutien au commerce local",
+      description: "Circuit court et épiceries indépendantes",
+    },
+  ];
+}
 
 export const FOOTER_BRAND: FooterBrandConfig = {
   description:
@@ -38,8 +61,14 @@ export const MERCHANT_LINKS: FooterLinkGroupConfig = {
   title: "Commerçants",
   links: [
     { label: "Ouvrir une boutique", href: routes.main.merchantOnboarding },
-    { label: "Charte qualité", href: `${routes.main.merchantOnboarding}#charte-qualite` },
-    { label: "FAQ épiciers exotiques", href: `${routes.main.merchantOnboarding}#faq` },
+    {
+      label: "Charte qualité",
+      href: `${routes.main.merchantOnboarding}#charte-qualite`,
+    },
+    {
+      label: "FAQ épiciers exotiques",
+      href: `${routes.main.merchantOnboarding}#faq`,
+    },
   ],
 };
 

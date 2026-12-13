@@ -80,6 +80,8 @@ export type UpdateContactRequestRequest = z.infer<typeof updateContactRequestSch
 export const adminSummarySchema = z.object({
   pendingApplications: z.number().int(),
   newContactRequests: z.number().int(),
+  /** Orders of the last 7 days that went wrong (payment failed, refused, expired, items missing). */
+  orderIncidents: z.number().int(),
 });
 export type AdminSummaryDto = z.infer<typeof adminSummarySchema>;
 

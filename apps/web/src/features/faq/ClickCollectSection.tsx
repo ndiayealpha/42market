@@ -1,9 +1,13 @@
+"use client";
+
 import { Eyebrow } from "@/src/components/layout/Eyebrow/Eyebrow";
 
 import { ClickCollectCard } from "./ClickCollectCard";
-import { EXPRESS_LABEL } from "@/src/domain/pickup-promise";
+import { expressLabel } from "@/src/domain/pickup-promise";
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
 export function ClickCollectSection() {
+  const rules = usePlatformRules();
   return (
     <div className="flex flex-col items-center gap-8 text-center">
       <div className="max-w-2xl">
@@ -12,7 +16,7 @@ export function ClickCollectSection() {
 
       <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
         <ClickCollectCard
-          badgeLabel={EXPRESS_LABEL}
+          badgeLabel={expressLabel(rules)}
           title="Préparation Express & Soignée"
           description="Commandez en quelques clics. L'artisan épicier prépare avec soin vos cagettes étiquetées avec les meilleurs tubercules et condiments du jour."
           bullets={["0€ de frais de retrait au comptoir", "Cagettes ventilées pour feuilles fraîches & bananes"]}

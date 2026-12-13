@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlatformRules } from "@42markets/contracts";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -15,6 +16,7 @@ import { routes } from "@/src/lib/routing/routes";
 import { CheckoutTemplate } from "./CheckoutTemplate";
 import { buildPickupDays } from "./pickup-schedule";
 import { buildSlotsByDay } from "./slot-params";
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
 export interface CheckoutViewProps {
   /** Computed once, server-side, and passed down — never `Date.now()`/`new Date()` inside this client tree's render body. */
@@ -25,9 +27,9 @@ export interface CheckoutViewProps {
   cardPaymentEnabled: boolean;
 }
 
-function findSlotById(store: StoreDetail, now: Date, slotId: string | undefined): PickupSlot | undefined {
+function findSlotById(store: StoreDetail, now: Date, slotId: string | undefined, rules: PlatformRules): PickupSlot | undefined {
   if (!slotId) return undefined;
-  for (const slots of buildSlotsByDay(store, now).values()) {
+  for (const slots of buildSlotsByDay(store, now, rules).values()) {
     const match = slots.find((slot) => slot.id === slotId);
     if (match) return match;
   }
@@ -35,10 +37,10 @@ function findSlotById(store: StoreDetail, now: Date, slotId: string | undefined)
 }
 
 /** Omit the pickup-rules pastille only when literally no slot (window or express) is bookable today — the simplest heuristic that still never overpromises. */
-function hasExpressPromiseToday(store: StoreDetail, now: Date): boolean {
+function hasExpressPromiseToday(store: StoreDetail, now: Date, rules: PlatformRules): boolean {
   const today = buildPickupDays(now, store.openingHours).find((day) => day.isToday);
   if (!today) return false;
-  const slotsByDay = buildSlotsByDay(store, now);
+  const slotsByDay = buildSlotsByDay(store, now, rules);
   const todaySlots = slotsByDay.get(today.dateIso) ?? [];
   return todaySlots.some((slot) => slot.status !== "unavailable");
 }
@@ -59,6 +61,7 @@ function hasExpressPromiseToday(store: StoreDetail, now: Date): boolean {
  * `router.replace` already fires before the page would meaningfully paint.
  */
 export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }: CheckoutViewProps) {
+  const rules = usePlatformRules();
   const router = useRouter();
   const { storeSlug, storeName, lines } = useCartLinesState();
   useCartRepricing();
@@ -93,7 +96,7 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
     return null;
   }
 
-  const selectedSlot = findSlotById(store, now, selectedSlotId);
+  const selectedSlot = findSlotById(store, now, selectedSlotId, rules);
   const selectedSlotLabel = selectedSlot
     ? selectedSlot.kind === "window"
       ? formatPickupSlotLabel(selectedSlot)
@@ -137,7 +140,7 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
       paymentMethod={paymentMethod}
       cardPaymentEnabled={cardPaymentEnabled}
       onChangePaymentMethod={handleChangePaymentMethod}
-      hasExpressPromiseToday={hasExpressPromiseToday(store, now)}
+      hasExpressPromiseToday={hasExpressPromiseToday(store, now, rules)}
       confirmOrder={{
         totalAmount,
         disabled: !selectedSlot || pausedError !== undefined,

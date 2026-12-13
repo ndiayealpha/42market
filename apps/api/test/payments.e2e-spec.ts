@@ -8,6 +8,7 @@ import { MailerService } from "../src/auth/mailer.service.js";
 import { OrderLifecycleService } from "../src/orders/order-lifecycle.js";
 import { PaymentsService } from "../src/payments/payments.service.js";
 import { type CheckoutSessionInput, type ConnectedAccountInput, type ConnectedAccountSnapshot, PaymentGateway, type PaymentWebhookEvent, parseStripeWebhook } from "../src/payments/payment-gateway.js";
+import { PlatformRulesService } from "../src/platform/platform-rules.service.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { registerAndLogin, type SentEmail } from "./helpers/auth-test-helper.js";
 import { createTestShop, deleteTestShop, deleteTestUsers, type FixtureProduct, validPickupSlot } from "./helpers/shop-fixture.js";
@@ -303,6 +304,33 @@ describe("Card payments (e2e)", () => {
     expect(await prisma.client.orderEvent.count({ where: { orderId, type: "PAYMENT_AUTHORIZED" } })).toBe(1);
     expect(await prisma.client.stripeWebhookEvent.count({ where: { id: "evt_replayed_once" } })).toBe(1);
     await prisma.client.stripeWebhookEvent.deleteMany({ where: { id: { startsWith: "evt_" } } });
+  });
+
+  it("keeps the commission rate the order was placed with, whatever the team changes later", async () => {
+    const original = await prisma.client.platformSettings.findUnique({ where: { id: "platform" } });
+    const rules = app.get(PlatformRulesService);
+    try {
+      const placed = await placeCardOrder([{ product: products[0], quantity: 2 }]).expect(201);
+      const orderId: string = placed.body.data.id;
+      expect((await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } })).platformFeePercent).toBe(original?.commissionPercent ?? 1);
+      // The team raises the commission after the order was placed.
+      await prisma.client.platformSettings.upsert({ where: { id: "platform" }, create: { id: "platform", commissionPercent: 10 }, update: { commissionPercent: 10 } });
+      rules.clearCache();
+      await authorize(orderId);
+      await request(app.getHttpServer()).patch(merchant(`/orders/${orderId}`)).set(auth(owner)).send({ status: "en-preparation" }).expect(200);
+      await markReady(orderId);
+      const { pin } = await prisma.client.order.findUniqueOrThrow({ where: { id: orderId } });
+      await request(app.getHttpServer()).patch(merchant(`/orders/${orderId}`)).set(auth(owner)).send({ status: "termine", pin }).expect(200);
+      expect(gateway.captures.at(-1)).toMatchObject({ paymentIntentId: `pi_${orderId}`, amountCents: 400, applicationFeeCents: 4 });
+
+      // A new order follows the new rate.
+      const next = await placeCardOrder([{ product: products[0], quantity: 1 }]).expect(201);
+      expect((await prisma.client.order.findUniqueOrThrow({ where: { id: next.body.data.id } })).platformFeePercent).toBe(10);
+    } finally {
+      if (original) await prisma.client.platformSettings.update({ where: { id: "platform" }, data: { ...original } });
+      else await prisma.client.platformSettings.deleteMany({ where: { id: "platform" } });
+      rules.clearCache();
+    }
   });
 
   it("captures at pickup only what was handed over", async () => {

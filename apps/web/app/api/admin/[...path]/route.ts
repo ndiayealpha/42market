@@ -1,6 +1,8 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { callBackend } from "@/src/lib/backend/authenticated-fetch";
+import { PLATFORM_RULES_TAG } from "@/src/lib/platform-rules.server";
 
 /**
  * `/api/admin/<path>` → apps/api `/api/v1/admin/<path>`, as the signed-in
@@ -26,6 +28,8 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
     if (disposition) headers.set("Content-Disposition", disposition);
     return new Response(response.body, { status: response.status, headers });
   }
+  // New order rules: every page shows (and the checkout builds slots from) them right away.
+  if (response.ok && request.method === "PUT" && path.join("/") === "platform/rules") revalidateTag(PLATFORM_RULES_TAG, { expire: 0 });
   return NextResponse.json(await response.json(), { status: response.status });
 }
 

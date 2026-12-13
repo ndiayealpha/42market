@@ -1,7 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import {
   CHECKOUT_SESSION_TTL_MINUTES,
-  ORDER_ACCEPTANCE_REMINDER_MINUTES,
   ORDER_EXPIRY_GRACE_HOURS,
   PICKUP_REMINDER_LEAD_MINUTES,
 } from "@42markets/contracts";
@@ -15,6 +14,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 // the payments module can use them without an import cycle).
 export { canCustomerCancel, recordOrderEvent, releaseStock } from "./order-events.js";
 import { recordOrderEvent, releaseStock } from "./order-events.js";
+import { PlatformRulesService } from "../platform/platform-rules.service.js";
 
 const OPEN_STATUSES = ["PREPARING", "READY"] as const;
 const EXPIRY_BATCH = 200;
@@ -28,7 +28,8 @@ export class OrderLifecycleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifier: OrderNotifier,
-    private readonly payments: PaymentsService
+    private readonly payments: PaymentsService,
+    private readonly platformRules: PlatformRulesService
   ) {}
 
   private get db() {
@@ -81,14 +82,15 @@ export class OrderLifecycleService {
 
   /**
    * Second alert to the shop (urgent push + e-mail to the owner and managers)
-   * for new orders still not accepted ORDER_ACCEPTANCE_REMINDER_MINUTES before
+   * for new orders still not accepted `acceptanceReminderMinutes` (platform rule) before
    * their deadline. Once per order: the conditional update on
    * `acceptanceRemindedAt` decides, whatever the number of sweeps or workers.
    * Run by apps/worker with the other sweeps, before `expireUnaccepted`.
    */
   async remindUnaccepted(now: Date, scope: { shopId?: string } = {}): Promise<number> {
     const pending = { status: "PREPARING" as const, acceptedAt: null, preparationStartedAt: null, acceptanceRemindedAt: null };
-    const soon = new Date(now.getTime() + ORDER_ACCEPTANCE_REMINDER_MINUTES * 60_000);
+    const { acceptanceReminderMinutes } = await this.platformRules.get();
+    const soon = new Date(now.getTime() + acceptanceReminderMinutes * 60_000);
     const due = await this.db.order.findMany({
       where: { ...pending, acceptanceDeadlineAt: { gte: now, lte: soon }, ...(scope.shopId ? { shopId: scope.shopId } : {}) },
       orderBy: { acceptanceDeadlineAt: "asc" },

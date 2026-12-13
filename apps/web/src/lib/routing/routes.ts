@@ -115,8 +115,20 @@ export const routes = {
   /** The platform team's back-office — `role` ADMIN only (checked by apps/api on every call, and by `verifyAdminSession`). */
   admin: {
     root: "/admin",
-    applications: "/admin/epiceries",
-    messages: "/admin/messages",
+    /** Shop directory (suspend / reactivate). */
+    shops: "/admin/epiceries",
+    /** Opening requests by status (KYC queue). */
+    applications: "/admin/epiceries/demandes",
+    application: (applicationId: string) => `/admin/epiceries/demandes/${applicationId}`,
+    orders: "/admin/commandes",
+    order: (orderId: string) => `/admin/commandes/${orderId}`,
+    ordersCsv: "/api/admin/orders.csv",
+    /** Accounts (disable / enable) and the contact form's messages (`?vue=messages`). */
+    customers: "/admin/clients",
+    catalog: "/admin/catalogue",
+    finances: "/admin/finances",
+    settings: "/admin/parametres",
+    messages: "/admin/clients?vue=messages",
     /** Review moderation (hide / publish again). */
     reviews: "/admin/avis",
     /** "Pas d'épicerie près de chez moi" requests, per postal code (+ CSV export). */

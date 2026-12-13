@@ -4,7 +4,6 @@ import {
   type MerchantApplicationRequest,
   type MerchantApplicationResponse,
   openingHoursSchema,
-  PICKUP_RULES,
   type ShopCategoryDto,
   type ShopDetailDto,
   type ShopSummaryDto,
@@ -16,6 +15,7 @@ import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { UploadsService } from "../storage/uploads.service.js";
 import { LISTED_SHOP } from "./shop-visibility.js";
+import { PlatformRulesService } from "../platform/platform-rules.service.js";
 
 /** Saint-Étienne city center — the reference point for `distanceMeters` before the visitor shares a real position (the header's default "42000, Saint-Étienne"). */
 const CITY_CENTER = { lat: 45.4397, lng: 4.3872 };
@@ -43,7 +43,8 @@ export function slugify(value: string): string {
 export class ShopsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly uploads: UploadsService
+    private readonly uploads: UploadsService,
+    private readonly platformRules: PlatformRulesService
   ) {}
 
   private get db() {
@@ -59,21 +60,21 @@ export class ShopsService {
   async listActive(): Promise<ShopSummaryDto[]> {
     const shops = await this.db.shop.findMany({ where: LISTED_SHOP, orderBy: { name: "asc" } });
     const ids = shops.map((shop) => shop.id);
-    const [geo, promos, ratings] = await Promise.all([this.getGeo(ids), this.runningPromoCounts(ids), this.reviewStats(ids)]);
+    const [geo, promos, ratings, rules] = await Promise.all([this.getGeo(ids), this.runningPromoCounts(ids), this.reviewStats(ids), this.platformRules.get()]);
     return shops.flatMap((shop) => {
       const point = geo.get(shop.id);
-      return point ? [this.toSummary(shop, point, promos.get(shop.id) ?? 0, ratings.get(shop.id))] : [];
+      return point ? [this.toSummary(shop, point, rules.expressReadyMinutes, promos.get(shop.id) ?? 0, ratings.get(shop.id))] : [];
     });
   }
 
   async getActiveBySlug(slug: string): Promise<ShopDetailDto> {
     const shop = await this.findActiveOrThrow(slug);
-    const [geo, promos, ratings] = await Promise.all([this.getGeo([shop.id]), this.runningPromoCounts([shop.id]), this.reviewStats([shop.id])]);
+    const [geo, promos, ratings, rules] = await Promise.all([this.getGeo([shop.id]), this.runningPromoCounts([shop.id]), this.reviewStats([shop.id]), this.platformRules.get()]);
     const point = geo.get(shop.id);
     if (!point) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
 
     return {
-      ...this.toSummary(shop, point, promos.get(shop.id) ?? 0, ratings.get(shop.id)),
+      ...this.toSummary(shop, point, rules.expressReadyMinutes, promos.get(shop.id) ?? 0, ratings.get(shop.id)),
       isIndependent: shop.isIndependent,
       phone: shop.phone,
       address: shop.street ? { street: shop.street, postalCode: shop.postalCode, city: shop.city } : null,
@@ -231,7 +232,7 @@ export class ShopsService {
     return new Map(rows.map((row) => [row.shopId, { rating: Math.round((row._avg.rating ?? 0) * 10) / 10, reviewCount: row._count._all }]));
   }
 
-  private toSummary(shop: Shop, point: GeoRow, runningPromos: number, reviews?: { rating: number; reviewCount: number }): ShopSummaryDto {
+  private toSummary(shop: Shop, point: GeoRow, expressReadyMinutes: number, runningPromos: number, reviews?: { rating: number; reviewCount: number }): ShopSummaryDto {
     const hours = openingHoursSchema.safeParse(shop.openingHours);
     return {
       slug: shop.slug,
@@ -242,7 +243,7 @@ export class ShopsService {
       rating: reviews?.rating ?? 0,
       reviewCount: reviews?.reviewCount ?? 0,
       // The checkout's real express rule (ready this soon while the shop is open), not the seeded free column.
-      pickupMinutes: PICKUP_RULES.expressReadyMinutes,
+      pickupMinutes: expressReadyMinutes,
       city: shop.city,
       neighborhood: shop.neighborhood,
       coordinates: { latitude: Number(point.latitude), longitude: Number(point.longitude) },

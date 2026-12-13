@@ -1,4 +1,4 @@
-import { ORDER_ACCEPTANCE_MINUTES, type OpeningHoursDto } from "@42markets/contracts";
+import { type OpeningHoursDto } from "@42markets/contracts";
 import type { Order } from "@42markets/db";
 
 import { parisDate, parisInstant } from "../common/paris-time.js";
@@ -16,10 +16,10 @@ function shiftDate(dateIso: string, days: number): string {
 
 /**
  * The first instant, from `from` on, at which the shop is open with at least
- * ORDER_ACCEPTANCE_MINUTES left before closing — `from` itself when it's
+ * `acceptanceMinutes` (the platform rule) left before closing — `from` itself when it's
  * open now. Null when the hours never open (none entered).
  */
-function nextAnsweringStart(hours: OpeningHoursDto, from: Date): Date | null {
+function nextAnsweringStart(hours: OpeningHoursDto, from: Date, acceptanceMinutes: number): Date | null {
   const today = parisDate(from).dateIso;
   for (let offset = 0; offset < SEARCH_DAYS; offset += 1) {
     const dateIso = shiftDate(today, offset);
@@ -28,21 +28,21 @@ function nextAnsweringStart(hours: OpeningHoursDto, from: Date): Date | null {
     const open = parisInstant(dateIso, day.open);
     const close = parisInstant(dateIso, day.close);
     const start = open > from ? open : from;
-    if (close.getTime() - start.getTime() >= ORDER_ACCEPTANCE_MINUTES * MINUTE) return start;
+    if (close.getTime() - start.getTime() >= acceptanceMinutes * MINUTE) return start;
   }
   return null;
 }
 
 /**
  * When an order that just reached the shop (`from`) must have been accepted:
- * ORDER_ACCEPTANCE_MINUTES of opening time — an order placed at night waits
+ * `acceptanceMinutes` (the platform rule) of opening time — an order placed at night waits
  * for the shop to open — and never after the pickup window's end (the
  * customer would come for nothing). Without usable hours, counted from `from`.
  */
-export function acceptanceDeadline(from: Date, hours: OpeningHoursDto, pickupEndAt: Date): Date {
-  const start = nextAnsweringStart(hours, from) ?? from;
-  const deadline = start.getTime() + ORDER_ACCEPTANCE_MINUTES * MINUTE;
-  return new Date(Math.min(deadline, Math.max(pickupEndAt.getTime(), from.getTime() + ORDER_ACCEPTANCE_MINUTES * MINUTE)));
+export function acceptanceDeadline(from: Date, hours: OpeningHoursDto, pickupEndAt: Date, acceptanceMinutes: number): Date {
+  const start = nextAnsweringStart(hours, from, acceptanceMinutes) ?? from;
+  const deadline = start.getTime() + acceptanceMinutes * MINUTE;
+  return new Date(Math.min(deadline, Math.max(pickupEndAt.getTime(), from.getTime() + acceptanceMinutes * MINUTE)));
 }
 
 /** Cancelled by the system before the shop ever accepted it, once its acceptance deadline had passed. */

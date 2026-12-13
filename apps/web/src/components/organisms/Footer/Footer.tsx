@@ -1,6 +1,6 @@
 import { LegalCard } from "@/src/components/molecules/LegalCard/LegalCard";
 
-import { DISCOVER_LINKS, FOOTER_BRAND, LEGAL_LINKS, MERCHANT_LINKS, SUPPORT_LINKS, TRUST_ITEMS } from "./Footer.constants";
+import { DISCOVER_LINKS, FOOTER_BRAND, LEGAL_LINKS, MERCHANT_LINKS, SUPPORT_LINKS } from "./Footer.constants";
 import { FooterBottom } from "./FooterBottom";
 import { FooterCommunity } from "./FooterCommunity";
 import { FooterMain } from "./FooterMain";
@@ -21,7 +21,7 @@ export function Footer({ year = new Date().getFullYear() }: FooterProps) {
   return (
     <footer className="bg-surface">
       <div className="hidden md:block">
-        <FooterTrustBar items={TRUST_ITEMS} />
+        <FooterTrustBar />
         <FooterMain brand={FOOTER_BRAND} linkGroups={[DISCOVER_LINKS, SUPPORT_LINKS, MERCHANT_LINKS]} />
         <FooterCommunity />
         <div className="mx-auto max-w-6xl px-4 pb-10 sm:px-6">

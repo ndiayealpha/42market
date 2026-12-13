@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { type MerchantPayoutsResponse, openingHoursSchema, PLATFORM_COMMISSION_PERCENT, platformFeeCents, type StripeAccountStatusDto, toStripeRequirements } from "@42markets/contracts";
+import { type MerchantPayoutsResponse, openingHoursSchema, platformFeeCents, type StripeAccountStatusDto, toStripeRequirements } from "@42markets/contracts";
 import type { Order, Prisma } from "@42markets/db";
 
 import { AppError } from "../common/app-error.js";
@@ -10,6 +10,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { type ConnectedAccountSnapshot, type PaymentWebhookEvent, PaymentGateway } from "./payment-gateway.js";
 import { deriveStripeAccountStatus, disabledReasonLabel } from "./stripe-account-status.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
+import { PlatformRulesService } from "../platform/platform-rules.service.js";
 
 type HoldOrder = Pick<Order, "id" | "paymentMethod" | "paymentStatus" | "stripePaymentIntentId" | "stripeCheckoutSessionId" | "stripeAccountId">;
 
@@ -37,7 +38,8 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: PaymentGateway,
-    private readonly notifier: OrderNotifier
+    private readonly notifier: OrderNotifier,
+    private readonly platformRules: PlatformRulesService
   ) {}
 
   private get db() {
@@ -91,7 +93,8 @@ export class PaymentsService {
     // The order reaches the shop now: its acceptance clock starts here, not when the payment page opened.
     const shop = await this.db.shop.findUnique({ where: { id: order.shopId }, select: { openingHours: true } });
     const hours = openingHoursSchema.safeParse(shop?.openingHours);
-    const acceptanceDeadlineAt = acceptanceDeadline(new Date(), hours.success ? hours.data : {}, order.pickupEndAt);
+    const { acceptanceMinutes } = await this.platformRules.get();
+    const acceptanceDeadlineAt = acceptanceDeadline(new Date(), hours.success ? hours.data : {}, order.pickupEndAt, acceptanceMinutes);
     const confirmed = await this.db.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
         where: { id: order.id, status: "AWAITING_PAYMENT" },
@@ -196,13 +199,16 @@ export class PaymentsService {
    * counter: on-site order, or the hold expired).
    */
   async captureForHandover(
-    order: HoldOrder & Pick<Order, "authorizedAmountCents">,
+    order: HoldOrder & Pick<Order, "authorizedAmountCents" | "platformFeePercent">,
     amountDue: number
   ): Promise<HandoverCapture | null> {
     if (!this.hasCapturableHold(order) || !order.stripePaymentIntentId) return null;
     const amountCents = Math.min(toCents(amountDue), order.authorizedAmountCents ?? toCents(amountDue));
-    // The commission exists only on a payment made on the shop's account.
-    const feeCents = order.stripeAccountId ? platformFeeCents(amountCents) : null;
+    // The commission exists only on a payment made on the shop's account, at
+    // the rate in force when the order was placed (current rate for orders
+    // placed before the rate was recorded).
+    const feePercent = order.platformFeePercent ?? (await this.platformRules.get()).commissionPercent;
+    const feeCents = order.stripeAccountId ? platformFeeCents(amountCents, feePercent) : null;
     try {
       await this.gateway.capture(order.stripePaymentIntentId, order.stripeAccountId, amountCents, feeCents);
     } catch (error) {
@@ -246,7 +252,7 @@ export class PaymentsService {
     return {
       cardPaymentEnabled: this.gateway.isEnabled(),
       status: shop.stripeAccountId ? shop.stripeAccountStatus : "NOT_CONNECTED",
-      commissionPercent: PLATFORM_COMMISSION_PERCENT,
+      commissionPercent: (await this.platformRules.get()).commissionPercent,
       canManage,
       capabilities: snapshot ? { cardPayments: snapshot.capabilities.cardPayments, transfers: snapshot.capabilities.transfers, payouts: snapshot.payoutsEnabled } : null,
       requirements: {

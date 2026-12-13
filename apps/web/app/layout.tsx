@@ -2,9 +2,15 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, DM_Sans, Geist_Mono } from "next/font/google";
 import "../src/styles/globals.scss";
 
-import { APP_BACKGROUND_COLOR, APP_DESCRIPTION, APP_NAME } from "@/src/lib/app-identity";
+import {
+  APP_BACKGROUND_COLOR,
+  APP_DESCRIPTION,
+  APP_NAME,
+} from "@/src/lib/app-identity";
 import { AuthApiProvider, SessionProvider } from "@/src/features/auth";
 import { defaultAuthClient, getCurrentUser } from "@/src/features/auth/server";
+import { getPlatformRules } from "@/src/lib/platform-rules.server";
+import { PlatformRulesProvider } from "@/src/providers/platform-rules-provider";
 import { QueryProvider } from "@/src/providers/query-provider";
 import { ToastProvider } from "@/src/providers/toast-provider";
 
@@ -41,7 +47,10 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const user = await getCurrentUser();
+  const [user, platformRules] = await Promise.all([
+    getCurrentUser(),
+    getPlatformRules(),
+  ]);
 
   return (
     <html
@@ -50,13 +59,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-screen flex flex-col">
         <QueryProvider>
-          <ToastProvider>
-            <AuthApiProvider>
-              <SessionProvider initialUser={user} authClient={defaultAuthClient}>
-                {children}
-              </SessionProvider>
-            </AuthApiProvider>
-          </ToastProvider>
+          <PlatformRulesProvider rules={platformRules}>
+            <ToastProvider>
+              <AuthApiProvider>
+                <SessionProvider
+                  initialUser={user}
+                  authClient={defaultAuthClient}
+                >
+                  {children}
+                </SessionProvider>
+              </AuthApiProvider>
+            </ToastProvider>
+          </PlatformRulesProvider>
         </QueryProvider>
       </body>
     </html>

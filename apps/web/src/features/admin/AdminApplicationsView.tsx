@@ -2,6 +2,7 @@
 
 import type { AdminApplicationDto, MerchantApplicationStatusDto, ShopReadinessDto } from "@42markets/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/src/components/atoms/Button/Button";
@@ -15,6 +16,9 @@ import { adminApi, AdminApiError } from "@/src/lib/backend/admin-api";
 import { formatLongDate } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
+
+import { AdminPage } from "./AdminShell";
+import { AdminEmpty, AdminError, AdminSkeletonBlock, FilterTabs } from "./ui/admin-ui";
 
 const STATUS_TABS: Array<{ status: MerchantApplicationStatusDto; label: string }> = [
   { status: "PENDING", label: "À vérifier" },
@@ -31,31 +35,46 @@ export function AdminApplicationsView() {
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-2xl font-extrabold text-foreground-strong">Demandes d&apos;ouverture</h1>
-      <div role="tablist" aria-label="Statut" className="flex gap-2">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab.status}
-            type="button"
-            role="tab"
-            aria-selected={tab.status === status}
-            onClick={() => setStatus(tab.status)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${tab.status === status ? "bg-foreground-strong text-white" : "bg-catalog-chip text-foreground"}`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-      {applications.isLoading && <p className="text-sm text-muted-foreground">Chargement…</p>}
-      {applications.isError && <p role="alert" className="text-sm text-danger">Impossible de charger les demandes.</p>}
-      {applications.data?.length === 0 && <p className="text-sm text-muted-foreground">Aucune demande ici.</p>}
-      {applications.data?.map((application) => <ApplicationCard key={application.id} application={application} />)}
-    </div>
+    <AdminPage title="Demandes d'ouverture" back={{ href: routes.admin.shops, label: "Épiceries" }}>
+      <FilterTabs label="Statut des demandes" value={status} onChange={setStatus} options={STATUS_TABS.map((tab) => ({ value: tab.status, label: tab.label }))} />
+      {applications.isPending && <AdminSkeletonBlock className="h-64" />}
+      {applications.isError && <AdminError onRetry={() => applications.refetch()}>Impossible de charger les demandes.</AdminError>}
+      {applications.data?.length === 0 && (
+        <div className="rounded-xl border border-(--merchant-line) bg-surface">
+          <AdminEmpty title="Aucune demande ici" icon="store" />
+        </div>
+      )}
+      {applications.data?.map((application) => <ApplicationCard key={application.id} application={application} linkToDossier />)}
+    </AdminPage>
   );
 }
 
-function ApplicationCard({ application }: { application: AdminApplicationDto }) {
+/** Figma "Dossier KYC": one opening request, its documents and the decision. */
+export function AdminApplicationDossierView({ applicationId }: { applicationId: string }) {
+  const application = useQuery({
+    queryKey: ["admin", "applications", "detail", applicationId],
+    queryFn: () => adminApi<AdminApplicationDto>(`applications/${encodeURIComponent(applicationId)}`),
+    retry: (count, error) => !(error instanceof AdminApiError && error.status === 404) && count < 2,
+  });
+  return (
+    <AdminPage title={application.data ? `Dossier KYC — ${application.data.shop.name}` : "Dossier KYC"} back={{ href: routes.admin.applications, label: "Demandes" }}>
+      {application.isPending && <AdminSkeletonBlock className="h-96" />}
+      {application.isError &&
+        (application.error instanceof AdminApiError && application.error.status === 404 ? (
+          <div className="rounded-xl border border-(--merchant-line) bg-surface">
+            <AdminEmpty title="Dossier introuvable" icon="archive">
+              Cette demande n&apos;existe pas ou plus.
+            </AdminEmpty>
+          </div>
+        ) : (
+          <AdminError onRetry={() => application.refetch()}>Impossible de charger le dossier.</AdminError>
+        ))}
+      {application.data && <ApplicationCard application={application.data} />}
+    </AdminPage>
+  );
+}
+
+function ApplicationCard({ application, linkToDossier = false }: { application: AdminApplicationDto; linkToDossier?: boolean }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [needsCoordinates, setNeedsCoordinates] = useState(false);
@@ -95,10 +114,18 @@ function ApplicationCard({ application }: { application: AdminApplicationDto }) 
   const services = application.services.map((value) => MERCHANT_SERVICE_LABELS[value as MerchantService] ?? value);
 
   return (
-    <Card variant="elevated" className="flex flex-col gap-3">
+    <Card variant="elevated" className="flex flex-col gap-3 rounded-xl border border-(--merchant-line) shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-heading text-lg font-bold text-foreground-strong">{shop.name}</h2>
+          <h2 className="font-heading text-lg font-bold text-foreground-strong">
+            {linkToDossier ? (
+              <Link href={routes.admin.application(application.id)} className="hover:underline">
+                {shop.name}
+              </Link>
+            ) : (
+              shop.name
+            )}
+          </h2>
           <p className="text-sm text-muted-foreground">{address}</p>
         </div>
         <span className="text-xs text-muted-foreground">Reçue le {formatLongDate(application.createdAtIso)}</span>

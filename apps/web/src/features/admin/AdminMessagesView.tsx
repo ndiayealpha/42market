@@ -33,7 +33,6 @@ export function AdminMessagesView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-2xl font-extrabold text-foreground-strong">Messages de contact</h1>
       <div role="tablist" aria-label="Statut" className="flex gap-2">
         {(["NEW", "HANDLED"] as const).map((tab) => (
           <button

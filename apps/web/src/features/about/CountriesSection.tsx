@@ -1,7 +1,12 @@
-import { ABOUT_STATS } from "./about.constants";
+"use client";
+
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
+
+import { aboutStats } from "./about.constants";
 import { CountryChipsGrid } from "./CountryChipsGrid";
 
 export function CountriesSection() {
+  const rules = usePlatformRules();
   return (
     <div className="flex flex-col items-center gap-8 text-center">
       <div className="max-w-2xl">
@@ -18,7 +23,7 @@ export function CountriesSection() {
       <CountryChipsGrid />
 
       <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-4">
-        {ABOUT_STATS.map((stat) => (
+        {aboutStats(rules).map((stat) => (
           <div key={stat.label} className="flex flex-col items-center gap-1 rounded-xl bg-surface px-3 py-5 shadow-card">
             <p className="text-2xl font-extrabold text-catalog-success sm:text-3xl">{stat.value}</p>
             <p className="text-sm font-bold text-foreground-strong">{stat.label}</p>

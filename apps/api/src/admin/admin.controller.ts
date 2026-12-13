@@ -54,6 +54,11 @@ export class AdminController {
   }
 
   /** The applicant's Kbis, streamed — never a public URL. */
+  @Get("applications/:id")
+  async application(@Param("id") id: string) {
+    return { success: true, message: "OK", data: await this.admin.application(id) };
+  }
+
   @Get("applications/:id/kbis")
   async kbis(@Param("id") id: string, @Res() response: Response) {
     const file = await this.admin.kbis(id);
