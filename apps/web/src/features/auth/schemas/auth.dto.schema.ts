@@ -31,6 +31,8 @@ export const signupUserDtoSchema = z.object({
 
 export const signupResponseSchema = z.object({
   user: signupUserDtoSchema,
+  /** False when the account must be activated from the e-mail first (production). */
+  emailVerified: z.boolean(),
 });
 
 /** Shape of a field-level error the server can send back (e.g. "email already used") — apps/api's own `fieldErrorSchema`. */

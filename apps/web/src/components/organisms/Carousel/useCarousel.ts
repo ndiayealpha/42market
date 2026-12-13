@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
+import { loopWidth } from "./useAutoScroll";
+
 export interface UseCarouselResult {
   containerRef: RefObject<HTMLDivElement | null>;
   prev: () => void;
@@ -63,6 +65,10 @@ export function useCarousel(): UseCarouselResult {
   const scrollByPage = useCallback((direction: 1 | -1) => {
     const el = containerRef.current;
     if (!el) return;
+    // Looping rail (Carousel `continuous`): going back from the start jumps
+    // to the identical spot in the copy first, so "previous" always works.
+    const width = loopWidth(el);
+    if (width && direction === -1 && el.scrollLeft < el.clientWidth) el.scrollLeft += width;
     el.scrollBy({ left: direction * el.clientWidth * 0.9, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, []);
 

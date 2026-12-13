@@ -122,6 +122,8 @@ export const routes = {
     /** "Pas d'épicerie près de chez moi" requests, per postal code (+ CSV export). */
     waitlist: "/admin/liste-attente",
     waitlistCsv: "/api/admin/waitlist.csv",
+    /** The home page's "Offres en cours & Arrivages" rail: settings and blocks. */
+    homePromos: "/admin/accueil",
     kbis: (applicationId: string) => `/api/admin/applications/${applicationId}/kbis`,
   },
   api: {

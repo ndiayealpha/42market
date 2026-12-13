@@ -46,6 +46,14 @@ export class UploadsService {
     return { url: `${PUBLIC_MEDIA_PREFIX}${key}` };
   }
 
+  /** An image of a home page promo (admin) — public behind an unguessable key. */
+  async saveHomePromoImage(file: UploadedFileLike | undefined): Promise<{ url: string }> {
+    const type = this.check(file, IMAGE_UPLOAD_RULES, "Image (JPEG, PNG ou WebP)");
+    const key = `public/promos/${createId()}.${type.extension}`;
+    await this.storage.put(key, file!.buffer, type.mimeType);
+    return { url: `${PUBLIC_MEDIA_PREFIX}${key}` };
+  }
+
   /** The applicant's Kbis — private, namespaced by uploader so nobody can attach someone else's. */
   async saveKbis(userId: string, file: UploadedFileLike | undefined): Promise<{ key: string; fileName: string }> {
     const type = this.check(file, KBIS_UPLOAD_RULES, "Kbis (PDF, JPEG ou PNG)");

@@ -30,5 +30,5 @@ export async function POST(request: Request) {
   if ("error" in result) {
     return NextResponse.json({ error: result.error, message: result.message }, { status: 409 });
   }
-  return NextResponse.json({ user: result.user }, { status: 201 });
+  return NextResponse.json({ user: result.user, emailVerified: result.emailVerified }, { status: 201 });
 }

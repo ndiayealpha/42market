@@ -19,6 +19,7 @@ export type { AuthResult, Credentials, SessionUser } from "./types/session.types
 
 export { LoginPage } from "./components/LoginPage/LoginPage";
 export { SignupPage } from "./components/SignupPage/SignupPage";
+export { CheckEmailPage } from "./components/CheckEmailPage/CheckEmailPage";
 export { ForgotPasswordForm } from "./components/ForgotPasswordForm/ForgotPasswordForm";
 export type { ForgotPasswordFormProps } from "./components/ForgotPasswordForm/ForgotPasswordForm";
 export { ResetPasswordForm } from "./components/ResetPasswordForm/ResetPasswordForm";

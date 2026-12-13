@@ -7,6 +7,7 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { SectionHeader } from "@/src/components/molecules/SectionHeader/SectionHeader";
 
 import { Carousel } from "../Carousel/Carousel";
+import { type AutoScrollOptions, useAutoScroll } from "../Carousel/useAutoScroll";
 import { useCarousel } from "../Carousel/useCarousel";
 import { PromoCard, type PromoCardProps } from "../PromoCard/PromoCard";
 
@@ -28,7 +29,11 @@ export interface PromoSectionProps {
   loading?: boolean;
   /** Overrides the section's own horizontal padding/max-width (defaults to `px-3 sm:px-4`) — the dashboard passes the exact `mx-auto max-w-[1280px] ...` wrapper the épiceries grid below it uses, so the two blocks share the same width. */
   containerClassName?: string;
+  /** Continuous looping auto-scroll (single-row rails). Omitted: manual only. */
+  autoScroll?: AutoScrollOptions;
 }
+
+const NO_AUTO_SCROLL: AutoScrollOptions = { enabled: false, speedPxPerSecond: 0, pauseOnHover: true };
 
 /**
  * SectionHeader (kicker/title + "Voir tout" + arrows) + Carousel +
@@ -48,8 +53,23 @@ export function PromoSection({
   hint,
   loading,
   containerClassName,
+  autoScroll = NO_AUTO_SCROLL,
 }: PromoSectionProps) {
-  const { containerRef, prev, next, canPrev, canNext, page, pageCount, goTo, hasOverflow } = useCarousel();
+  const carousel = useCarousel();
+  const { containerRef, page, pageCount, goTo } = carousel;
+  const { loop, holdForManualScroll } = useAutoScroll(containerRef, autoScroll, items.length);
+  // A looping rail has no ends: both arrows always work, and page dots would be meaningless.
+  const hasOverflow = loop || carousel.hasOverflow;
+  const canPrev = loop || carousel.canPrev;
+  const canNext = loop || carousel.canNext;
+  const prev = () => {
+    holdForManualScroll();
+    carousel.prev();
+  };
+  const next = () => {
+    holdForManualScroll();
+    carousel.next();
+  };
 
   if (!loading && items.length === 0) return null;
 
@@ -104,6 +124,7 @@ export function PromoSection({
             items={items}
             rows={rows}
             rowHeights={rowHeights}
+            continuous={loop}
             getKey={(item) => item.id}
             renderItem={(item) => <PromoCard {...item} />}
           />
@@ -118,6 +139,7 @@ export function PromoSection({
               {hint}
             </p>
           )}
+          {!loop && (
           <div className={`flex items-center gap-1.5 mx-auto ${hint ? "md:mx-0" : ""}`} role="tablist" aria-label="Pages de la liste d'offres">
             {Array.from({ length: pageCount }).map((_, index) => (
               <button
@@ -132,6 +154,7 @@ export function PromoSection({
               />
             ))}
           </div>
+          )}
         </div>
       )}
     </section>

@@ -13,6 +13,7 @@ export function createMockAuthApi(overrides: Partial<AuthApi> = {}): AuthApi {
       await delay();
       return {
         user: { id: "mock-user-1", name: `${payload.firstName} ${payload.lastName}`, email: payload.email },
+        emailVerified: false,
       };
     },
     async getCountries() {

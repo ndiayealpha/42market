@@ -60,4 +60,15 @@ describe("onboarding.store", () => {
     expect(state).not.toHaveProperty("password");
     expect(state).not.toHaveProperty("email");
   });
+
+  it("keeps the just-created account's e-mail in memory only, never in sessionStorage", () => {
+    getState().actions.setCreatedAccount({ email: "marie@example.com", emailVerified: false });
+    expect(getState().createdAccount).toEqual({ email: "marie@example.com", emailVerified: false });
+
+    const persisted = onboardingStoreApi.persist.getOptions().partialize?.(getState());
+    expect(persisted).toEqual({ step: getState().step, preferredCountryCode: getState().preferredCountryCode });
+
+    getState().actions.reset();
+    expect(getState().createdAccount).toBeNull();
+  });
 });

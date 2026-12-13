@@ -2,7 +2,7 @@
 
 import { CountdownBar } from "@/src/components/organisms/CountdownBar/CountdownBar";
 import { PromoSection } from "@/src/components/organisms/PromoSection/PromoSection";
-import { PROMO_ITEMS, PROMO_SECTION_CONTENT, withLiveDealFigures } from "@/src/components/organisms/PromoSection/PromoSection.data";
+import { HOME_PROMO_HINT, toPromoSectionItems } from "@/src/domain/home-promos";
 import { FEATURE_FLAGS } from "@/src/config/feature-flags";
 import { formatSearchArea } from "@/src/domain/user-location";
 import { sortStores, storesNear } from "@/src/domain/store-listing";
@@ -10,6 +10,7 @@ import { StoreGridSection } from "@/src/features/stores/StoreGridSection";
 import { PreordersSection } from "@/src/features/preorders/PreordersSection";
 import { RecipesSection } from "@/src/features/recipes/RecipesSection";
 import { useAllStores } from "@/src/hooks/useAllStores";
+import { useHomePromos } from "@/src/hooks/useHomePromos";
 import { useStoreDeals } from "@/src/hooks/useStoreDeals";
 import { usePreorderCampaigns } from "@/src/hooks/usePreorderCampaigns";
 import { useUserLocationState } from "@/src/lib/location/location.store";
@@ -20,6 +21,8 @@ export function DashboardView() {
   const { place, radiusKm } = useUserLocationState();
   const preorders = usePreorderCampaigns();
   const deals = useStoreDeals();
+  const homePromos = useHomePromos();
+  const promoSettings = homePromos.data?.settings;
   // Real figures only: how many products are on promotion right now, and the best real discount.
   const dealFigures = deals.isLoading
     ? null
@@ -40,13 +43,24 @@ export function DashboardView() {
         </div>
       )}
 
-      <PromoSection
-        title={PROMO_SECTION_CONTENT.title}
-        totalCount={dealFigures?.promoCount ?? 0}
-        seeAll={PROMO_SECTION_CONTENT.seeAll}
-        items={withLiveDealFigures(PROMO_ITEMS, dealFigures)}
-        containerClassName="mx-auto max-w-[1280px] px-4 sm:px-6 xl:px-0"
-      />
+      {/* Configured in the admin space; switched off (or failing to load) = no section at all, no gap. */}
+      {(homePromos.isLoading || promoSettings?.enabled) && (
+        <PromoSection
+          title={promoSettings?.title ?? "Offres en cours & Arrivages"}
+          totalCount={dealFigures?.promoCount ?? 0}
+          seeAll={{ label: promoSettings?.seeAllLabel ?? "Voir tout", href: promoSettings?.seeAllHref ?? "/main/bons-plans" }}
+          items={toPromoSectionItems(homePromos.data?.promos ?? [], dealFigures)}
+          loading={homePromos.isLoading}
+          rows={1}
+          hint={HOME_PROMO_HINT}
+          autoScroll={
+            promoSettings
+              ? { enabled: promoSettings.autoScroll, speedPxPerSecond: promoSettings.speedPxPerSecond, pauseOnHover: promoSettings.pauseOnHover }
+              : undefined
+          }
+          containerClassName="mx-auto max-w-[1280px] px-4 sm:px-6 xl:px-0"
+        />
+      )}
 
       <div className="mx-auto max-w-[1280px] space-y-12 px-4 pt-6 pb-12 sm:px-6 xl:px-0">
         {noShopNearby ? (

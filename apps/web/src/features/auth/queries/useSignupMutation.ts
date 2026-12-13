@@ -21,7 +21,7 @@ export function useSignupMutation() {
   const api = useAuthApi();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { setStep } = useOnboardingActions();
+  const { setStep, setCreatedAccount } = useOnboardingActions();
 
   return useMutation({
     mutationFn: (payload: SignupFormValues) => api.signup(payload),
@@ -29,6 +29,8 @@ export function useSignupMutation() {
     onSuccess: (data) => {
       queryClient.setQueryData(authKeys.me(), data.user);
       setStep("preferences");
+      // No session yet: the next screen says where the activation e-mail went.
+      setCreatedAccount({ email: data.user.email, emailVerified: data.emailVerified });
       router.push(routes.auth.onboarding);
     },
   });

@@ -12,11 +12,16 @@ export class AdminApiError extends Error {
 }
 
 /** Client-side call to the platform back-office through `app/api/admin/[...path]`. */
-export async function adminApi<T>(path: string, init?: { method?: "GET" | "POST" | "PATCH"; body?: unknown }): Promise<T> {
+export async function adminApi<T>(path: string, init?: { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown }): Promise<T> {
+  const isUpload = init?.body instanceof FormData;
   const response = await fetch(`/api/admin/${path}`, {
     method: init?.method ?? "GET",
     cache: "no-store",
-    ...(init?.body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) } : {}),
+    ...(init?.body !== undefined
+      ? isUpload
+        ? { body: init.body as FormData }
+        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }
+      : {}),
   });
   const json: { data?: T; message?: string; code?: string; fieldErrors?: Array<{ field: string; message: string }> } = await response.json().catch(() => ({}));
   if (!response.ok) throw new AdminApiError(json.message ?? "Une erreur est survenue. Réessayez dans un instant.", response.status, json.code, json.fieldErrors);

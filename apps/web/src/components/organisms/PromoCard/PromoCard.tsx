@@ -55,7 +55,8 @@ export interface PromoCardProps {
   subtitle?: string;
   description?: string;
   tag?: string;
-  href: string;
+  /** Omitted: the card is informational only — no link, no arrow button. */
+  href?: string;
   ctaLabel: string;
   media?: PromoCardMediaConfig;
   stickers?: PromoCardStickerConfig[];
@@ -74,8 +75,8 @@ const DEFAULT_WIDTH: Record<PromoCardLayout, number> = {
 /**
  * The one card behind all 6 banners. Every visual difference between
  * them — colors, layout, content, stickers, price — is a prop; see
- * PromoCard.themes.ts for the color presets and PromoSection.data.ts
- * for the 6 real items.
+ * PromoCard.themes.ts for the color presets and src/domain/home-promos.ts
+ * for how the promos configured in the admin space map onto it.
  *
  * Colors are set once as CSS custom properties on the card's own root
  * (the `style` object below) and every child atom (Pill, IconButton,
@@ -125,15 +126,14 @@ export function PromoCard({
     "--promo-width": `${cardWidth}px`,
   } as CSSProperties;
 
-  return (
-    <Link
-      href={href}
-      style={cssVars}
-      aria-label={[title, highlight].filter(Boolean).join(" ")}
-      className={`group relative flex h-full w-[85vw] max-w-[400px] shrink-0 flex-col overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.05)] outline-none transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(0,0,0,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-foreground-strong motion-reduce:transition-none motion-reduce:hover:translate-y-0 md:w-full md:min-w-[var(--promo-width)] md:max-w-none ${
-        effectiveLayout === "text" ? "md:flex-col" : "md:flex-row"
-      } ${className}`}
-    >
+  // `isolate`: the gradient layer (-z-20) stays inside the card whatever the parent background.
+  const rootClassName = `group relative isolate flex h-full w-[85vw] max-w-[400px] shrink-0 flex-col overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.05)] md:w-full md:min-w-[var(--promo-width)] md:max-w-none ${
+    effectiveLayout === "text" ? "md:flex-col" : "md:flex-row"
+  } ${className}`;
+  const interactiveClassName =
+    "outline-none transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(0,0,0,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-foreground-strong motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+  const body = (
+    <>
       <div
         aria-hidden
         className="absolute inset-0 -z-20"
@@ -181,14 +181,16 @@ export function PromoCard({
         )}
 
         <div className="mt-auto flex items-end gap-3 pt-4">
-          <IconButton
-            icon="arrow-right"
-            size="lg"
-            bg="var(--promo-cta-bg)"
-            fg="var(--promo-cta-fg)"
-            ariaLabel={ctaLabel}
-            className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-          />
+          {href && (
+            <IconButton
+              icon="arrow-right"
+              size="lg"
+              bg="var(--promo-cta-bg)"
+              fg="var(--promo-cta-fg)"
+              ariaLabel={ctaLabel}
+              className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+            />
+          )}
           {tag && <Pill variant="tag" label={tag} bg="var(--promo-tag-bg)" fg="var(--promo-tag-fg)" />}
           {effectiveLayout === "text" && price && (
             <Price {...price} layout="stacked" size="lg" color="var(--promo-accent)" oldColor="var(--promo-text)" className="ml-auto" />
@@ -231,6 +233,16 @@ export function PromoCard({
           ))}
         </div>
       )}
+    </>
+  );
+
+  return href ? (
+    <Link href={href} style={cssVars} aria-label={[title, highlight].filter(Boolean).join(" ")} className={`${rootClassName} ${interactiveClassName}`}>
+      {body}
     </Link>
+  ) : (
+    <div style={cssVars} className={rootClassName}>
+      {body}
+    </div>
   );
 }
