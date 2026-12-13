@@ -9,7 +9,7 @@ import { AuthService, toAuthUserDto } from "../auth.service.js";
 import { PasswordService } from "../password.service.js";
 import type { GoogleIdentityClaims } from "./google-id-token.js";
 
-interface SignInResult {
+export interface SignInResult {
   user: AuthUserDto;
   refreshToken: string;
   isNewUser: boolean;
