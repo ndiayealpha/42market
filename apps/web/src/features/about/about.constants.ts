@@ -1,3 +1,5 @@
+import type { PlatformRules } from "@42markets/contracts";
+
 export interface CountryChip {
   emoji: string;
   label: string;
@@ -56,10 +58,33 @@ export interface AboutStat {
   description: string;
 }
 
-export const ABOUT_STATS: AboutStat[] = [
-  // How the service works today (see PICKUP_RULES / ORDER_EXPIRY_GRACE_HOURS in @42markets/contracts) — no invented audience figures.
-  { value: "0 €", label: "Frais de retrait", description: "Le Click & Collect est gratuit : vous réglez vos produits directement à l'épicerie, au retrait." },
-  { value: "15 min", label: "Retrait express", description: "Quand l'épicerie est ouverte, une commande express est prête en un quart d'heure environ." },
-  { value: "Réservé", label: "Votre stock", description: "Les produits sont mis de côté dès la commande : ils vous attendent au comptoir." },
-  { value: "24 h", label: "De marge", description: "Un imprévu ? Votre commande reste gardée 24 h après la fin de votre créneau." },
-];
+export function aboutStats(
+  rules: Pick<PlatformRules, "expressReadyMinutes">,
+): AboutStat[] {
+  return [
+    // How the service works today (the platform rules + ORDER_EXPIRY_GRACE_HOURS in @42markets/contracts) — no invented audience figures.
+    {
+      value: "0 €",
+      label: "Frais de retrait",
+      description:
+        "Le Click & Collect est gratuit : vous réglez vos produits directement à l'épicerie, au retrait.",
+    },
+    {
+      value: `${rules.expressReadyMinutes} min`,
+      label: "Retrait express",
+      description: `Quand l'épicerie est ouverte, une commande express est prête en ${rules.expressReadyMinutes} minutes environ.`,
+    },
+    {
+      value: "Réservé",
+      label: "Votre stock",
+      description:
+        "Les produits sont mis de côté dès la commande : ils vous attendent au comptoir.",
+    },
+    {
+      value: "24 h",
+      label: "De marge",
+      description:
+        "Un imprévu ? Votre commande reste gardée 24 h après la fin de votre créneau.",
+    },
+  ];
+}

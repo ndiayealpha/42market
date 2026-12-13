@@ -24,17 +24,6 @@ export const resumePaymentResponseSchema = z.object({ checkoutUrl: z.string() })
 export type ResumePaymentResponse = z.infer<typeof resumePaymentResponseSchema>;
 
 /**
- * Stripe Connect: the platform's commission on each card order, kept at
- * capture (application fee); the rest goes to the shop's connected account.
- */
-export const PLATFORM_COMMISSION_PERCENT = 1;
-
-/** The commission on a captured amount, in cents (rounded to the nearest cent). */
-export function platformFeeCents(capturedCents: number): number {
-  return Math.round((capturedCents * PLATFORM_COMMISSION_PERCENT) / 100);
-}
-
-/**
  * A shop's Stripe Connect account, as the back-office presents it — derived
  * by apps/api from Stripe's own data (capabilities + requirements), never
  * from the client or from "the merchant came back from Stripe".

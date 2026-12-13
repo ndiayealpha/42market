@@ -17,6 +17,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { type StoredObject, StorageService } from "../storage/storage.service.js";
 import { ShopReadinessService } from "../merchant/shop-readiness.js";
 import { GeocodingService } from "./geocoding.service.js";
+import { AdminPlatformService } from "./admin-platform.service.js";
 
 const APPLICATION_INCLUDE = { shop: { select: { id: true, slug: true, name: true, status: true, street: true, postalCode: true, city: true } } } as const;
 type ApplicationRow = Prisma.MerchantApplicationGetPayload<{ include: typeof APPLICATION_INCLUDE }>;
@@ -30,7 +31,8 @@ export class AdminService {
     private readonly geocoding: GeocodingService,
     private readonly mailer: MailerService,
     private readonly storage: StorageService,
-    private readonly readiness: ShopReadinessService
+    private readonly readiness: ShopReadinessService,
+    private readonly platform: AdminPlatformService
   ) {}
 
   private get db() {
@@ -38,11 +40,12 @@ export class AdminService {
   }
 
   async summary(): Promise<AdminSummaryDto> {
-    const [pendingApplications, newContactRequests] = await Promise.all([
+    const [pendingApplications, newContactRequests, orderIncidents] = await Promise.all([
       this.db.merchantApplication.count({ where: { status: "PENDING" } }),
       this.db.contactRequest.count({ where: { status: "NEW" } }),
+      this.platform.recentIncidentCount(),
     ]);
-    return { pendingApplications, newContactRequests };
+    return { pendingApplications, newContactRequests, orderIncidents };
   }
 
   // ── Applications ───────────────────────────────────────────────────────────
@@ -102,6 +105,12 @@ export class AdminService {
     await this.mailer.sendApplicationRejectedEmail(application.email, application.managerName, application.shop.name, reason);
     const located = await this.locatedShopIds([application.shop.id]);
     return toApplicationDto(await this.findApplication(applicationId), located.has(application.shop.id), null);
+  }
+
+  async application(applicationId: string): Promise<AdminApplicationDto> {
+    const application = await this.findApplication(applicationId);
+    const [located, readiness] = await Promise.all([this.locatedShopIds([application.shop.id]), this.readinessOf([application])]);
+    return toApplicationDto(application, located.has(application.shop.id), readiness.get(application.shop.id) ?? null);
   }
 
   async kbis(applicationId: string): Promise<StoredObject & { fileName: string }> {

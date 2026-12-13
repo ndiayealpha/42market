@@ -13,6 +13,8 @@ export * from "./merchant.js";
 export * from "./contact.js";
 export * from "./pickup.js";
 export * from "./admin.js";
+export * from "./admin-platform.js";
+export * from "./platform-rules.js";
 export * from "./team.js";
 export * from "./uploads.js";
 export * from "./payments.js";

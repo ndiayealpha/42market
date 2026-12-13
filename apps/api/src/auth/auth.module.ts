@@ -33,6 +33,6 @@ function getJwtSecret(): string {
   // JwtModule/TokenService/JwtAuthGuard are reused by every other feature
   // module that needs an authenticated route (`imports: [AuthModule]`) —
   // avoids re-registering JwtModule (and its secret) in each one.
-  exports: [JwtModule, TokenService, JwtAuthGuard, MailerService, PasswordService, AuthService],
+  exports: [JwtModule, TokenService, JwtAuthGuard, MailerService, PasswordService, AuthService, GoogleOAuthClient],
 })
 export class AuthModule {}

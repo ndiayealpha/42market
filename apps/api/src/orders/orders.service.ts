@@ -22,6 +22,7 @@ import { acceptanceDeadline, isAcceptanceExpiry } from "./order-acceptance.js";
 import { canCustomerCancel, recordOrderEvent } from "./order-events.js";
 import { resolvePickupWindow } from "./pickup-slot.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
+import { PlatformRulesService } from "../platform/platform-rules.service.js";
 
 // Matches apps/web's VAT_RATE_PERCENT (src/lib/constants.ts) — duplicated,
 // not imported: that constant lives in the frontend app, not a shared
@@ -36,7 +37,8 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly notifier: OrderNotifier,
     private readonly gateway: PaymentGateway,
-    private readonly payments: PaymentsService
+    private readonly payments: PaymentsService,
+    private readonly platformRules: PlatformRulesService
   ) {}
 
   private get db() {
@@ -67,7 +69,8 @@ export class OrdersService {
 
     const hours = openingHoursSchema.safeParse(shop.openingHours);
     const now = new Date();
-    const { start: pickupStartAt, end: pickupEndAt, isExpress } = resolvePickupWindow(input.slot, hours.success ? hours.data : {}, now);
+    const rules = await this.platformRules.get();
+    const { start: pickupStartAt, end: pickupEndAt, isExpress } = resolvePickupWindow(input.slot, hours.success ? hours.data : {}, now, rules);
     // A card hold lasts ~7 days: it must still be valid at pickup.
     if (byCard && pickupStartAt.getTime() > now.getTime() + ONLINE_PAYMENT_MAX_DAYS_AHEAD * 86_400_000) {
       throw AppError.badRequest(
@@ -118,13 +121,15 @@ export class OrdersService {
           paymentMethod: byCard ? "ONLINE" : "ONSITE",
           isPaid: false,
           // Paid on site, the order reaches the shop now; by card, once authorized (see PaymentsService).
-          ...(byCard ? {} : { acceptanceDeadlineAt: acceptanceDeadline(now, hours.success ? hours.data : {}, pickupEndAt) }),
+          ...(byCard ? {} : { acceptanceDeadlineAt: acceptanceDeadline(now, hours.success ? hours.data : {}, pickupEndAt, rules.acceptanceMinutes) }),
           // By card: invisible to the shop until the card is authorized (webhook).
           ...(byCard
             ? {
                 status: "AWAITING_PAYMENT" as const,
                 paymentStatus: "PENDING" as const,
                 stripeAccountId,
+                // The commission rate is frozen now: a later change never reprices this order.
+                platformFeePercent: rules.commissionPercent,
                 authorizedAmountCents: toCents(products.reduce((sum, product) => sum + product.price * (quantities.get(product.id) ?? 0), 0)),
               }
             : {}),

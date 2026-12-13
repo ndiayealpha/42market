@@ -5,6 +5,7 @@ import { PrismaModule } from "../prisma/prisma.module.js";
 import { PaymentGateway, StripePaymentGateway } from "./payment-gateway.js";
 import { PaymentsController } from "./payments.controller.js";
 import { PaymentsService } from "./payments.service.js";
+import { PlatformModule } from "../platform/platform.module.js";
 
 /**
  * Card payments (Stripe Checkout). Global: orders (checkout, cancellation,
@@ -13,7 +14,7 @@ import { PaymentsService } from "./payments.service.js";
  */
 @Global()
 @Module({
-  imports: [PrismaModule, NotificationsModule],
+  imports: [PrismaModule, NotificationsModule, PlatformModule],
   controllers: [PaymentsController],
   providers: [{ provide: PaymentGateway, useClass: StripePaymentGateway }, PaymentsService],
   exports: [PaymentGateway, PaymentsService],

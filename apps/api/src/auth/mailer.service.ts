@@ -106,6 +106,28 @@ export class MailerService {
     });
   }
 
+  /** The platform team took the shop offline (admin "Suspendre"). */
+  async sendShopSuspendedEmail(to: string, managerName: string, shopName: string, reason: string | null): Promise<void> {
+    await this.sendNotice(to, `« ${shopName} » est suspendue — ${this.appName}`, {
+      title: "Votre épicerie est suspendue",
+      greetingName: managerName,
+      paragraphs: [
+        `L'équipe ${this.appName} a suspendu « ${shopName} » : elle n'apparaît plus aux clients et ne reçoit plus de commandes.`,
+        ...(reason ? [`Motif : ${reason}`] : []),
+        "Répondez simplement à cet e-mail pour en discuter avec nous.",
+      ],
+    });
+  }
+
+  /** The platform team put a suspended shop back online. */
+  async sendShopReactivatedEmail(to: string, managerName: string, shopName: string): Promise<void> {
+    await this.sendNotice(to, `« ${shopName} » est de nouveau en ligne — ${this.appName}`, {
+      title: "Votre épicerie est réactivée",
+      greetingName: managerName,
+      paragraphs: [`« ${shopName} » est de nouveau visible des clients sur ${this.appName} et peut recevoir des commandes.`],
+    });
+  }
+
   /** "Join my shop's team" — the link carries a single-use token. */
   async sendShopInvitationEmail(to: string, shopName: string, inviterName: string, roleLabel: string, token: string): Promise<void> {
     const link = `${this.frontendUrl}/main/invitations/${encodeURIComponent(token)}`;

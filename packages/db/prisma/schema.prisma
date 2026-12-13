@@ -683,6 +683,9 @@ model Order {
   stripeAccountId         String?             @map("stripe_account_id")
   /// The platform's commission kept at capture (application fee), in cents.
   platformFeeCents        Int?                @map("platform_fee_cents")
+  /// Commission rate in force when the card order was placed (percent), applied at capture —
+  /// a later change by the team never reprices an order already placed. Null = before this existed (current rate).
+  platformFeePercent      Float?              @map("platform_fee_percent")
   /// Photo of the closed bag, taken by the shop while packing (public "/media/…" URL, unguessable key) — optional proof shown at handover.
   packingPhotoUrl         String?             @map("packing_photo_url")
   packingPhotoAt          DateTime?           @map("packing_photo_at")
@@ -984,4 +987,24 @@ model HomePromoSettings {
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("home_promo_settings")
+}
+
+/// The order rules the platform team edits from the admin space (a single
+/// row). Read through apps/api's PlatformRulesService (short cache); the
+/// defaults are the values that were hard-coded before.
+model PlatformSettings {
+  id                        String   @id @default("platform")
+  /// Percent of each captured card payment kept by the platform.
+  commissionPercent         Float    @default(1) @map("commission_percent")
+  acceptanceMinutes         Int      @default(15) @map("acceptance_minutes")
+  acceptanceReminderMinutes Int      @default(5) @map("acceptance_reminder_minutes")
+  pickupLeadMinutes         Int      @default(20) @map("pickup_lead_minutes")
+  slotDurationMinutes       Int      @default(60) @map("slot_duration_minutes")
+  expressReadyMinutes       Int      @default(15) @map("express_ready_minutes")
+  maxDaysAhead              Int      @default(14) @map("max_days_ahead")
+  updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at")
+  /// Admin who saved last (null = defaults never changed).
+  updatedById               String?  @map("updated_by_id")
+
+  @@map("platform_settings")
 }

@@ -1,0 +1,234 @@
+"use client";
+
+import { ADMIN_CATALOG_FILTERS, type AdminCatalogFilter, type AdminCatalogPage, type AdminCatalogSheetsPage, type AdminListing } from "@42markets/contracts";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+
+import { formatNumber, formatPrice } from "@/src/lib/format";
+import { adminApi } from "@/src/lib/backend/admin-api";
+import { routes } from "@/src/lib/routing/routes";
+
+import { formatShortDate } from "./admin-labels";
+import { AdminPage } from "./AdminShell";
+import { AdminCard, AdminEmpty, AdminError, AdminPagination, AdminPill, AdminSearch, AdminSkeletonRows, AdminTable, FilterTabs, KpiCard, rowTone, Td, Th, Thumb } from "./ui/admin-ui";
+import { adminListQuery, useAdminListParams } from "./use-admin-params";
+
+const FILTER_LABELS: Record<AdminCatalogFilter, string> = { all: "Tous", "anti-gaspi": "Anti-gaspi", promo: "En promo", "out-of-stock": "Ruptures", inactive: "Masqués" };
+const TABS = [...ADMIN_CATALOG_FILTERS, "base"] as const;
+type Tab = (typeof TABS)[number];
+const LIMIT = 20;
+
+/**
+ * Figma "Catalogue & Anti-Gaspi": every listing of every shop, with the
+ * anti-gaspi / promo / stock-out views, and the shared product base.
+ * Read-only: a listing belongs to its shop's team (hiding it here would be
+ * undone from their back-office), so each row links to the public page.
+ */
+export function AdminCatalogView() {
+  const params = useAdminListParams<Tab>(TABS);
+  const isBase = params.filter === "base";
+  const catalog = useQuery({
+    queryKey: ["admin", "catalog", params.filter, params.q, params.cursor],
+    queryFn: () => adminApi<AdminCatalogPage>(`catalog?${adminListQuery({ filter: params.filter, q: params.q, cursor: params.cursor, limit: LIMIT })}`),
+    placeholderData: keepPreviousData,
+    enabled: !isBase,
+  });
+  /** The KPIs: whole platform, whatever the search. */
+  const totals = useQuery({ queryKey: ["admin", "catalog", "totals"], queryFn: () => adminApi<AdminCatalogPage>("catalog?limit=1") });
+  const counts = totals.data?.counts;
+  const tabCounts = isBase || !catalog.data ? counts : catalog.data.counts;
+
+  return (
+    <AdminPage title="Catalogue & Anti-Gaspi">
+      <div className="grid gap-5 sm:grid-cols-3">
+        <KpiCard label="Produits référencés" value={counts ? formatNumber(counts.all) : "…"} detail={totals.data ? `${formatNumber(totals.data.globalSheets)} fiches dans la base globale` : undefined} icon="package" />
+        <KpiCard label="Anti-gaspi (≤ 3 jours)" value={counts ? formatNumber(counts["anti-gaspi"]) : "…"} detail="En stock, date limite dans 3 jours ou moins" icon="leaf" />
+        <KpiCard tone={counts && counts["out-of-stock"] > 0 ? "alert" : "light"} label="Ruptures de stock" value={counts ? formatNumber(counts["out-of-stock"]) : "…"} detail="Produits actifs à stock nul" icon="archive" />
+      </div>
+
+      <AdminCard>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--merchant-line-soft) px-6 py-5">
+          <FilterTabs
+            label="Filtrer le catalogue"
+            value={params.filter}
+            onChange={params.setFilter}
+            options={TABS.map((value) =>
+              value === "base"
+                ? { value, label: "Base produits", count: totals.data?.globalSheets }
+                : { value, label: FILTER_LABELS[value], count: tabCounts?.[value], tone: value === "out-of-stock" ? ("danger" as const) : undefined }
+            )}
+          />
+          <AdminSearch
+            key={params.filter === "base" ? "base" : "listings"}
+            label="Rechercher un produit"
+            placeholder={isBase ? "Nom, marque, EAN, référence…" : "Produit, épicerie…"}
+            value={params.q}
+            onSearch={params.setQ}
+          />
+        </div>
+        {isBase ? <GlobalSheets q={params.q} cursor={params.cursor} onCursorChange={params.setCursor} /> : <Listings catalog={catalog} q={params.q} cursor={params.cursor} onCursorChange={params.setCursor} />}
+      </AdminCard>
+    </AdminPage>
+  );
+}
+
+function Listings({ catalog, q, cursor, onCursorChange }: { catalog: ReturnType<typeof useQuery<AdminCatalogPage>>; q: string; cursor: number; onCursorChange: (cursor: number) => void }) {
+  if (catalog.isError)
+    return (
+      <div className="p-6">
+        <AdminError onRetry={() => catalog.refetch()}>Impossible de charger le catalogue.</AdminError>
+      </div>
+    );
+  if (catalog.data && catalog.data.listings.length === 0)
+    return (
+      <AdminEmpty title="Aucun produit" icon="package">
+        {q ? `Aucun résultat pour « ${q} ».` : "Aucun produit dans cette catégorie."}
+      </AdminEmpty>
+    );
+  return (
+    <>
+      <AdminTable caption="Produits des épiceries" minWidth={900}>
+        <thead>
+          <tr>
+            <Th>Produit</Th>
+            <Th>Épicerie</Th>
+            <Th align="right">Prix</Th>
+            <Th align="right">Stock</Th>
+            <Th>État</Th>
+          </tr>
+        </thead>
+        {!catalog.data ? (
+          <AdminSkeletonRows columns={5} />
+        ) : (
+          <tbody className={catalog.isPlaceholderData ? "opacity-60" : ""}>
+            {catalog.data.listings.map((listing) => (
+              <ListingRow key={listing.id} listing={listing} />
+            ))}
+          </tbody>
+        )}
+      </AdminTable>
+      {catalog.data && <AdminPagination cursor={cursor} limit={LIMIT} totalCount={catalog.data.totalCount} shownCount={catalog.data.listings.length} noun={["produit", "produits"]} onCursorChange={onCursorChange} />}
+    </>
+  );
+}
+
+function ListingRow({ listing }: { listing: AdminListing }) {
+  const outOfStock = listing.isActive && listing.stockQuantity <= 0;
+  return (
+    <tr className={`border-t border-(--merchant-line-soft) ${rowTone(outOfStock ? "rose" : listing.isShortDated ? "cream" : null)}`}>
+      <Td>
+        <div className="flex items-center gap-3">
+          <Thumb src={listing.imageUrl} />
+          <div className="min-w-0">
+            {listing.shop.isListed && listing.isActive ? (
+              <a href={routes.main.epicerieProduit(listing.shop.slug, listing.slug)} target="_blank" rel="noreferrer" className="font-semibold text-(--merchant-ink) hover:underline">
+                {listing.name}
+                <span className="sr-only"> (nouvel onglet)</span>
+              </a>
+            ) : (
+              <p className="font-semibold text-(--merchant-ink)">{listing.name}</p>
+            )}
+            <p className="text-xs text-ink-muted">
+              {listing.packagingLabel} • {listing.category}
+              {listing.isFromGlobalCatalog && <> • base globale</>}
+            </p>
+          </div>
+        </div>
+      </Td>
+      <Td>
+        <p className="font-medium text-(--merchant-ink)">{listing.shop.name}</p>
+        <p className="text-xs text-ink-muted">
+          {listing.shop.city}
+          {!listing.shop.isListed && <> • hors ligne</>}
+        </p>
+      </Td>
+      <Td align="right">
+        <p className="font-semibold tabular-nums text-(--merchant-ink)">{formatPrice(listing.price)}</p>
+        {listing.compareAtPrice !== null && <p className="text-xs text-ink-muted line-through">{formatPrice(listing.compareAtPrice)}</p>}
+      </Td>
+      <Td align="right">
+        <span className={`tabular-nums ${outOfStock ? "font-semibold text-[#93000a]" : "text-(--merchant-ink)"}`}>
+          {formatNumber(listing.stockQuantity)} {listing.stockUnit}
+        </span>
+      </Td>
+      <Td>
+        <div className="flex flex-wrap gap-1.5">
+          {!listing.isActive && <AdminPill tone="neutral">Masqué</AdminPill>}
+          {outOfStock && <AdminPill tone="danger">Rupture</AdminPill>}
+          {listing.isShortDated && listing.expiresAtIso && <AdminPill tone="warning">DLC {formatShortDate(listing.expiresAtIso)}</AdminPill>}
+          {listing.compareAtPrice !== null && <AdminPill tone="success">Promo</AdminPill>}
+          {listing.isActive && !outOfStock && !listing.isShortDated && listing.compareAtPrice === null && <AdminPill tone="success">En vente</AdminPill>}
+        </div>
+      </Td>
+    </tr>
+  );
+}
+
+function GlobalSheets({ q, cursor, onCursorChange }: { q: string; cursor: number; onCursorChange: (cursor: number) => void }) {
+  const sheets = useQuery({
+    queryKey: ["admin", "catalog", "sheets", q, cursor],
+    queryFn: () => adminApi<AdminCatalogSheetsPage>(`catalog/sheets?${adminListQuery({ q, cursor, limit: LIMIT })}`),
+    placeholderData: keepPreviousData,
+  });
+  if (sheets.isError)
+    return (
+      <div className="p-6">
+        <AdminError onRetry={() => sheets.refetch()}>Impossible de charger la base produits.</AdminError>
+      </div>
+    );
+  if (sheets.data && sheets.data.sheets.length === 0)
+    return (
+      <AdminEmpty title="Aucune fiche" icon="archive">
+        {q ? `Aucun résultat pour « ${q} ».` : "La base globale se remplit quand les épiceries créent des fiches produits."}
+      </AdminEmpty>
+    );
+  return (
+    <>
+      <p className="border-b border-(--merchant-line-soft) px-6 py-3 text-[13px] text-ink-muted">
+        Fiches de la base produits commune : une même fiche peut être référencée par plusieurs épiceries.
+      </p>
+      <AdminTable caption="Base produits globale" minWidth={820}>
+        <thead>
+          <tr>
+            <Th>Fiche</Th>
+            <Th>Catégorie</Th>
+            <Th align="right">Épiceries</Th>
+            <Th>Créée par</Th>
+          </tr>
+        </thead>
+        {!sheets.data ? (
+          <AdminSkeletonRows columns={4} />
+        ) : (
+          <tbody className={sheets.isPlaceholderData ? "opacity-60" : ""}>
+            {sheets.data.sheets.map((sheet) => (
+              <tr key={sheet.id} className="border-t border-(--merchant-line-soft)">
+                <Td>
+                  <div className="flex items-center gap-3">
+                    <Thumb src={sheet.imageUrl} />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-(--merchant-ink)">{sheet.name}</p>
+                      <p className="text-xs text-ink-muted">
+                        {[sheet.brand, sheet.packagingLabel, sheet.gtin ? `EAN ${sheet.gtin}` : `Réf. ${sheet.reference}`].filter(Boolean).join(" • ")}
+                      </p>
+                    </div>
+                  </div>
+                </Td>
+                <Td>
+                  <p className="text-(--merchant-ink)">{sheet.category}</p>
+                  {sheet.origin && <p className="text-xs text-ink-muted">Origine : {sheet.origin}</p>}
+                </Td>
+                <Td align="right">
+                  <span className="font-semibold tabular-nums text-(--merchant-ink)">{sheet.listingsCount}</span>
+                </Td>
+                <Td>
+                  <p className="text-(--merchant-ink)">{sheet.createdByShop?.name ?? "—"}</p>
+                  <p className="text-xs text-ink-muted">{formatShortDate(sheet.createdAtIso)}</p>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        )}
+      </AdminTable>
+      {sheets.data && <AdminPagination cursor={cursor} limit={LIMIT} totalCount={sheets.data.totalCount} shownCount={sheets.data.sheets.length} noun={["fiche", "fiches"]} onCursorChange={onCursorChange} />}
+    </>
+  );
+}

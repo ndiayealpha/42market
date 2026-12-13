@@ -21,7 +21,6 @@ export function AdminWaitlistView() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-2xl font-extrabold text-foreground-strong">Liste d&apos;attente</h1>
           <p className="text-sm text-muted-foreground">
             Inscriptions confirmées par e-mail, par code postal.
             {data && data.unconfirmedCount > 0 && ` ${data.unconfirmedCount} en attente de confirmation (non comptées).`}

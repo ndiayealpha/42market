@@ -1,3 +1,5 @@
+"use client";
+
 import { Card } from "@/src/components/atoms/Card/Card";
 import { IconTile } from "@/src/components/atoms/IconTile/IconTile";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
@@ -7,7 +9,8 @@ import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import type { ReferenceStore } from "@/src/domain/reference-store";
 import { formatPickupWindow } from "@/src/lib/format";
-import { EXPRESS_LABEL } from "@/src/domain/pickup-promise";
+import { expressLabel } from "@/src/domain/pickup-promise";
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
 export interface ReferenceStoreCardProps {
   store: ReferenceStore | null;
@@ -17,6 +20,7 @@ export interface ReferenceStoreCardProps {
 
 /** N5 — "Aucune boutique référente" falls back to an `EmptyState` with a CTA into the same destination the "Changer" link would have used. */
 export function ReferenceStoreCard({ store, now, changeStoreHref }: ReferenceStoreCardProps) {
+  const rules = usePlatformRules();
   if (!store) {
     return (
       <Card variant="elevated">
@@ -38,7 +42,7 @@ export function ReferenceStoreCard({ store, now, changeStoreHref }: ReferenceSto
     <Card variant="elevated" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Mon épicerie référente</p>
-        <PickupTimeChip label={EXPRESS_LABEL} />
+        <PickupTimeChip label={expressLabel(rules)} />
       </div>
 
       <div className="flex items-center gap-3">

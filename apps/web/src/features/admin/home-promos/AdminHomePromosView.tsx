@@ -276,7 +276,6 @@ export function AdminHomePromosView() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl font-extrabold text-foreground-strong">Page d&apos;accueil</h1>
         <p className="text-sm text-muted-foreground">Les blocs « {settings.title} » : seuls les blocs publiés, activés et dans leur période apparaissent aux visiteurs.</p>
       </div>
 
