@@ -8,6 +8,9 @@ config({ path: new URL("../../../.env", import.meta.url) });
 // holds: suites that need payments inject a fake PaymentGateway.
 delete process.env.STRIPE_SECRET_KEY;
 delete process.env.STRIPE_WEBHOOK_SECRET;
+// Same for Google sign-in: suites that need it inject a fake GoogleOAuthClient.
+delete process.env.GOOGLE_CLIENT_ID;
+delete process.env.GOOGLE_CLIENT_SECRET;
 
 // auth.e2e-spec.ts exercises login/register/forgot-password many times in a
 // few seconds — well over the real per-route rate limits, which are

@@ -19,6 +19,10 @@ const REFRESH_GRACE_PERIOD_MS = 10_000; // see the comment in refresh() below
 // verification link, so forcing it would make the login gate itself
 // unusable. Set AUTH_REQUIRE_EMAIL_VERIFICATION=false to bypass it (new
 // accounts are created already verified, no verification email is sent).
+/** Shown when an account created with Google has no password yet ("mot de passe oublié" creates one). */
+export const PASSWORD_NOT_SET_MESSAGE =
+  "Ce compte a été créé avec Google et n'a pas encore de mot de passe. Continuez avec Google, ou créez un mot de passe via « Mot de passe oublié ».";
+
 const REQUIRE_EMAIL_VERIFICATION = process.env.AUTH_REQUIRE_EMAIL_VERIFICATION !== "false";
 
 interface UserRecord {
@@ -30,7 +34,7 @@ interface UserRecord {
   emailVerified: boolean;
 }
 
-function toAuthUserDto(user: UserRecord): AuthUserDto {
+export function toAuthUserDto(user: UserRecord): AuthUserDto {
   return {
     id: user.id,
     email: user.email,
@@ -119,6 +123,11 @@ export class AuthService {
 
   async login(input: LoginRequest, userAgent?: string): Promise<{ user: AuthUserDto; refreshToken: string }> {
     const user = await this.db.user.findUnique({ where: { email: input.email } });
+    // A Google-created account has no password of its own yet (its hash is
+    // random): say so instead of a puzzling "wrong password".
+    if (user && !user.hasPassword && user.isActive) {
+      throw AppError.unauthorized("PASSWORD_NOT_SET", PASSWORD_NOT_SET_MESSAGE);
+    }
     if (!user || !(await this.passwords.verify(user.passwordHash, input.password))) {
       throw AppError.unauthorized("INVALID_CREDENTIALS", "Adresse e-mail ou mot de passe incorrect.");
     }
@@ -133,7 +142,8 @@ export class AuthService {
     return { user: toAuthUserDto(user), refreshToken };
   }
 
-  private async issueSession(userId: string, userAgent?: string): Promise<string> {
+  /** Opens a refresh-token session (login, Google sign-in, password change). */
+  async issueSession(userId: string, userAgent?: string): Promise<string> {
     const { token, hash } = this.tokens.generateOpaqueToken();
     await this.db.session.create({
       data: { id: createId(), userId, tokenHash: hash, expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS), userAgent },
@@ -226,7 +236,7 @@ export class AuthService {
 
     await this.db.$transaction([
       this.db.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-      this.db.user.update({ where: { id: record.userId }, data: { passwordHash, passwordChangedAt: new Date() } }),
+      this.db.user.update({ where: { id: record.userId }, data: { passwordHash, hasPassword: true, passwordChangedAt: new Date() } }),
       // A changed password invalidates every existing session, everywhere.
       this.db.session.updateMany({
         where: { userId: record.userId, revokedAt: null },
@@ -243,6 +253,7 @@ export class AuthService {
   async changePassword(userId: string, input: ChangePasswordRequest, userAgent?: string): Promise<{ refreshToken: string }> {
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user || !user.isActive) throw AppError.unauthorized("SESSION_INVALID", "Session invalide ou expirée.");
+    if (!user.hasPassword) throw AppError.badRequest("PASSWORD_NOT_SET", PASSWORD_NOT_SET_MESSAGE);
     if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
       throw AppError.badRequest("INVALID_PASSWORD", "Mot de passe actuel incorrect.", [{ field: "currentPassword", message: "Mot de passe incorrect." }]);
     }

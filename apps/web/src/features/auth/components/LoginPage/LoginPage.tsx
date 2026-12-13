@@ -22,9 +22,13 @@ import { LoginForm } from "../LoginForm/LoginForm";
 export interface LoginPageProps {
   /** A one-off confirmation shown above the form (e.g. after deleting one's account). */
   notice?: string;
+  /** Why the last sign-in attempt (Google) failed. */
+  error?: string;
+  googleEnabled?: boolean;
+  callbackUrl?: string;
 }
 
-export function LoginPage({ notice }: LoginPageProps = {}) {
+export function LoginPage({ notice, error, googleEnabled, callbackUrl }: LoginPageProps = {}) {
   return (
     <AuthLayout
       scrollBehavior="clamp"
@@ -49,6 +53,11 @@ export function LoginPage({ notice }: LoginPageProps = {}) {
           {notice}
         </p>
       )}
+      {error && (
+        <p role="alert" className="rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-foreground-strong">
+          {error}
+        </p>
+      )}
       <AuthTabs />
 
       <LoginHeader
@@ -57,7 +66,7 @@ export function LoginPage({ notice }: LoginPageProps = {}) {
         subtitle="Saisissez vos identifiants pour retrouver vos épiceries favorites et paniers enregistrés."
       />
 
-      <SocialLoginButtons />
+      <SocialLoginButtons googleEnabled={googleEnabled} callbackUrl={callbackUrl} />
 
       <div className="flex items-center gap-3 text-xs uppercase tracking-[0.06em] text-auth-ink-muted">
         <span aria-hidden className="h-px flex-1 bg-auth-divider" />

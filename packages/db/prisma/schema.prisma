@@ -158,6 +158,11 @@ model User {
   isActive          Boolean   @default(true) @map("is_active")
   /// Last password change (reset or from the account page) — null if never changed since signup.
   passwordChangedAt DateTime? @map("password_changed_at")
+  /// False for an account created through Google/Apple sign-in (its
+  /// `passwordHash` is then a random, never-disclosed value): password login,
+  /// change and account deletion stay closed until one is set via
+  /// "mot de passe oublié".
+  hasPassword       Boolean   @default(true) @map("has_password")
   /// Set when the user deleted their account (RGPD): the row stays, anonymized,
   /// so their orders keep a customer for the shop's accounting records.
   deletedAt         DateTime? @map("deleted_at")
@@ -177,6 +182,7 @@ model User {
   notifications           Notification[]
   reviews                 Review[]
   pushSubscriptions       PushSubscription[]
+  identities              UserIdentity[]
 
   @@map("users")
 }
@@ -900,4 +906,28 @@ model WaitlistEntry {
   @@unique([email, postalCode])
   @@index([postalCode])
   @@map("waitlist_entries")
+}
+
+enum IdentityProvider {
+  GOOGLE
+
+  @@map("identity_provider")
+}
+
+/// An external sign-in (Google) linked to a user. `subject` is the provider's
+/// stable account id (`sub`), never the e-mail, which can change upstream.
+model UserIdentity {
+  id          String           @id
+  userId      String           @map("user_id")
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    IdentityProvider
+  subject     String
+  /// The provider's e-mail at the last sign-in (informational only).
+  email       String
+  createdAt   DateTime         @default(now()) @map("created_at")
+  lastLoginAt DateTime         @default(now()) @map("last_login_at")
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
+  @@map("user_identities")
 }

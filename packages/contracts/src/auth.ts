@@ -99,3 +99,42 @@ export const resetPasswordRequestSchema = z.object({
   password: passwordSchema,
 });
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+
+// --- Google sign-in (OpenID Connect, authorization code + PKCE) ---
+// apps/web generates state/nonce/PKCE verifier and keeps them in a signed,
+// short-lived cookie; the API holds the Google client secret and verifies
+// the id_token. The redirect URI is fixed server-side from FRONTEND_URL.
+
+/** Which external sign-ins are configured on this server. */
+export const oauthProvidersResponseSchema = z.object({
+  google: z.boolean(),
+});
+export type OAuthProvidersResponse = z.infer<typeof oauthProvidersResponseSchema>;
+
+/** base64url, 32+ random bytes encoded (43 chars) — state, nonce, S256 challenge. */
+const oauthRandomSchema = z.string().regex(/^[A-Za-z0-9_-]{43,128}$/);
+
+export const googleAuthorizeRequestSchema = z.object({
+  state: oauthRandomSchema,
+  nonce: oauthRandomSchema,
+  codeChallenge: oauthRandomSchema,
+});
+export type GoogleAuthorizeRequest = z.infer<typeof googleAuthorizeRequestSchema>;
+
+export const googleAuthorizeResponseSchema = z.object({
+  url: z.string().url(),
+});
+
+export const googleCallbackRequestSchema = z.object({
+  code: z.string().min(1).max(2048),
+  /** RFC 7636: 43–128 chars of [A-Za-z0-9-._~]. */
+  codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+  nonce: oauthRandomSchema,
+});
+export type GoogleCallbackRequest = z.infer<typeof googleCallbackRequestSchema>;
+
+export const googleCallbackResponseSchema = loginResponseSchema.extend({
+  /** True when this sign-in created the account. */
+  isNewUser: z.boolean(),
+});
+export type GoogleCallbackResponse = z.infer<typeof googleCallbackResponseSchema>;
