@@ -1,8 +1,12 @@
+import Link from "next/link";
+
 import { Divider } from "@/src/components/atoms/Divider/Divider";
+import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { Logo } from "@/src/components/atoms/Logo/Logo";
 import { HeaderAction } from "@/src/components/molecules/HeaderAction/HeaderAction";
 import { HeaderSearch } from "@/src/components/molecules/HeaderSearch/HeaderSearch";
 import { UserMenu } from "@/src/components/molecules/UserMenu/UserMenu";
+import { routes } from "@/src/lib/routing/routes";
 
 import type { HeaderActionConfig, HeaderLocation, HeaderUser } from "./Header.types";
 
@@ -37,11 +41,17 @@ export function HeaderTop({ location, actions, user, onSearch, onLocationClick }
           />
         ))}
 
-        {user && (
-          <>
-            <Divider orientation="vertical" />
-            <UserMenu name={user.name} tier={user.tier} avatarSrc={user.avatarSrc} />
-          </>
+        <Divider orientation="vertical" />
+        {user ? (
+          <UserMenu name={user.name} tier={user.tier} avatarSrc={user.avatarSrc} />
+        ) : (
+          <Link
+            href={routes.auth.login}
+            className="flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-foreground-strong px-4 text-sm font-medium text-foreground-strong hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong"
+          >
+            <Icon name="log-in" size={18} decorative />
+            Connexion
+          </Link>
         )}
       </div>
     </div>
