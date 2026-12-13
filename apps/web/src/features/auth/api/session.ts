@@ -6,7 +6,8 @@ import type { SessionUser } from "../types/session.types";
 const SESSION_COOKIE = "42m_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-function getSecret(): string {
+/** The web app's signing secret (session cookie, Google sign-in state cookie). */
+export function getSecret(): string {
   const secret = process.env.SESSION_SECRET;
   if (secret) return secret;
   if (process.env.NODE_ENV === "production") {

@@ -1,4 +1,12 @@
 import {
+  type GoogleAuthorizeRequest,
+  type GoogleCallbackRequest,
+  googleAuthorizeResponseSchema,
+  googleCallbackResponseSchema,
+  oauthProvidersResponseSchema,
+} from "@42markets/contracts";
+
+import {
   authApiErrorResponseSchema,
   loginResponseSchema,
   registerResponseSchema,
@@ -54,6 +62,63 @@ export const authProvider = {
     const { user, refreshToken } = parsed.data.data;
     await setRefreshTokenCookie(refreshToken);
 
+    return {
+      user: {
+        id: user.id,
+        name: `${user.firstName} ${user.lastName}`.trim(),
+        email: user.email,
+        role: mapRole(user.role),
+      },
+    };
+  },
+
+  /** Which external sign-ins the API has configured — none when it can't be reached. */
+  async oauthProviders(): Promise<{ google: boolean }> {
+    const response = await fetch(`${BACKEND_URL}/api/v1/auth/oauth/providers`, { cache: "no-store" }).catch(() => null);
+    const json: unknown = response?.ok ? await response.json().catch(() => null) : null;
+    const parsed = oauthProvidersResponseSchema.safeParse((json as { data?: unknown } | null)?.data);
+    return parsed.success ? parsed.data : { google: false };
+  },
+
+  /** Google's authorization URL for these state/nonce/PKCE values, or null when Google sign-in is off or the API unreachable. */
+  async googleAuthorizationUrl(input: GoogleAuthorizeRequest): Promise<string | null> {
+    const response = await fetch(`${BACKEND_URL}/api/v1/auth/oauth/google/authorize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
+      body: JSON.stringify(input),
+      cache: "no-store",
+    }).catch(() => null);
+    const json: unknown = response?.ok ? await response.json().catch(() => null) : null;
+    const parsed = googleAuthorizeResponseSchema.safeParse((json as { data?: unknown } | null)?.data);
+    return parsed.success ? parsed.data.url : null;
+  },
+
+  /**
+   * Finishes a Google sign-in: the API exchanges the code and signs the
+   * person in (creating or linking the account). On success the refresh
+   * token cookie is set, like `authenticate`. Errors come back as the API's
+   * code (`GOOGLE_EMAIL_NOT_VERIFIED`…), which the login page explains.
+   */
+  async authenticateWithGoogle(input: GoogleCallbackRequest): Promise<{ user: SessionUser } | { error: string }> {
+    const response = await fetch(`${BACKEND_URL}/api/v1/auth/oauth/google/callback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
+      body: JSON.stringify(input),
+      cache: "no-store",
+    }).catch(() => null);
+
+    if (!response) return { error: "GOOGLE_FAILED" };
+    const json: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const parsedError = authApiErrorResponseSchema.safeParse(json);
+      return { error: parsedError.success ? parsedError.data.code : "GOOGLE_FAILED" };
+    }
+
+    const parsed = googleCallbackResponseSchema.safeParse((json as { data?: unknown } | null)?.data);
+    if (!parsed.success) return { error: "GOOGLE_FAILED" };
+
+    const { user, refreshToken } = parsed.data;
+    await setRefreshTokenCookie(refreshToken);
     return {
       user: {
         id: user.id,

@@ -38,6 +38,13 @@ export class AccountDeletionService {
   async deleteAccount(userId: string, password: string): Promise<void> {
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user || user.deletedAt) throw AppError.unauthorized("SESSION_INVALID", "Session invalide ou expirée.");
+    // Deleting stays confirmed by a password: a Google-only account creates one first.
+    if (!user.hasPassword) {
+      throw AppError.badRequest(
+        "PASSWORD_NOT_SET",
+        "Votre compte a été créé avec Google : créez d'abord un mot de passe via « Mot de passe oublié », puis confirmez la suppression avec celui-ci."
+      );
+    }
     if (!(await this.passwords.verify(user.passwordHash, password))) {
       throw AppError.badRequest("INVALID_PASSWORD", "Mot de passe incorrect.", [{ field: "password", message: "Mot de passe incorrect." }]);
     }
@@ -92,6 +99,8 @@ export class AccountDeletionService {
       await tx.session.deleteMany({ where: { userId } });
       await tx.emailVerificationToken.deleteMany({ where: { userId } });
       await tx.passwordResetToken.deleteMany({ where: { userId } });
+      // Unlinked, so the same Google account can sign up afresh later.
+      await tx.userIdentity.deleteMany({ where: { userId } });
       await tx.cart.deleteMany({ where: { userId } });
       await tx.favorite.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: { userId } });
@@ -136,6 +145,7 @@ export class AccountDeletionService {
         sessions: { where: { revokedAt: null, expiresAt: { gt: new Date() } }, select: { createdAt: true, userAgent: true } },
         reviews: { include: { shop: { select: { name: true } } }, orderBy: { createdAt: "desc" } },
         pushSubscriptions: { select: { createdAt: true, userAgent: true, lastUsedAt: true } },
+        identities: { select: { provider: true, email: true, createdAt: true, lastLoginAt: true } },
       },
     });
     if (!user) throw AppError.notFound("USER_NOT_FOUND", "Utilisateur introuvable.");
@@ -150,6 +160,12 @@ export class AccountDeletionService {
         emailVerified: user.emailVerified,
         createdAt: user.createdAt.toISOString(),
         passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
+        linkedSignIns: user.identities.map((identity) => ({
+          provider: identity.provider,
+          email: identity.email,
+          linkedAt: identity.createdAt.toISOString(),
+          lastLoginAt: identity.lastLoginAt.toISOString(),
+        })),
       },
       preferences: { emailOnOrderReady: user.emailOnOrderReady, webPushEnabled: user.webPushEnabled, newsletterOptIn: user.newsletterOptIn },
       orders: user.orders.map((order) => ({

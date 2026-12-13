@@ -11,6 +11,9 @@ export const routes = {
     forgotPassword: "/auth/forgot-password",
     resetPassword: "/auth/reset-password",
     verifyEmail: "/auth/verify-email",
+    /** Route handler starting "Continuer avec Google" (not a page). */
+    googleStart: (callbackUrl?: string | null) =>
+      callbackUrl ? `/api/auth/oauth/google/start?${new URLSearchParams({ callbackUrl }).toString()}` : "/api/auth/oauth/google/start",
   },
   main: {
     root: "/main",

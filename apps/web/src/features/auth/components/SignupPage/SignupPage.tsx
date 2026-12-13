@@ -29,7 +29,12 @@ const SIGNUP_SOCIAL_STYLE = {
  * login page, this one is taller than the viewport and scrolls — the
  * hero panel stays pinned via `AuthLayout`'s "sticky" scroll behavior.
  */
-export function SignupPage() {
+export interface SignupPageProps {
+  /** True once the server has Google sign-in configured. */
+  googleEnabled?: boolean;
+}
+
+export function SignupPage({ googleEnabled = false }: SignupPageProps = {}) {
   const { skipAccount } = useOnboardingActions();
 
   return (
@@ -65,8 +70,9 @@ export function SignupPage() {
         <SocialButton
           provider="google"
           label="Continuer avec Google"
-          disabled
-          title="Connexion Google bientôt disponible"
+          disabled={!googleEnabled}
+          title={googleEnabled ? "Créer mon compte avec Google" : "Connexion Google bientôt disponible"}
+          onClick={googleEnabled ? () => window.location.assign(routes.auth.googleStart()) : undefined}
           style={SIGNUP_SOCIAL_STYLE}
         />
         <SocialButton
@@ -77,6 +83,20 @@ export function SignupPage() {
           style={SIGNUP_SOCIAL_STYLE}
         />
       </div>
+
+      {googleEnabled && (
+        <p className="-mt-1 text-xs text-auth-ink-muted">
+          En continuant avec Google, vous acceptez les{" "}
+          <TextLink href={routes.main.termsOfSale} target="_blank" rel="noopener noreferrer">
+            conditions générales
+          </TextLink>{" "}
+          et la{" "}
+          <TextLink href={routes.main.privacyPolicy} target="_blank" rel="noopener noreferrer">
+            politique de confidentialité
+          </TextLink>
+          .
+        </p>
+      )}
 
       <div className="flex items-center gap-3 text-xs uppercase tracking-[0.06em] text-auth-ink-muted">
         <span aria-hidden className="h-px flex-1 bg-auth-divider-strong/60" />

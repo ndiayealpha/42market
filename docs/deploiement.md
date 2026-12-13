@@ -49,6 +49,8 @@ Remplir **toutes** les valeurs avec des secrets **nouveaux**, jamais ceux du dev
 
 Le fichier `.env.prod` reste sur le serveur et n'est jamais commité.
 
+**Connexion Google** (facultatif) : dans Google Cloud Console, configurez l'écran de consentement OAuth (domaine autorisé, liens vers `/main/politique-de-confidentialite` et `/main/cgv`), puis créez un ID client OAuth « Application Web » avec l'URI de redirection `https://DOMAIN/api/auth/oauth/google/callback`. Renseignez `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`. Vides, le bouton « Continuer avec Google » reste désactivé. Un compte existant est lié automatiquement si Google certifie que l'adresse est vérifiée ; un compte créé avec Google n'a pas de mot de passe tant que la personne n'en crée pas un via « Mot de passe oublié ».
+
 **E-mails** : il faut un fournisseur SMTP transactionnel (Brevo, Resend, Scaleway TEM…) sur le port 587. Le domaine expéditeur de `SMTP_FROM` doit être vérifié (SPF et DKIM), sinon les e-mails de vérification de compte finissent en spam.
 
 ## 3. Premier lancement
