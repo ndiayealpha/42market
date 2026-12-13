@@ -931,3 +931,57 @@ model UserIdentity {
   @@unique([userId, provider])
   @@map("user_identities")
 }
+
+enum HomePromoTemplate {
+  DEALS
+  ANTI_GASPI
+  NEW_ARRIVALS
+  CUSTOM
+
+  @@map("home_promo_template")
+}
+
+enum HomePromoStatus {
+  DRAFT
+  PUBLISHED
+
+  @@map("home_promo_status")
+}
+
+/// One block of the home page's "Offres en cours & Arrivages" rail, created
+/// from a template (the templates themselves are code: contracts'
+/// HOME_PROMO_TEMPLATE_DEFINITIONS). Visible to visitors only when
+/// PUBLISHED, active and within [starts_at, ends_at).
+model HomePromo {
+  id        String            @id
+  template  HomePromoTemplate
+  status    HomePromoStatus   @default(DRAFT)
+  isActive  Boolean           @default(true) @map("is_active")
+  /// Display order, ascending.
+  position  Int
+  startsAt  DateTime?         @map("starts_at")
+  endsAt    DateTime?         @map("ends_at")
+  /// What the block shows — validated by contracts' homePromoContentSchema on every write.
+  content   Json
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status, isActive, position])
+  @@map("home_promos")
+}
+
+/// The rail's own settings — a single row (id "home").
+model HomePromoSettings {
+  id               String   @id @default("home")
+  enabled          Boolean  @default(true)
+  title            String   @default("Offres en cours & Arrivages")
+  seeAllLabel      String   @default("Voir tout") @map("see_all_label")
+  seeAllHref       String   @default("/main/bons-plans") @map("see_all_href")
+  autoScroll       Boolean  @default(true) @map("auto_scroll")
+  /// Pixels per second.
+  speedPxPerSecond Int      @default(30) @map("speed_px_per_second")
+  pauseOnHover     Boolean  @default(true) @map("pause_on_hover")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("home_promo_settings")
+}

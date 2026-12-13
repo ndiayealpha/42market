@@ -18,6 +18,13 @@ export interface CarouselProps<T> {
   /** 1 or 2 stacked rows scrolling together. Auto-placement: item 1 → top row, 2 → bottom, 3 → top, ... */
   rows?: 1 | 2;
   rowHeights?: [number, number];
+  /**
+   * Continuous mode (auto-scrolling loop, see `useAutoScroll`): the items are
+   * rendered a second time, hidden from assistive tech and keyboard, so the
+   * rail can wrap around without a visible jump; scroll-snap and CSS smooth
+   * scrolling are off (both fight a frame-by-frame scroll).
+   */
+  continuous?: boolean;
 }
 
 /**
@@ -37,7 +44,7 @@ export function getCarouselRowTemplate(rows: 1 | 2, rowHeights: [number, number]
 }
 
 function CarouselInner<T>(
-  { items, renderItem, getKey, rows = 2, rowHeights = [230, 220] }: CarouselProps<T>,
+  { items, renderItem, getKey, rows = 2, rowHeights = [230, 220], continuous = false }: CarouselProps<T>,
   ref: ForwardedRef<HTMLDivElement>
 ) {
   const innerRef = useRef<HTMLDivElement | null>(null);
@@ -100,14 +107,21 @@ function CarouselInner<T>(
       onMouseMove={handleMouseMove}
       onMouseUp={endDrag}
       onMouseLeave={endDrag}
-      className="grid auto-cols-min grid-flow-col grid-rows-1 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] motion-reduce:scroll-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground-strong active:cursor-grabbing [&::-webkit-scrollbar]:hidden md:gap-x-2 md:gap-y-3 md:[grid-template-rows:var(--carousel-rows)]"
+      className={`grid auto-cols-min grid-flow-col grid-rows-1 cursor-grab gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain ${continuous ? "" : "snap-x snap-mandatory scroll-smooth"} [-ms-overflow-style:none] [scrollbar-width:none] motion-reduce:scroll-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground-strong active:cursor-grabbing [&::-webkit-scrollbar]:hidden md:gap-x-2 md:gap-y-3 md:[grid-template-rows:var(--carousel-rows)]`}
       style={{ "--carousel-rows": getCarouselRowTemplate(rows, rowHeights) } as CSSProperties}
     >
       {items.map((item, index) => (
-        <div key={getKey(item, index)} role="listitem" className="snap-start">
+        <div key={getKey(item, index)} role="listitem" className="snap-start" data-carousel-item={index === 0 ? "first" : undefined}>
           {renderItem(item, index)}
         </div>
       ))}
+      {continuous &&
+        items.map((item, index) => (
+          // The loop's second copy: purely visual, never focusable or announced.
+          <div key={`clone-${getKey(item, index)}`} aria-hidden inert data-carousel-clone={index === 0 ? "first" : undefined}>
+            {renderItem(item, index)}
+          </div>
+        ))}
     </div>
   );
 }

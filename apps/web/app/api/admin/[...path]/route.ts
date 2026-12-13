@@ -10,10 +10,12 @@ import { callBackend } from "@/src/lib/backend/authenticated-fetch";
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
   const search = new URL(request.url).search;
-  const hasBody = request.method === "POST" || request.method === "PATCH";
+  const hasBody = request.method === "POST" || request.method === "PATCH" || request.method === "PUT";
+  const isUpload = request.headers.get("content-type")?.startsWith("multipart/form-data") ?? false;
   const response = await callBackend(`/api/v1/admin/${path.map(encodeURIComponent).join("/")}${search}`, {
     method: request.method,
-    ...(hasBody ? { headers: { "Content-Type": "application/json" }, body: await request.text() } : {}),
+    // An image upload is re-sent as multipart (fetch sets the boundary); everything else is JSON.
+    ...(hasBody ? (isUpload ? { body: await request.formData() } : { headers: { "Content-Type": "application/json" }, body: await request.text() }) : {}),
   });
   if (!response) return NextResponse.json({ success: false, message: "Authentification requise.", code: "UNAUTHENTICATED" }, { status: 401 });
 
@@ -27,4 +29,4 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   return NextResponse.json(await response.json(), { status: response.status });
 }
 
-export { forward as GET, forward as PATCH, forward as POST };
+export { forward as DELETE, forward as GET, forward as PATCH, forward as POST, forward as PUT };

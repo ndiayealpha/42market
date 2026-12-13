@@ -21,3 +21,4 @@ export * from "./recipes.js";
 export * from "./push.js";
 export * from "./geo.js";
 export * from "./waitlist.js";
+export * from "./home-promos.js";

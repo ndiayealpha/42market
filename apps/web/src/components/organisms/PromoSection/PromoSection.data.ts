@@ -5,16 +5,9 @@ export interface PromoItem extends PromoCardProps {
 }
 
 /**
- * The home page's editorial banners. Their wording stays general on
- * purpose: no price, percentage, date or count is written here — those
- * would be invented. Real figures (how many promos run, the best real
- * discount) are computed from live products by the caller
- * (`withLiveDealFigures`), and every banner lands on a real page of real
- * products (`/main/bons-plans`, `?remise=N` = at least N% off, or
- * `/main/nouveaux-arrivages`).
- *
- * The photos are stand-ins from the app's own assets (no sourced
- * campaign photography yet).
+ * Storybook fixtures only. The app never reads these: the home page's
+ * banners are configured in the admin space and served by the API
+ * (`GET /api/v1/home-promos`, see src/domain/home-promos.ts).
  */
 export const PROMO_ITEMS: PromoItem[] = [
   {
@@ -55,21 +48,6 @@ export const PROMO_ITEMS: PromoItem[] = [
     ctaLabel: "Voir les produits anti-gaspi",
   },
 ];
-
-/** Real figures for the banners: the promo count and the best running discount (null when unknown/none). */
-export function withLiveDealFigures(items: PromoItem[], figures: { promoCount: number; maxDiscountPercent: number } | null): PromoItem[] {
-  if (!figures || figures.promoCount === 0) return items;
-  return items.map((item) =>
-    item.id === "bons-plans"
-      ? {
-          ...item,
-          title: "Jusqu'à",
-          highlight: `-${figures.maxDiscountPercent}%`,
-          description: `${figures.promoCount} produit${figures.promoCount > 1 ? "s" : ""} en promotion dans vos épiceries`,
-        }
-      : item
-  );
-}
 
 export const PROMO_SECTION_CONTENT = {
   kicker: "Bons plans du quartier & Arrivages",

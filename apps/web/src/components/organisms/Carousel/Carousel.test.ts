@@ -17,3 +17,13 @@ describe("getCarouselRowTemplate", () => {
     expect(template).toMatch(/^minmax\(\d+px, auto\)$/);
   });
 });
+
+describe("wrapScroll", () => {
+  it("keeps a looping rail's position inside one set of items", async () => {
+    const { wrapScroll } = await import("./useAutoScroll");
+    expect(wrapScroll(120, 1000)).toBe(120);
+    expect(wrapScroll(1030.5, 1000)).toBeCloseTo(30.5);
+    expect(wrapScroll(-20, 1000)).toBe(980);
+    expect(wrapScroll(50, 0)).toBe(50);
+  });
+});

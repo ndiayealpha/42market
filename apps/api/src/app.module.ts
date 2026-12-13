@@ -29,6 +29,7 @@ import { PaymentsModule } from "./payments/payments.module.js";
 import { PushModule } from "./push/push.module.js";
 import { RecipesModule } from "./recipes/recipes.module.js";
 import { ReviewsModule } from "./reviews/reviews.module.js";
+import { HomePromosModule } from "./home-promos/home-promos.module.js";
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { ReviewsModule } from "./reviews/reviews.module.js";
     MerchantModule,
     ContactModule,
     WaitlistModule,
+    HomePromosModule,
     PaymentsModule,
     ReviewsModule,
     RecipesModule,
