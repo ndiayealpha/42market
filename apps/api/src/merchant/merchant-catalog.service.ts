@@ -39,7 +39,7 @@ interface ListingTerms {
 /** No 0/O, 1/I/L: a reference read aloud or copied by hand stays unambiguous. */
 const REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-function newReference(): string {
+export function newReference(): string {
   let suffix = "";
   for (let index = 0; index < 8; index += 1) suffix += REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)];
   return `42M-${suffix}`;

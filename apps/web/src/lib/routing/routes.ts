@@ -126,6 +126,12 @@ export const routes = {
     /** Accounts (disable / enable) and the contact form's messages (`?vue=messages`). */
     customers: "/admin/clients",
     catalog: "/admin/catalogue",
+    /** Bulk creation of global product sheets from a CSV / Excel file (+ photos). */
+    catalogImport: "/admin/catalogue/import",
+    catalogImportTemplate: "/api/admin/catalog/import/template.csv",
+    catalogImportTemplateXlsx: "/api/admin/catalog/import/template.xlsx",
+    /** The catalogue's "Base produits" tab. */
+    catalogSheets: "/admin/catalogue?filtre=base",
     finances: "/admin/finances",
     settings: "/admin/parametres",
     messages: "/admin/clients?vue=messages",

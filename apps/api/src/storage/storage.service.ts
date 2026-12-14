@@ -1,6 +1,6 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Injectable, Logger } from "@nestjs/common";
 
 export interface StoredObject {
@@ -72,6 +72,16 @@ export class StorageService {
       if (isNotFound(error)) return null;
       throw error;
     }
+  }
+
+  /** Removes an object; a missing object is not an error. */
+  async delete(key: string): Promise<void> {
+    if (this.driver === "s3") {
+      await this.client().send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+      return;
+    }
+    const path = this.localPath(key);
+    await Promise.all([rm(path, { force: true }), rm(`${path}.type`, { force: true })]);
   }
 
   async exists(key: string): Promise<boolean> {

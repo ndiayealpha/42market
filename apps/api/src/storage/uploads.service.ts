@@ -54,6 +54,25 @@ export class UploadsService {
     return { url: `${PUBLIC_MEDIA_PREFIX}${key}` };
   }
 
+  /** A photo of the global product base (admin import or sheet edit) — public behind an unguessable key. */
+  async saveCatalogImage(file: UploadedFileLike | undefined): Promise<{ url: string }> {
+    const type = this.check(file, IMAGE_UPLOAD_RULES, "Photo (JPEG, PNG ou WebP)");
+    return this.putCatalogImage(file!.buffer, type);
+  }
+
+  /** Same, from bytes downloaded by apps/api (CSV `image` URL): null when they aren't an accepted image. */
+  async saveCatalogImageBytes(bytes: Buffer): Promise<{ url: string } | null> {
+    if (bytes.length === 0 || bytes.length > IMAGE_UPLOAD_RULES.maxBytes) return null;
+    const type = sniffFileType(bytes, IMAGE_UPLOAD_RULES.mimeTypes);
+    return type ? this.putCatalogImage(bytes, type) : null;
+  }
+
+  private async putCatalogImage(bytes: Buffer, type: { mimeType: string; extension: string }): Promise<{ url: string }> {
+    const key = `public/catalog/${createId()}.${type.extension}`;
+    await this.storage.put(key, bytes, type.mimeType);
+    return { url: `${PUBLIC_MEDIA_PREFIX}${key}` };
+  }
+
   /** The applicant's Kbis — private, namespaced by uploader so nobody can attach someone else's. */
   async saveKbis(userId: string, file: UploadedFileLike | undefined): Promise<{ key: string; fileName: string }> {
     const type = this.check(file, KBIS_UPLOAD_RULES, "Kbis (PDF, JPEG ou PNG)");

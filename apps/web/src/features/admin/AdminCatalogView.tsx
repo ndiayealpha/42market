@@ -1,7 +1,21 @@
 "use client";
 
-import { ADMIN_CATALOG_FILTERS, type AdminCatalogFilter, type AdminCatalogPage, type AdminCatalogSheetsPage, type AdminListing } from "@42markets/contracts";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  ADMIN_CATALOG_FILTERS,
+  type AdminCatalogFilter,
+  type AdminCatalogPage,
+  type AdminCatalogSheet,
+  type AdminCatalogSheetsPage,
+  type AdminListing,
+  IMAGE_UPLOAD_RULES,
+} from "@42markets/contracts";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState } from "react";
+
+import { Icon } from "@/src/components/atoms/Icon/Icon";
+import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
+import { useToast } from "@/src/providers/toast-provider";
 
 import { formatNumber, formatPrice } from "@/src/lib/format";
 import { adminApi } from "@/src/lib/backend/admin-api";
@@ -9,7 +23,7 @@ import { routes } from "@/src/lib/routing/routes";
 
 import { formatShortDate } from "./admin-labels";
 import { AdminPage } from "./AdminShell";
-import { AdminCard, AdminEmpty, AdminError, AdminPagination, AdminPill, AdminSearch, AdminSkeletonRows, AdminTable, FilterTabs, KpiCard, rowTone, Td, Th, Thumb } from "./ui/admin-ui";
+import { adminButtonClass, AdminCard, AdminEmpty, AdminError, AdminPagination, AdminPill, AdminSearch, AdminSkeletonRows, AdminTable, FilterTabs, KpiCard, rowTone, Td, Th, Thumb } from "./ui/admin-ui";
 import { adminListQuery, useAdminListParams } from "./use-admin-params";
 
 const FILTER_LABELS: Record<AdminCatalogFilter, string> = { all: "Tous", "anti-gaspi": "Anti-gaspi", promo: "En promo", "out-of-stock": "Ruptures", inactive: "Masqués" };
@@ -20,8 +34,9 @@ const LIMIT = 20;
 /**
  * Figma "Catalogue & Anti-Gaspi": every listing of every shop, with the
  * anti-gaspi / promo / stock-out views, and the shared product base.
- * Read-only: a listing belongs to its shop's team (hiding it here would be
- * undone from their back-office), so each row links to the public page.
+ * Listings are read-only: a listing belongs to its shop's team (hiding it
+ * here would be undone from their back-office), so each row links to the
+ * public page. The base can be fed from a CSV / Excel file and its sheets get photos.
  */
 export function AdminCatalogView() {
   const params = useAdminListParams<Tab>(TABS);
@@ -38,7 +53,15 @@ export function AdminCatalogView() {
   const tabCounts = isBase || !catalog.data ? counts : catalog.data.counts;
 
   return (
-    <AdminPage title="Catalogue & Anti-Gaspi">
+    <AdminPage
+      title="Catalogue & Anti-Gaspi"
+      actions={
+        <Link href={routes.admin.catalogImport} className={adminButtonClass("dark")}>
+          <Icon name="upload" size={16} decorative />
+          Importer des produits
+        </Link>
+      }
+    >
       <div className="grid gap-5 sm:grid-cols-3">
         <KpiCard label="Produits référencés" value={counts ? formatNumber(counts.all) : "…"} detail={totals.data ? `${formatNumber(totals.data.globalSheets)} fiches dans la base globale` : undefined} icon="package" />
         <KpiCard label="Anti-gaspi (≤ 3 jours)" value={counts ? formatNumber(counts["anti-gaspi"]) : "…"} detail="En stock, date limite dans 3 jours ou moins" icon="leaf" />
@@ -57,13 +80,19 @@ export function AdminCatalogView() {
                 : { value, label: FILTER_LABELS[value], count: tabCounts?.[value], tone: value === "out-of-stock" ? ("danger" as const) : undefined }
             )}
           />
-          <AdminSearch
-            key={params.filter === "base" ? "base" : "listings"}
-            label="Rechercher un produit"
-            placeholder={isBase ? "Nom, marque, EAN, référence…" : "Produit, épicerie…"}
-            value={params.q}
-            onSearch={params.setQ}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href={routes.admin.catalogImport} className={adminButtonClass("outline", "md", "md:hidden")}>
+              <Icon name="upload" size={16} decorative />
+              Importer des produits
+            </Link>
+            <AdminSearch
+              key={params.filter === "base" ? "base" : "listings"}
+              label="Rechercher un produit"
+              placeholder={isBase ? "Nom, marque, EAN, référence…" : "Produit, épicerie…"}
+              value={params.q}
+              onSearch={params.setQ}
+            />
+          </div>
         </div>
         {isBase ? <GlobalSheets q={params.q} cursor={params.cursor} onCursorChange={params.setCursor} /> : <Listings catalog={catalog} q={params.q} cursor={params.cursor} onCursorChange={params.setCursor} />}
       </AdminCard>
@@ -184,7 +213,10 @@ function GlobalSheets({ q, cursor, onCursorChange }: { q: string; cursor: number
   return (
     <>
       <p className="border-b border-(--merchant-line-soft) px-6 py-3 text-[13px] text-ink-muted">
-        Fiches de la base produits commune : une même fiche peut être référencée par plusieurs épiceries.
+        Fiches de la base produits commune : une même fiche peut être référencée par plusieurs épiceries.{" "}
+        <Link href={routes.admin.catalogImport} className="font-semibold text-(--merchant-ink) underline">
+          Ajouter des fiches depuis un fichier Excel ou CSV
+        </Link>
       </p>
       <AdminTable caption="Base produits globale" minWidth={820}>
         <thead>
@@ -193,10 +225,11 @@ function GlobalSheets({ q, cursor, onCursorChange }: { q: string; cursor: number
             <Th>Catégorie</Th>
             <Th align="right">Épiceries</Th>
             <Th>Créée par</Th>
+            <Th align="right">Photo</Th>
           </tr>
         </thead>
         {!sheets.data ? (
-          <AdminSkeletonRows columns={4} />
+          <AdminSkeletonRows columns={5} />
         ) : (
           <tbody className={sheets.isPlaceholderData ? "opacity-60" : ""}>
             {sheets.data.sheets.map((sheet) => (
@@ -223,6 +256,9 @@ function GlobalSheets({ q, cursor, onCursorChange }: { q: string; cursor: number
                   <p className="text-(--merchant-ink)">{sheet.createdByShop?.name ?? "—"}</p>
                   <p className="text-xs text-ink-muted">{formatShortDate(sheet.createdAtIso)}</p>
                 </Td>
+                <Td align="right">
+                  <SheetPhotoButton sheet={sheet} />
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -230,5 +266,44 @@ function GlobalSheets({ q, cursor, onCursorChange }: { q: string; cursor: number
       </AdminTable>
       {sheets.data && <AdminPagination cursor={cursor} limit={LIMIT} totalCount={sheets.data.totalCount} shownCount={sheets.data.sheets.length} noun={["fiche", "fiches"]} onCursorChange={onCursorChange} />}
     </>
+  );
+}
+
+/** Adds (or replaces) a sheet's photo; listings of the sheet that have none get it too. */
+function SheetPhotoButton({ sheet }: { sheet: AdminCatalogSheet }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
+
+  async function upload(file: File) {
+    if (file.size > IMAGE_UPLOAD_RULES.maxBytes) {
+      toast.show("Photo trop lourde : 5 Mo maximum.", "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const { url } = await adminApi<{ url: string }>("catalog/images", { method: "POST", body });
+      await adminApi(`catalog/sheets/${encodeURIComponent(sheet.id)}/image`, { method: "PATCH", body: { imageUrl: url } });
+      toast.show(`Photo enregistrée pour « ${sheet.name} ».`, "success");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "catalog"] });
+    } catch (error) {
+      toast.show((error as Error).message, "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const label = sheet.imageUrl ? "Changer la photo" : "Ajouter une photo";
+  return (
+    <PhotoPickButton
+      onPick={upload}
+      disabled={saving}
+      ariaLabel={`${label} de « ${sheet.name} »`}
+      className={adminButtonClass(sheet.imageUrl ? "outline" : "cream", "sm")}
+    >
+      {saving ? "Envoi…" : sheet.imageUrl ? "Changer" : "Ajouter une photo"}
+    </PhotoPickButton>
   );
 }

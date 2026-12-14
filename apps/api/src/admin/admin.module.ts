@@ -3,6 +3,8 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
 import { PrismaModule } from "../prisma/prisma.module.js";
 import { AdminController } from "./admin.controller.js";
+import { AdminCatalogImportController } from "./admin-catalog-import.controller.js";
+import { AdminCatalogImportService } from "./admin-catalog-import.service.js";
 import { AdminGuard } from "./admin.guard.js";
 import { WaitlistModule } from "../waitlist/waitlist.module.js";
 import { ShopReadinessService } from "../merchant/shop-readiness.js";
@@ -14,7 +16,7 @@ import { PlatformModule } from "../platform/platform.module.js";
 
 @Module({
   imports: [PrismaModule, AuthModule, WaitlistModule, PlatformModule],
-  controllers: [AdminController, AdminPlatformController],
-  providers: [AdminService, AdminPlatformService, AdminGuard, GeocodingService, ShopReadinessService],
+  controllers: [AdminController, AdminPlatformController, AdminCatalogImportController],
+  providers: [AdminService, AdminPlatformService, AdminCatalogImportService, AdminGuard, GeocodingService, ShopReadinessService],
 })
 export class AdminModule {}
