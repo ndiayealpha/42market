@@ -13,6 +13,8 @@ import {
   adminTransactionsQuerySchema,
   type AdminUsersQuery,
   adminUsersQuerySchema,
+  type UpdateAdminOrderIncidentRequest,
+  updateAdminOrderIncidentSchema,
   type UpdateAdminShopStatusRequest,
   updateAdminShopStatusSchema,
   type UpdateAdminUserRequest,
@@ -77,6 +79,16 @@ export class AdminPlatformController {
   @Get("orders/:id")
   async order(@Param("id") id: string) {
     return { success: true, message: "OK", data: await this.platform.orderDetail(id) };
+  }
+
+  @Put("orders/:id/incident")
+  async updateOrderIncident(
+    @CurrentUser() admin: AccessTokenPayload,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(updateAdminOrderIncidentSchema)) body: UpdateAdminOrderIncidentRequest,
+  ) {
+    const order = await this.platform.setIncidentResolved(admin.sub, id, body.resolved);
+    return { success: true, message: body.resolved ? "Incident marqué comme traité." : "Incident rouvert.", data: order };
   }
 
   @Get("users")

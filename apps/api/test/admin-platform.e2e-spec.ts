@@ -171,6 +171,36 @@ describe("Admin platform (e2e)", () => {
     await request(server()).get("/api/v1/admin/orders/nope").set(as(admin)).expect(404);
   });
 
+  it("marks an incident as handled: it leaves the badge, the queue and the tab at once, and can be reopened", async () => {
+    const failed = await createOrder({ status: "CANCELLED", paymentStatus: "FAILED" });
+    const fine = await createOrder({ status: "PREPARING" });
+    const badge = async () => (await request(server()).get("/api/v1/admin/summary").set(as(admin)).expect(200)).body.data.orderIncidents as number;
+    const tab = async (filter: string) =>
+      (await request(server()).get(`/api/v1/admin/orders?filter=${filter}&q=${encodeURIComponent(emails.customer)}`).set(as(admin)).expect(200)).body.data.orders.map(
+        (order: { id: string }) => order.id,
+      );
+    const before = await badge();
+
+    await request(server()).put(`/api/v1/admin/orders/${failed.id}/incident`).set(as(owner)).send({ resolved: true }).expect(404);
+    const notIncident = await request(server()).put(`/api/v1/admin/orders/${fine.id}/incident`).set(as(admin)).send({ resolved: true }).expect(409);
+    expect(notIncident.body.code).toBe("NOT_AN_INCIDENT");
+
+    const resolved = await request(server()).put(`/api/v1/admin/orders/${failed.id}/incident`).set(as(admin)).send({ resolved: true }).expect(200);
+    expectContract(adminOrderDetailSchema, resolved.body.data);
+    expect(resolved.body.data).toMatchObject({ incident: "PAYMENT_FAILED", incidentResolvedBy: expect.any(String) });
+    expect(resolved.body.data.incidentResolvedAtIso).not.toBeNull();
+    expect(await badge()).toBe(before - 1);
+    expect(await tab("incidents")).not.toContain(failed.id);
+    expect(await tab("resolved")).toContain(failed.id);
+    const overview = await request(server()).get("/api/v1/admin/overview").set(as(admin)).expect(200);
+    expect(overview.body.data.interventions.queue.map((item: { id: string }) => item.id)).not.toContain(failed.id);
+
+    const reopened = await request(server()).put(`/api/v1/admin/orders/${failed.id}/incident`).set(as(admin)).send({ resolved: false }).expect(200);
+    expect(reopened.body.data).toMatchObject({ incidentResolvedAtIso: null, incidentResolvedBy: null });
+    expect(await badge()).toBe(before);
+    expect(await tab("incidents")).toContain(failed.id);
+  });
+
   it("lists the shop with its owner and 30-day figures, suspends and puts it back online", async () => {
     const list = await request(server()).get(`/api/v1/admin/shops?q=${SLUG}`).set(as(admin)).expect(200);
     const row = list.body.data.shops.find((shop: { id: string }) => shop.id === shopId);

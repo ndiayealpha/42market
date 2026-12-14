@@ -57,9 +57,13 @@ const INCIDENT_WHERE: Prisma.OrderWhereInput = {
   OR: [{ paymentStatus: "FAILED" }, { status: "CANCELLED", cancelledBy: { in: ["MERCHANT", "SYSTEM"] } }, { items: { some: { isAvailable: false } } }],
 };
 
+/** Incidents the team hasn't marked as handled yet: the badge, the overview queue and the "Incidents" tab. */
+const OPEN_INCIDENT_WHERE: Prisma.OrderWhereInput = { AND: [INCIDENT_WHERE, { incidentResolvedAt: null }] };
+
 const ORDER_FILTER_WHERE: Record<AdminOrderFilter, Prisma.OrderWhereInput> = {
   all: {},
-  incidents: INCIDENT_WHERE,
+  incidents: OPEN_INCIDENT_WHERE,
+  resolved: { AND: [INCIDENT_WHERE, { incidentResolvedAt: { not: null } }] },
   "in-progress": { status: { in: ["AWAITING_PAYMENT", "PREPARING"] } },
   ready: { status: "READY" },
   completed: { status: "COMPLETED" },
@@ -159,7 +163,7 @@ export class AdminPlatformService {
         this.db.shop.count({ where: { status: "SUSPENDED" } }),
         this.customerStats(since),
         this.db.contactRequest.count({ where: { status: "NEW" } }),
-        this.db.order.count({ where: { AND: [INCIDENT_WHERE, { createdAt: { gte: incidentsSince } }] } }),
+        this.db.order.count({ where: { AND: [OPEN_INCIDENT_WHERE, { createdAt: { gte: incidentsSince } }] } }),
         this.interventionQueue(incidentsSince),
         this.topShops(since, now),
       ]);
@@ -175,9 +179,9 @@ export class AdminPlatformService {
     };
   }
 
-  /** Sidebar badge: the last 7 days' order incidents. */
+  /** Sidebar badge: the last 7 days' order incidents still to handle. */
   async recentIncidentCount(now = new Date()): Promise<number> {
-    return this.db.order.count({ where: { AND: [INCIDENT_WHERE, { createdAt: { gte: new Date(now.getTime() - INCIDENT_WINDOW_DAYS * DAY_MS) } }] } });
+    return this.db.order.count({ where: { AND: [OPEN_INCIDENT_WHERE, { createdAt: { gte: new Date(now.getTime() - INCIDENT_WINDOW_DAYS * DAY_MS) } }] } });
   }
 
   /** Completed orders' handed-over items, by payment method, completed within [from, to). */
@@ -229,7 +233,7 @@ export class AdminPlatformService {
         select: { id: true, createdAt: true, managerName: true, siret: true, shop: { select: { name: true, city: true } } },
       }),
       this.db.contactRequest.findMany({ where: { status: "NEW" }, orderBy: { createdAt: "asc" }, take: 5, select: { id: true, createdAt: true, fullName: true, motif: true, message: true } }),
-      this.db.order.findMany({ where: { AND: [INCIDENT_WHERE, { createdAt: { gte: incidentsSince } }] }, orderBy: { createdAt: "desc" }, take: 5, include: ORDER_ROW_INCLUDE }),
+      this.db.order.findMany({ where: { AND: [OPEN_INCIDENT_WHERE, { createdAt: { gte: incidentsSince } }] }, orderBy: { createdAt: "desc" }, take: 5, include: ORDER_ROW_INCLUDE }),
     ]);
 
     const queue: AdminIntervention[] = [
@@ -460,6 +464,9 @@ export class AdminPlatformService {
     });
     if (!order) throw AppError.notFound("ORDER_NOT_FOUND", "Commande introuvable.");
     const row = toOrderRow(order);
+    const resolver = order.incidentResolvedById
+      ? await this.db.user.findUnique({ where: { id: order.incidentResolvedById }, select: { firstName: true, lastName: true, email: true } })
+      : null;
     return {
       ...row,
       refusalReason: order.refusalReason,
@@ -473,7 +480,27 @@ export class AdminPlatformService {
       authorizedAmountCents: order.authorizedAmountCents,
       capturedAmountCents: order.capturedAmountCents,
       platformFeeCents: order.platformFeeCents,
+      incidentResolvedBy: order.incidentResolvedAt ? (resolver ? fullName(resolver) : "Administrateur") : null,
     };
+  }
+
+  /**
+   * Marks an incident order as handled — it leaves the sidebar badge, the
+   * overview queue and the "Incidents" tab (kept under "Incidents traités") —
+   * or reopens it. Only orders that actually are incidents qualify.
+   */
+  async setIncidentResolved(adminId: string, orderId: string, resolved: boolean): Promise<AdminOrderDetail> {
+    const order = await this.db.order.findFirst({ where: { id: orderId }, include: ORDER_ROW_INCLUDE });
+    if (!order) throw AppError.notFound("ORDER_NOT_FOUND", "Commande introuvable.");
+    if (!orderIncidentOf(order)) throw AppError.conflict("NOT_AN_INCIDENT", "Cette commande n'a pas d'incident à traiter.");
+    if ((order.incidentResolvedAt !== null) !== resolved) {
+      await this.db.order.update({
+        where: { id: orderId },
+        data: resolved ? { incidentResolvedAt: new Date(), incidentResolvedById: adminId } : { incidentResolvedAt: null, incidentResolvedById: null },
+      });
+      this.logger.log(`Admin ${adminId} ${resolved ? "resolved" : "reopened"} the incident of order ${orderId}`);
+    }
+    return this.orderDetail(orderId);
   }
 
   private orderSearch(q: string): Prisma.OrderWhereInput {
@@ -837,6 +864,7 @@ function toOrderRow(order: OrderRowSource): AdminOrderRow {
     orderedAmount: round2(ordered),
     missingAmount: round2(missing),
     incident: orderIncidentOf(order),
+    incidentResolvedAtIso: order.incidentResolvedAt?.toISOString() ?? null,
     createdAtIso: order.createdAt.toISOString(),
     pickupStartIso: order.pickupStartAt.toISOString(),
     pickupEndIso: order.pickupEndAt.toISOString(),

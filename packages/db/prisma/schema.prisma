@@ -689,6 +689,11 @@ model Order {
   /// Photo of the closed bag, taken by the shop while packing (public "/media/…" URL, unguessable key) — optional proof shown at handover.
   packingPhotoUrl         String?             @map("packing_photo_url")
   packingPhotoAt          DateTime?           @map("packing_photo_at")
+  /// When the platform team marked this order's incident as handled (admin "Marquer comme traité");
+  /// null while it still needs a look. Only meaningful on incident orders.
+  incidentResolvedAt      DateTime?           @map("incident_resolved_at")
+  /// Admin who handled it (user id, kept as plain text like platform_settings.updated_by_id).
+  incidentResolvedById    String?             @map("incident_resolved_by_id")
   review                  Review?
   items                   OrderItem[]
   events                  OrderEvent[]

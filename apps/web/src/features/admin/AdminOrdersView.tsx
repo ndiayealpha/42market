@@ -16,6 +16,7 @@ import { adminListQuery, useAdminListParams } from "./use-admin-params";
 const FILTER_LABELS: Record<AdminOrderFilter, string> = {
   all: "Toutes",
   incidents: "Incidents",
+  resolved: "Incidents traités",
   "in-progress": "En cours",
   ready: "Prêtes",
   completed: "Retirées",
@@ -54,7 +55,8 @@ export function AdminOrdersView() {
         </div>
         {params.filter === "incidents" && (
           <p className="border-b border-(--merchant-line-soft) bg-[#fff5f5] px-6 py-3 text-[13px] text-[#93000a]">
-            Paiement échoué, refus de l&apos;épicerie, commande expirée ou produits manquants à la préparation.
+            Paiement échoué, refus de l&apos;épicerie, commande expirée ou produits manquants à la préparation. Une fois traité depuis la fiche de la commande,
+            l&apos;incident passe dans « Incidents traités ».
           </p>
         )}
         {orders.isError ? (
@@ -63,7 +65,7 @@ export function AdminOrdersView() {
           </div>
         ) : orders.data && orders.data.orders.length === 0 ? (
           <AdminEmpty title="Aucune commande" icon="package">
-            {params.q ? `Aucun résultat pour « ${params.q} ».` : params.filter === "incidents" ? "Aucun incident : tout va bien." : "Aucune commande dans cette catégorie."}
+            {params.q ? `Aucun résultat pour « ${params.q} ».` : params.filter === "incidents" ? "Aucun incident à traiter : tout va bien." : params.filter === "resolved" ? "Aucun incident traité pour l'instant." : "Aucune commande dans cette catégorie."}
           </AdminEmpty>
         ) : (
           <AdminTable caption="Commandes de la plateforme" minWidth={980}>
@@ -100,8 +102,9 @@ export function AdminOrdersView() {
 
 export function OrderRow({ order, showCustomer = true }: { order: AdminOrderRow; showCustomer?: boolean }) {
   const pill = orderPill(order);
+  const openIncident = order.incident !== null && order.incidentResolvedAtIso === null;
   return (
-    <tr className={`border-t border-(--merchant-line-soft) ${rowTone(order.incident ? "rose" : null)}`}>
+    <tr className={`border-t border-(--merchant-line-soft) ${rowTone(openIncident ? "rose" : null)}`}>
       <Td>
         <Link href={routes.admin.order(order.id)} className="font-semibold text-(--merchant-ink) hover:underline">
           {order.reference}
@@ -122,15 +125,18 @@ export function OrderRow({ order, showCustomer = true }: { order: AdminOrderRow;
         <AdminPill tone={pill.tone} dot>
           {pill.label}
         </AdminPill>
-        <p className="mt-1 text-xs text-ink-muted">{order.paymentMethod === "ONLINE" ? "Carte" : "Sur place"}</p>
+        <p className="mt-1 text-xs text-ink-muted">
+          {order.paymentMethod === "ONLINE" ? "Carte" : "Sur place"}
+          {order.incident && order.incidentResolvedAtIso && " • incident traité"}
+        </p>
       </Td>
       <Td align="right">
         <p className="font-semibold tabular-nums text-(--merchant-ink)">{formatPrice(order.orderedAmount - order.missingAmount)}</p>
         {order.missingAmount > 0 && <p className="text-xs text-[#93000a]">−{formatPrice(order.missingAmount)} manquants</p>}
       </Td>
       <Td align="right">
-        <Link href={routes.admin.order(order.id)} className={adminButtonClass(order.incident ? "dark" : "outline", "sm")}>
-          {order.incident ? "Examiner" : "Détails"}
+        <Link href={routes.admin.order(order.id)} className={adminButtonClass(openIncident ? "dark" : "outline", "sm")}>
+          {openIncident ? "Examiner" : "Détails"}
           <span className="sr-only"> la commande {order.reference}</span>
         </Link>
       </Td>

@@ -1,16 +1,17 @@
 "use client";
 
 import type { AdminOrderDetail } from "@42markets/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { formatPrice } from "@/src/lib/format";
 import { adminApi, AdminApiError } from "@/src/lib/backend/admin-api";
 import { routes } from "@/src/lib/routing/routes";
+import { useToast } from "@/src/providers/toast-provider";
 
 import { ACTOR_LABELS, formatDateTime, ORDER_EVENT_LABELS, ORDER_INCIDENT_LABELS, orderPill, PAYMENT_STATUS_LABELS, REFUSAL_REASON_LABELS } from "./admin-labels";
-import { AdminPage } from "./AdminShell";
+import { ADMIN_SUMMARY_KEY, AdminPage } from "./AdminShell";
 import { AdminCard, AdminCardHeader, AdminEmpty, AdminError, AdminPill, AdminSkeletonBlock, adminButtonClass } from "./ui/admin-ui";
 
 const cents = (value: number | null) => (value === null ? "—" : formatPrice(value / 100));
@@ -51,12 +52,29 @@ export function AdminOrderDetailView({ orderId }: { orderId: string }) {
 }
 
 function OrderDetailBody({ order }: { order: AdminOrderDetail }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const resolve = useMutation({
+    mutationFn: (resolved: boolean) => adminApi<AdminOrderDetail>(`orders/${encodeURIComponent(order.id)}/incident`, { method: "PUT", body: { resolved } }),
+    onSuccess: (saved, resolved) => {
+      queryClient.setQueryData(["admin", "orders", "detail", order.id], saved);
+      // The sidebar badge, the overview queue and the lists drop it right away.
+      void queryClient.invalidateQueries({ queryKey: ADMIN_SUMMARY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "overview"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "orders"], predicate: (query) => query.queryKey[2] !== "detail" });
+      toast.show(resolved ? "Incident marqué comme traité." : "Incident rouvert : il réapparaît dans les incidents à traiter.", "success");
+    },
+    onError: (error) => toast.show(error.message, "error"),
+  });
+  const resolved = order.incidentResolvedAtIso !== null;
   const pill = orderPill(order);
   const payment = PAYMENT_STATUS_LABELS[order.paymentStatus];
   const handedOver = order.orderedAmount - order.missingAmount;
   return (
     <>
-      <div className={`flex flex-wrap items-center gap-3 rounded-xl border px-6 py-4 ${order.incident ? "border-[#ffdad6] bg-[#fff5f5]" : "border-(--merchant-line) bg-surface"}`}>
+      <div
+        className={`flex flex-wrap items-center gap-3 rounded-xl border px-6 py-4 ${order.incident && !resolved ? "border-[#ffdad6] bg-[#fff5f5]" : "border-(--merchant-line) bg-surface"}`}
+      >
         <AdminPill tone={pill.tone} dot>
           {pill.label}
         </AdminPill>
@@ -64,10 +82,28 @@ function OrderDetailBody({ order }: { order: AdminOrderDetail }) {
           Passée le {formatDateTime(order.createdAtIso)} • retrait prévu {formatDateTime(order.pickupStartIso)}
         </p>
         {order.incident && (
-          <p className="w-full text-sm font-semibold text-[#93000a]">
-            Incident : {ORDER_INCIDENT_LABELS[order.incident]}
-            {order.refusalReason && <> — motif donné par l&apos;épicerie : {REFUSAL_REASON_LABELS[order.refusalReason]}</>}
-          </p>
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className={`text-sm font-semibold ${resolved ? "text-(--merchant-ink)" : "text-[#93000a]"}`}>
+                Incident : {ORDER_INCIDENT_LABELS[order.incident]}
+                {order.refusalReason && <> — motif donné par l&apos;épicerie : {REFUSAL_REASON_LABELS[order.refusalReason]}</>}
+              </p>
+              {resolved && (
+                <p className="text-xs text-ink-muted">
+                  Traité le {formatDateTime(order.incidentResolvedAtIso!)}
+                  {order.incidentResolvedBy && <> par {order.incidentResolvedBy}</>}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={resolve.isPending}
+              onClick={() => resolve.mutate(!resolved)}
+              className={adminButtonClass(resolved ? "outline" : "dark", "sm", "disabled:opacity-60")}
+            >
+              {resolve.isPending ? "Enregistrement…" : resolved ? "Rouvrir l’incident" : "Marquer comme traité"}
+            </button>
+          </div>
         )}
       </div>
 

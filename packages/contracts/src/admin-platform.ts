@@ -129,7 +129,8 @@ export type UpdateAdminShopStatusRequest = z.infer<typeof updateAdminShopStatusS
 
 // ── Orders ───────────────────────────────────────────────────────────────────
 
-export const ADMIN_ORDER_FILTERS = ["all", "incidents", "in-progress", "ready", "completed", "cancelled"] as const;
+/** `incidents` = still to handle; `resolved` = incidents the team marked as handled. */
+export const ADMIN_ORDER_FILTERS = ["all", "incidents", "resolved", "in-progress", "ready", "completed", "cancelled"] as const;
 export const adminOrderFilterSchema = z.enum(ADMIN_ORDER_FILTERS);
 export type AdminOrderFilter = z.infer<typeof adminOrderFilterSchema>;
 
@@ -150,6 +151,8 @@ export const adminOrderRowSchema = z.object({
   /** Items the shop marked unavailable (not charged). */
   missingAmount: z.number(),
   incident: orderIncidentSchema.nullable(),
+  /** Set once the team marked the incident as handled. */
+  incidentResolvedAtIso: isoTimestampSchema.nullable(),
   createdAtIso: isoTimestampSchema,
   pickupStartIso: isoTimestampSchema,
   pickupEndIso: isoTimestampSchema,
@@ -161,6 +164,10 @@ export const adminOrdersPageSchema = pageMetaSchema.extend({
   counts: z.record(adminOrderFilterSchema, z.number().int()),
 });
 export type AdminOrdersPage = z.infer<typeof adminOrdersPageSchema>;
+
+/** Marks an incident order as handled (it leaves the badge and the queue) or reopens it. */
+export const updateAdminOrderIncidentSchema = z.object({ resolved: z.boolean() });
+export type UpdateAdminOrderIncidentRequest = z.infer<typeof updateAdminOrderIncidentSchema>;
 
 export const ORDER_EVENT_TYPES = [
   "PLACED",
@@ -192,6 +199,8 @@ export const adminOrderDetailSchema = adminOrderRowSchema.extend({
   events: z.array(z.object({ type: z.enum(ORDER_EVENT_TYPES), actor: orderActorSchema, createdAtIso: isoTimestampSchema })),
   packingPhotoUrl: z.string().nullable(),
   packingPhotoAtIso: isoTimestampSchema.nullable(),
+  /** Admin who marked the incident as handled (name), null while it's open. */
+  incidentResolvedBy: z.string().nullable(),
   authorizedAmountCents: z.number().int().nullable(),
   capturedAmountCents: z.number().int().nullable(),
   platformFeeCents: z.number().int().nullable(),
