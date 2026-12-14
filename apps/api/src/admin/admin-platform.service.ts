@@ -543,6 +543,35 @@ export class AdminPlatformService {
     return this.userDetail(userId);
   }
 
+  /**
+   * Grants or withdraws the platform team role. Only an active account with
+   * a verified e-mail can join; nobody can change their own role, so the
+   * team always keeps at least the admin making the change. Withdrawing
+   * closes the person's sessions: the admin area stops at once (AdminGuard
+   * re-reads the role) and their next sign-in carries the customer role.
+   * Shop access is untouched: it comes from shop memberships, not the role.
+   */
+  async setUserAdmin(adminId: string, userId: string, isAdmin: boolean): Promise<AdminUserDetail> {
+    const user = await this.db.user.findUnique({ where: { id: userId }, select: { id: true, role: true, isActive: true, emailVerified: true, deletedAt: true } });
+    if (!user) throw AppError.notFound("USER_NOT_FOUND", "Compte introuvable.");
+    if (user.id === adminId) throw AppError.conflict("CANNOT_CHANGE_SELF", "Vous ne pouvez pas modifier votre propre rôle.");
+    if (user.deletedAt) throw AppError.conflict("ACCOUNT_DELETED", "Ce compte a été supprimé à la demande de son titulaire.");
+    if ((user.role === "ADMIN") === isAdmin) return this.userDetail(userId);
+
+    if (isAdmin) {
+      if (!user.isActive) throw AppError.conflict("ACCOUNT_DISABLED", "Réactivez d'abord ce compte avant de le nommer administrateur.");
+      if (!user.emailVerified) throw AppError.conflict("EMAIL_NOT_VERIFIED", "Cette personne doit d'abord vérifier son adresse e-mail.");
+      await this.db.user.update({ where: { id: userId }, data: { role: "ADMIN" } });
+    } else {
+      await this.db.$transaction([
+        this.db.user.update({ where: { id: userId }, data: { role: "CUSTOMER" } }),
+        this.db.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "LOGOUT_ALL" } }),
+      ]);
+    }
+    this.logger.log(`Admin ${adminId} ${isAdmin ? "granted" : "withdrew"} the admin role ${isAdmin ? "to" : "from"} user ${userId}`);
+    return this.userDetail(userId);
+  }
+
   private async userStats(ids: string[]): Promise<Map<string, { orders: number; spent: number; lastOrderAt: Date | null }>> {
     if (ids.length === 0) return new Map();
     const rows = await this.db.$queryRaw<Array<{ user_id: string; orders: number; spent: number; last_order_at: Date | null }>>`

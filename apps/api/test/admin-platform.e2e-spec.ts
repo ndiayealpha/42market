@@ -210,6 +210,38 @@ describe("Admin platform (e2e)", () => {
     expect(self.body.code).toBe("CANNOT_CHANGE_SELF");
   });
 
+  it("grants then withdraws the admin role: admin area at once, sessions closed on withdrawal, never one's own", async () => {
+    await request(server()).put(`/api/v1/admin/users/${customer.userId}/role`).set(as(owner)).send({ isAdmin: true }).expect(404);
+    await request(server()).put(`/api/v1/admin/users/${customer.userId}/role`).set(as(admin)).send({ isAdmin: "yes" }).expect(400);
+
+    const granted = await request(server()).put(`/api/v1/admin/users/${customer.userId}/role`).set(as(admin)).send({ isAdmin: true }).expect(200);
+    expectContract(adminUserDetailSchema, granted.body.data);
+    expect(granted.body.data.role).toBe("ADMIN");
+    // AdminGuard re-reads the role: the same access token opens the admin area right away.
+    await request(server()).get("/api/v1/admin/overview").set(as(customer)).expect(200);
+    const team = await request(server()).get("/api/v1/admin/platform").set(as(admin)).expect(200);
+    expect(team.body.data.admins).toContainEqual(expect.objectContaining({ id: customer.userId }));
+    // An admin can't be disabled from the accounts screen.
+    await request(server()).patch(`/api/v1/admin/users/${customer.userId}`).set(as(admin)).send({ isActive: false }).expect(409);
+
+    const self = await request(server()).put(`/api/v1/admin/users/${admin.userId}/role`).set(as(admin)).send({ isAdmin: false }).expect(409);
+    expect(self.body.code).toBe("CANNOT_CHANGE_SELF");
+
+    const withdrawn = await request(server()).put(`/api/v1/admin/users/${customer.userId}/role`).set(as(admin)).send({ isAdmin: false }).expect(200);
+    expect(withdrawn.body.data.role).toBe("CUSTOMER");
+    await request(server()).get("/api/v1/admin/overview").set(as(customer)).expect(404);
+    expect(await prisma.client.session.count({ where: { userId: customer.userId, revokedAt: null } })).toBe(0);
+
+    // Joining needs an active account with a verified e-mail.
+    await prisma.client.user.update({ where: { id: customer.userId }, data: { emailVerified: false } });
+    const unverified = await request(server()).put(`/api/v1/admin/users/${customer.userId}/role`).set(as(admin)).send({ isAdmin: true }).expect(409);
+    expect(unverified.body.code).toBe("EMAIL_NOT_VERIFIED");
+    await prisma.client.user.update({ where: { id: customer.userId }, data: { emailVerified: true, isActive: false } });
+    const disabled = await request(server()).put(`/api/v1/admin/users/${customer.userId}/role`).set(as(admin)).send({ isAdmin: true }).expect(409);
+    expect(disabled.body.code).toBe("ACCOUNT_DISABLED");
+    await prisma.client.user.update({ where: { id: customer.userId }, data: { isActive: true } });
+  });
+
   it("flags out-of-stock listings in the catalogue", async () => {
     const page = await request(server()).get(`/api/v1/admin/catalog?filter=out-of-stock&q=${encodeURIComponent(`Shop ${SLUG}`)}`).set(as(admin)).expect(200);
     expect(page.body.data.listings).toEqual([expect.objectContaining({ slug: "mangue-adm", stockQuantity: 0, shop: expect.objectContaining({ id: shopId }) })]);

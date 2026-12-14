@@ -242,6 +242,10 @@ export type AdminUserDetail = z.infer<typeof adminUserDetailSchema>;
 export const updateAdminUserSchema = z.object({ isActive: z.boolean() });
 export type UpdateAdminUserRequest = z.infer<typeof updateAdminUserSchema>;
 
+/** Grants or withdraws the platform team role (ADMIN ↔ CUSTOMER; shop access comes from memberships, not the role). */
+export const updateAdminUserRoleSchema = z.object({ isAdmin: z.boolean() });
+export type UpdateAdminUserRoleRequest = z.infer<typeof updateAdminUserRoleSchema>;
+
 // ── Catalogue ────────────────────────────────────────────────────────────────
 
 export const ADMIN_CATALOG_FILTERS = ["all", "anti-gaspi", "promo", "out-of-stock", "inactive"] as const;

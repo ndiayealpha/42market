@@ -16,6 +16,8 @@ import {
   type UpdateAdminShopStatusRequest,
   updateAdminShopStatusSchema,
   type UpdateAdminUserRequest,
+  type UpdateAdminUserRoleRequest,
+  updateAdminUserRoleSchema,
   updateAdminUserSchema,
   type UpdatePlatformRulesRequest,
   updatePlatformRulesSchema,
@@ -91,6 +93,16 @@ export class AdminPlatformController {
   async updateUser(@CurrentUser() admin: AccessTokenPayload, @Param("id") id: string, @Body(new ZodValidationPipe(updateAdminUserSchema)) body: UpdateAdminUserRequest) {
     const user = await this.platform.setUserActive(admin.sub, id, body.isActive);
     return { success: true, message: body.isActive ? "Compte réactivé." : "Compte désactivé.", data: user };
+  }
+
+  @Put("users/:id/role")
+  async updateUserRole(
+    @CurrentUser() admin: AccessTokenPayload,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(updateAdminUserRoleSchema)) body: UpdateAdminUserRoleRequest,
+  ) {
+    const user = await this.platform.setUserAdmin(admin.sub, id, body.isAdmin);
+    return { success: true, message: body.isAdmin ? "Compte nommé administrateur." : "Rôle administrateur retiré.", data: user };
   }
 
   @Get("catalog")

@@ -185,6 +185,7 @@ function UserPanel({ userId, onClose }: { userId: string; onClose: () => void })
   const queryClient = useQueryClient();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
+  const [confirmingRole, setConfirmingRole] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const user = useQuery({
     queryKey: ["admin", "users", "detail", userId],
@@ -201,6 +202,22 @@ function UserPanel({ userId, onClose }: { userId: string; onClose: () => void })
     onError: (error) => toast.show(error.message, "error"),
   });
 
+  const role = useMutation({
+    mutationFn: (isAdmin: boolean) => adminApi<AdminUserDetail>(`users/${encodeURIComponent(userId)}/role`, { method: "PUT", body: { isAdmin } }),
+    onSuccess: (_, isAdmin) => {
+      toast.show(
+        isAdmin
+          ? "Compte nommé administrateur : l'espace admin s'ouvre à sa prochaine connexion."
+          : "Rôle administrateur retiré : ses sessions sont fermées et l'espace admin ne lui est plus accessible.",
+        "success",
+      );
+      setConfirmingRole(false);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "platform"] });
+    },
+    onError: (error) => toast.show(error.message, "error"),
+  });
+
   useEffect(() => {
     if (user.data) headingRef.current?.focus();
   }, [user.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- focus once per opened account
@@ -208,6 +225,8 @@ function UserPanel({ userId, onClose }: { userId: string; onClose: () => void })
   const data = user.data;
   const name = data ? `${data.firstName} ${data.lastName}`.trim() || data.email : "";
   const canToggle = data && !data.isDeleted && data.role !== "ADMIN";
+  const isAdmin = data?.role === "ADMIN";
+  const roleBlocker = !data || isAdmin ? null : !data.isActive ? "Réactivez d'abord le compte pour pouvoir le nommer administrateur." : !data.emailVerified ? "L'adresse e-mail doit être vérifiée avant de pouvoir nommer ce compte administrateur." : null;
 
   return (
     <AdminCard as="article" aria-labelledby="user-panel-title" className="xl:sticky xl:top-24">
@@ -304,6 +323,43 @@ function UserPanel({ userId, onClose }: { userId: string; onClose: () => void })
               </p>
             )}
           </div>
+
+          {!data.isDeleted && (
+            <div className="border-t border-(--merchant-line-soft) px-6 py-5">
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Rôle administrateur</h3>
+              {roleBlocker ? (
+                <p className="text-xs text-ink-muted">{roleBlocker}</p>
+              ) : (
+                <>
+                  <p className="mb-3 text-xs text-ink-muted">
+                    {isAdmin ? "Ce compte a accès à tout l'espace d'administration." : "Donne accès à tout l'espace d'administration : épiceries, commandes, comptes, catalogue, finances et paramètres."}
+                  </p>
+                  <button type="button" onClick={() => setConfirmingRole(true)} className={adminButtonClass(isAdmin ? "danger-outline" : "outline", "md", "w-full")}>
+                    {isAdmin ? "Retirer le rôle administrateur" : "Nommer administrateur"}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          <ConfirmDialog
+            open={confirmingRole}
+            title={isAdmin ? `Retirer le rôle administrateur à ${name} ?` : `Nommer ${name} administrateur ?`}
+            confirmLabel={isAdmin ? "Retirer le rôle" : "Nommer administrateur"}
+            tone={isAdmin ? "danger" : "dark"}
+            pending={role.isPending}
+            onClose={() => setConfirmingRole(false)}
+            onConfirm={() => role.mutate(!isAdmin)}
+          >
+            {isAdmin ? (
+              <p>La personne perd l’accès à l’espace d’administration tout de suite et est déconnectée de ses appareils. Son compte client et ses épiceries restent intacts.</p>
+            ) : (
+              <p>
+                {data.email} pourra tout voir et tout modifier dans l’espace d’administration, y compris nommer ou retirer d’autres administrateurs. L’accès s’ouvre à sa prochaine
+                connexion.
+              </p>
+            )}
+          </ConfirmDialog>
 
           <ConfirmDialog
             open={confirming}

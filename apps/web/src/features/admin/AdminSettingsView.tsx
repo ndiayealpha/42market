@@ -2,6 +2,7 @@
 
 import { type AdminPlatformDto, PLATFORM_RULE_BOUNDS, type PlatformRules, platformRulesSchema } from "@42markets/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useId, useState } from "react";
 
 import { formatDuration, formatNumber } from "@/src/lib/format";
@@ -98,13 +99,24 @@ export function AdminSettingsView() {
           </AdminCard>
 
           <AdminCard aria-labelledby="admins-title">
-            <AdminCardHeader id="admins-title" title="Équipe d'administration" subtitle="Comptes avec le rôle administrateur. Le rôle s'attribue en base de données, pas depuis l'interface." />
+            <AdminCardHeader
+              id="admins-title"
+              title="Équipe d'administration"
+              subtitle="Comptes avec le rôle administrateur. Pour nommer ou retirer un administrateur, ouvrez sa fiche dans Clients."
+              action={
+                <Link href={`${routes.admin.customers}?filtre=admins`} className={adminButtonClass("outline", "sm")}>
+                  Gérer
+                </Link>
+              }
+            />
             <ul className="divide-y divide-(--merchant-line-soft)">
               {data.admins.map((admin) => (
                 <li key={admin.id} className="flex flex-wrap items-center gap-3 px-6 py-4">
                   <Initials name={admin.name} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-(--merchant-ink)">{admin.name}</p>
+                    <Link href={`${routes.admin.customers}?client=${encodeURIComponent(admin.id)}`} className="font-semibold text-(--merchant-ink) hover:underline">
+                      {admin.name}
+                    </Link>
                     <p className="break-all text-xs text-ink-muted">{admin.email}</p>
                   </div>
                   <span className="text-xs text-ink-muted">Depuis le {formatShortDate(admin.createdAtIso)}</span>
