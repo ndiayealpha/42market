@@ -382,6 +382,8 @@ export const adminPlatformSchema = z.object({
   /** Last change of the rules (null = defaults never changed). */
   rulesUpdatedAtIso: isoTimestampSchema.nullable(),
   rulesUpdatedBy: z.string().nullable(),
+  /** "Accès restreint" switch and who flipped it last. */
+  access: z.object({ restricted: z.boolean(), updatedAtIso: isoTimestampSchema.nullable(), updatedBy: z.string().nullable() }),
   services: z.object({
     emailVerificationRequired: z.boolean(),
     cardPayments: z.boolean(),

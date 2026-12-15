@@ -77,6 +77,16 @@ export const DEFAULT_PLATFORM_RULES: PlatformRules = {
 export const updatePlatformRulesSchema = platformRulesSchema;
 export type UpdatePlatformRulesRequest = PlatformRules;
 
+/**
+ * "Accès restreint" (admin settings): while on, only signed-in platform
+ * admins reach the site — apps/web sends everyone else to the sign-in gate.
+ * Public read so the web proxy can check it on each request.
+ */
+export const siteAccessSchema = z.object({ restricted: z.boolean() });
+export type SiteAccess = z.infer<typeof siteAccessSchema>;
+export const updateSiteAccessSchema = siteAccessSchema;
+export type UpdateSiteAccessRequest = SiteAccess;
+
 /** The commission on a captured amount, in cents (rounded to the nearest cent). */
 export function platformFeeCents(capturedCents: number, commissionPercent: number): number {
   return Math.round((capturedCents * commissionPercent) / 100);

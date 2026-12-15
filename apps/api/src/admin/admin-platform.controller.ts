@@ -23,6 +23,8 @@ import {
   updateAdminUserSchema,
   type UpdatePlatformRulesRequest,
   updatePlatformRulesSchema,
+  type UpdateSiteAccessRequest,
+  updateSiteAccessSchema,
 } from "@42markets/contracts";
 import type { Response } from "express";
 
@@ -140,6 +142,13 @@ export class AdminPlatformController {
   @Get("platform")
   async platformSettings() {
     return { success: true, message: "OK", data: await this.platform.platform() };
+  }
+
+  /** "Accès restreint" on/off: while on, only signed-in admins reach the site. */
+  @Put("platform/access")
+  async updateAccess(@CurrentUser() user: AccessTokenPayload, @Body(new ZodValidationPipe(updateSiteAccessSchema)) body: UpdateSiteAccessRequest) {
+    const data = await this.platform.setSiteAccess(body.restricted, user.sub);
+    return { success: true, message: body.restricted ? "Accès restreint activé." : "Le site est de nouveau ouvert à tous.", data };
   }
 
   /** Every order rule at once (the form sends the whole set). Applies to new orders only. */

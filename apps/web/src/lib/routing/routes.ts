@@ -4,6 +4,8 @@
  */
 export const routes = {
   home: "/",
+  /** Sign-in gate shown to everyone but signed-in admins while "Accès restreint" is on (admin settings). */
+  restrictedAccess: "/acces-restreint",
   auth: {
     login: "/auth",
     createAccount: "/auth/create-account",

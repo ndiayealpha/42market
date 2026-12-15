@@ -1010,6 +1010,12 @@ model PlatformSettings {
   updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at")
   /// Admin who saved last (null = defaults never changed).
   updatedById               String?  @map("updated_by_id")
+  /// "Accès restreint" switch (admin settings): while on, only signed-in
+  /// platform admins reach the site; everyone else gets the sign-in gate.
+  restrictedAccess            Boolean   @default(false) @map("restricted_access")
+  restrictedAccessUpdatedAt   DateTime? @map("restricted_access_updated_at")
+  /// Admin who last switched it (user id, plain text like `updatedById`).
+  restrictedAccessUpdatedById String?   @map("restricted_access_updated_by_id")
 
   @@map("platform_settings")
 }

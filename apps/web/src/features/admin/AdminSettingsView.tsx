@@ -38,6 +38,8 @@ export function AdminSettingsView() {
       )}
       {data && (
         <>
+          <SiteAccessCard platform={data} />
+
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <RulesForm key={JSON.stringify(data.rules)} platform={data} />
 
@@ -157,6 +159,71 @@ const RULE_FIELDS: Array<{ key: RuleKey; label: string; hint: string; unit: stri
 
 const toText = (rules: PlatformRules) => Object.fromEntries(RULE_FIELDS.map(({ key }) => [key, String(rules[key]).replace(".", ",")])) as Record<RuleKey, string>;
 const formatRule = (key: RuleKey, value: number) => (key === "commissionPercent" ? `${formatNumber(value)} %` : key === "maxDaysAhead" ? `${value} jour${value > 1 ? "s" : ""}` : formatDuration(value));
+
+/** "Accès restreint": while on, only signed-in admins reach the site; everyone else gets the sign-in gate. */
+function SiteAccessCard({ platform }: { platform: AdminPlatformDto }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const { restricted, updatedAtIso, updatedBy } = platform.access;
+
+  const save = useMutation({
+    mutationFn: (next: boolean) => adminApi<AdminPlatformDto>("platform/access", { method: "PUT", body: { restricted: next } }),
+    onSuccess: (saved, next) => {
+      setConfirming(false);
+      queryClient.setQueryData(["admin", "platform"], saved);
+      toast.show(next ? "Accès restreint activé : seuls les administrateurs connectés accèdent au site." : "Le site est de nouveau ouvert à tous.", "success");
+    },
+    onError: (error) => toast.show(error.message, "error"),
+  });
+
+  return (
+    <AdminCard aria-labelledby="access-title" className={restricted ? "border-[#ffdad6]" : undefined}>
+      <AdminCardHeader
+        id="access-title"
+        title="Accès au site"
+        subtitle={
+          updatedAtIso
+            ? `Dernier changement le ${formatDateTime(updatedAtIso)}${updatedBy ? ` par ${updatedBy}` : ""}.`
+            : "Le site est ouvert à tous tant que l’accès restreint n’est pas activé."
+        }
+        action={
+          <AdminPill tone={restricted ? "danger" : "success"} dot>
+            {restricted ? "Accès restreint" : "Ouvert à tous"}
+          </AdminPill>
+        }
+      />
+      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+        <p className="max-w-2xl text-sm text-ink-muted">
+          {restricted
+            ? "Seuls les administrateurs connectés voient le site. Les autres visiteurs, clients et épiciers compris, arrivent sur une page qui leur demande de se connecter avec un compte administrateur."
+            : "En activant l’accès restreint, tout le site (boutique, espace client, espace épicier) n’est plus visible que par les administrateurs connectés. Les autres visiteurs voient une page de connexion."}
+        </p>
+        <button type="button" onClick={() => setConfirming(true)} className={adminButtonClass(restricted ? "dark" : "danger-outline", "md")}>
+          {restricted ? "Rouvrir le site à tous" : "Activer l’accès restreint"}
+        </button>
+      </div>
+      <ConfirmDialog
+        open={confirming}
+        title={restricted ? "Rouvrir le site à tous ?" : "Activer l’accès restreint ?"}
+        confirmLabel={restricted ? "Rouvrir le site" : "Activer"}
+        tone={restricted ? "dark" : "danger"}
+        pending={save.isPending}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => save.mutate(!restricted)}
+      >
+        {restricted ? (
+          <p>Clients et épiciers retrouvent l’accès au site dans les secondes qui suivent.</p>
+        ) : (
+          <p>
+            Dans les secondes qui suivent, clients et épiciers ne pourront plus utiliser le site, y compris pour suivre ou retirer une commande en cours. Vous restez connecté et
+            gardez l’accès. Pensez à prévenir les épiceries si des commandes sont en cours.
+          </p>
+        )}
+      </ConfirmDialog>
+    </AdminCard>
+  );
+}
 
 /** The order rules, editable: validated like apps/api does, confirmed with a summary of the changes. */
 function RulesForm({ platform }: { platform: AdminPlatformDto }) {

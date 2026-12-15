@@ -276,6 +276,27 @@ describe("Admin platform (e2e)", () => {
     const page = await request(server()).get(`/api/v1/admin/catalog?filter=out-of-stock&q=${encodeURIComponent(`Shop ${SLUG}`)}`).set(as(admin)).expect(200);
     expect(page.body.data.listings).toEqual([expect.objectContaining({ slug: "mangue-adm", stockQuantity: 0, shop: expect.objectContaining({ id: shopId }) })]);
   });
+  it("switches restricted access on and off: admin only, public read, never cached, restored", async () => {
+    const before = (await request(server()).get("/api/v1/platform/access").expect(200)).body.data.restricted as boolean;
+    try {
+      await request(server()).put("/api/v1/admin/platform/access").set(as(customer)).send({ restricted: true }).expect(404);
+      await request(server()).put("/api/v1/admin/platform/access").set(as(admin)).send({ restricted: "yes" }).expect(400);
+
+      const on = await request(server()).put("/api/v1/admin/platform/access").set(as(admin)).send({ restricted: true }).expect(200);
+      expectContract(adminPlatformSchema, on.body.data);
+      expect(on.body.data.access).toMatchObject({ restricted: true, updatedBy: expect.any(String) });
+      const publicRead = await request(server()).get("/api/v1/platform/access").expect(200);
+      expect(publicRead.body.data).toEqual({ restricted: true });
+      expect(publicRead.headers["cache-control"]).toBe("no-store");
+
+      const off = await request(server()).put("/api/v1/admin/platform/access").set(as(admin)).send({ restricted: false }).expect(200);
+      expect(off.body.data.access.restricted).toBe(false);
+      expect((await request(server()).get("/api/v1/platform/access").expect(200)).body.data).toEqual({ restricted: false });
+    } finally {
+      await prisma.client.platformSettings.update({ where: { id: "platform" }, data: { restrictedAccess: before } });
+    }
+  });
+
   it("edits the order rules: admin only, validated, public right away, then restored", async () => {
     const original = await prisma.client.platformSettings.findUnique({ where: { id: "platform" } });
     const rules = { commissionPercent: 2.5, acceptanceMinutes: 20, acceptanceReminderMinutes: 7, pickupLeadMinutes: 30, slotDurationMinutes: 45, expressReadyMinutes: 20, maxDaysAhead: 10 };

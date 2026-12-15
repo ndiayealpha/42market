@@ -47,6 +47,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { pushConfigFromEnv } from "../push/push-sender.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
 import { PlatformRulesService } from "../platform/platform-rules.service.js";
+import { SiteAccessService } from "../platform/site-access.service.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OVERVIEW_DAYS = 30;
@@ -138,7 +139,8 @@ export class AdminPlatformService {
     private readonly mailer: MailerService,
     private readonly payments: PaymentGateway,
     private readonly google: GoogleOAuthClient,
-    private readonly platformRules: PlatformRulesService
+    private readonly platformRules: PlatformRulesService,
+    private readonly siteAccess: SiteAccessService
   ) {}
 
   private get db() {
@@ -800,6 +802,12 @@ export class AdminPlatformService {
   // ── Platform ───────────────────────────────────────────────────────────────
 
   /** Saves the order rules (validated by `updatePlatformRulesSchema`); new orders follow them, placed ones keep theirs. */
+  /** "Accès restreint": only signed-in admins reach the site while it's on (enforced by apps/web's proxy). */
+  async setSiteAccess(restricted: boolean, adminId: string): Promise<AdminPlatformDto> {
+    await this.siteAccess.set(restricted, adminId);
+    return this.platform();
+  }
+
   async updateRules(rules: PlatformRules, adminId: string): Promise<AdminPlatformDto> {
     await this.platformRules.update(rules, adminId);
     return this.platform();
@@ -825,11 +833,14 @@ export class AdminPlatformService {
     const push = pushConfigFromEnv();
     const rules = await this.platformRules.snapshot();
     const rulesUpdatedBy = rules.updatedById ? await this.db.user.findUnique({ where: { id: rules.updatedById }, select: { firstName: true, lastName: true, email: true } }) : null;
+    const access = await this.siteAccess.snapshot();
+    const accessUpdatedBy = access.updatedById ? await this.db.user.findUnique({ where: { id: access.updatedById }, select: { firstName: true, lastName: true, email: true } }) : null;
 
     return {
       rules: rules.rules,
       rulesUpdatedAtIso: rules.updatedAt?.toISOString() ?? null,
       rulesUpdatedBy: rulesUpdatedBy ? fullName(rulesUpdatedBy) : null,
+      access: { restricted: access.restricted, updatedAtIso: access.updatedAt?.toISOString() ?? null, updatedBy: accessUpdatedBy ? fullName(accessUpdatedBy) : null },
       services: {
         emailVerificationRequired: process.env.AUTH_REQUIRE_EMAIL_VERIFICATION !== "false",
         cardPayments: this.payments.isEnabled(),
