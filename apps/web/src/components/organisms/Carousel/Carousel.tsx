@@ -25,6 +25,8 @@ export interface CarouselProps<T> {
    * scrolling are off (both fight a frame-by-frame scroll).
    */
   continuous?: boolean;
+  /** Overrides the default item spacing (`gap-2 md:gap-x-2 md:gap-y-3`). */
+  gapClassName?: string;
 }
 
 /**
@@ -44,7 +46,7 @@ export function getCarouselRowTemplate(rows: 1 | 2, rowHeights: [number, number]
 }
 
 function CarouselInner<T>(
-  { items, renderItem, getKey, rows = 2, rowHeights = [230, 220], continuous = false }: CarouselProps<T>,
+  { items, renderItem, getKey, rows = 2, rowHeights = [230, 220], continuous = false, gapClassName = "gap-2 md:gap-x-2 md:gap-y-3" }: CarouselProps<T>,
   ref: ForwardedRef<HTMLDivElement>
 ) {
   const innerRef = useRef<HTMLDivElement | null>(null);
@@ -107,7 +109,7 @@ function CarouselInner<T>(
       onMouseMove={handleMouseMove}
       onMouseUp={endDrag}
       onMouseLeave={endDrag}
-      className={`grid auto-cols-min grid-flow-col grid-rows-1 cursor-grab gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain ${continuous ? "" : "snap-x snap-mandatory scroll-smooth"} [-ms-overflow-style:none] [scrollbar-width:none] motion-reduce:scroll-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground-strong active:cursor-grabbing [&::-webkit-scrollbar]:hidden md:gap-x-2 md:gap-y-3 md:[grid-template-rows:var(--carousel-rows)]`}
+      className={`grid auto-cols-min grid-flow-col grid-rows-1 cursor-grab ${gapClassName} overflow-x-auto overflow-y-hidden overscroll-x-contain ${continuous ? "" : "snap-x snap-mandatory scroll-smooth"} [-ms-overflow-style:none] [scrollbar-width:none] motion-reduce:scroll-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground-strong active:cursor-grabbing [&::-webkit-scrollbar]:hidden md:[grid-template-rows:var(--carousel-rows)]`}
       style={{ "--carousel-rows": getCarouselRowTemplate(rows, rowHeights) } as CSSProperties}
     >
       {items.map((item, index) => (

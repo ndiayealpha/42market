@@ -94,6 +94,25 @@ export class MailerService {
     );
   }
 
+  async sendNewsletterConfirmation(to: string, input: { confirmPath: string; unsubscribePath: string }): Promise<void> {
+    const confirmUrl = `${this.frontendUrl}${input.confirmPath}`;
+    await this.sendNotice(
+      to,
+      `Confirmez votre inscription à la newsletter — ${this.appName}`,
+      {
+        title: "Confirmez votre inscription",
+        greetingName: "",
+        paragraphs: [
+          `Vous souhaitez recevoir la newsletter Bons Plans de ${this.appName} : promotions et nouveautés des épiceries près de chez vous.`,
+          "Confirmez votre adresse pour que votre inscription soit prise en compte. Le lien est valable 7 jours.",
+          `Ce n'était pas vous ? Ignorez cet e-mail : sans confirmation, l'inscription est supprimée. Pour vous désinscrire plus tard : ${this.frontendUrl}${input.unsubscribePath}`,
+        ],
+        cta: { label: "Confirmer mon inscription", url: confirmUrl },
+      },
+      confirmUrl
+    );
+  }
+
   async sendApplicationRejectedEmail(to: string, managerName: string, shopName: string, reason: string): Promise<void> {
     await this.sendNotice(to, `Votre demande pour « ${shopName} » — ${this.appName}`, {
       title: "Votre demande n'a pas été acceptée",

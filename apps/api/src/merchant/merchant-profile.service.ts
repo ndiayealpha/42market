@@ -3,6 +3,7 @@ import { type MerchantProfileDto, type MyShopDto, openingHoursSchema, type Openi
 
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { toShopServices } from "../shops/shop-services.js";
 import type { ShopAccess } from "./shop-access.js";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -80,6 +81,7 @@ export class MerchantProfileService {
       weeklyHours: hours.success ? orderedWeek(hours.data) : {},
       coverPhotoUrl: shop.imageUrl,
       galleryPhotoUrls: shop.galleryImageUrls,
+      services: toShopServices(shop.services),
     };
   }
 
@@ -109,6 +111,7 @@ export class MerchantProfileService {
             : {}),
         ...(patch.coverPhotoUrl !== undefined ? { imageUrl: patch.coverPhotoUrl } : {}),
         ...(patch.galleryPhotoUrls !== undefined ? { galleryImageUrls: patch.galleryPhotoUrls } : {}),
+        ...(patch.services !== undefined ? { services: toShopServices(patch.services) } : {}),
       },
     });
     return this.get(access);

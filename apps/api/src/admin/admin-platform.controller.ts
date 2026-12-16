@@ -15,7 +15,9 @@ import {
   adminUsersQuerySchema,
   type UpdateAdminOrderIncidentRequest,
   updateAdminOrderIncidentSchema,
+  type UpdateAdminShopServicesRequest,
   type UpdateAdminShopStatusRequest,
+  updateAdminShopServicesSchema,
   updateAdminShopStatusSchema,
   type UpdateAdminUserRequest,
   type UpdateAdminUserRoleRequest,
@@ -61,6 +63,11 @@ export class AdminPlatformController {
   async shopStatus(@CurrentUser() user: AccessTokenPayload, @Param("id") id: string, @Body(new ZodValidationPipe(updateAdminShopStatusSchema)) body: UpdateAdminShopStatusRequest) {
     const shop = await this.platform.setShopStatus(user.sub, id, body);
     return { success: true, message: body.status === "SUSPENDED" ? "Épicerie suspendue." : "Épicerie remise en ligne.", data: shop };
+  }
+
+  @Put("shops/:id/services")
+  async shopServices(@CurrentUser() user: AccessTokenPayload, @Param("id") id: string, @Body(new ZodValidationPipe(updateAdminShopServicesSchema)) body: UpdateAdminShopServicesRequest) {
+    return { success: true, message: "Services mis à jour.", data: await this.platform.setShopServices(user.sub, id, body) };
   }
 
   @Get("orders")

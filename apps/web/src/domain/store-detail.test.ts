@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDirectionsUrl, buildTelUrl, getOpeningStatus, getStoreStatus } from "./store-detail";
+import { buildDirectionsUrl, buildTelUrl, getCompactOpeningLabel, getOpeningStatus, getStoreStatus } from "./store-detail";
 
 const MONDAY_HOURS = { mon: { open: "08:00", close: "19:30" } };
 
@@ -55,5 +55,17 @@ describe("getStoreStatus", () => {
   it("is plainly closed after closing time or on a day off", () => {
     expect(getStoreStatus(MONDAY_HOURS, new Date("2026-08-10T20:00:00+02:00"))).toEqual({ kind: "closed" });
     expect(getStoreStatus(MONDAY_HOURS, new Date("2026-08-11T12:00:00+02:00"))).toEqual({ kind: "closed" });
+  });
+});
+
+describe("getCompactOpeningLabel", () => {
+  it("shows the closing time while open", () => {
+    expect(getCompactOpeningLabel(MONDAY_HOURS, new Date("2026-08-10T12:00:00+02:00"))).toEqual({ isOpen: true, label: "OUVERT · 19H30" });
+  });
+
+  it("shows today's opening time before it, a plain FERMÉ after closing or on a day off", () => {
+    expect(getCompactOpeningLabel(MONDAY_HOURS, new Date("2026-08-10T07:00:00+02:00"))).toEqual({ isOpen: false, label: "FERMÉ · OUVRE À 08H00" });
+    expect(getCompactOpeningLabel(MONDAY_HOURS, new Date("2026-08-10T20:00:00+02:00"))).toEqual({ isOpen: false, label: "FERMÉ" });
+    expect(getCompactOpeningLabel(MONDAY_HOURS, new Date("2026-08-11T12:00:00+02:00"))).toEqual({ isOpen: false, label: "FERMÉ" });
   });
 });

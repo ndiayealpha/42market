@@ -4,7 +4,7 @@ import { isoTimestampSchema, pageMetaSchema, paginationQuerySchema } from "./com
 import { productTagSchema } from "./catalog.js";
 import { orderActorSchema } from "./orders.js";
 import { paymentStatusSchema } from "./payments.js";
-import { openingHoursSchema } from "./shops.js";
+import { merchantServiceSchema, openingHoursSchema } from "./shops.js";
 
 export const shopMemberRoleSchema = z.enum(["OWNER", "MANAGER", "MEMBER"]);
 export type ShopMemberRoleDto = z.infer<typeof shopMemberRoleSchema>;
@@ -46,6 +46,8 @@ export const merchantProfileDtoSchema = z.object({
   weeklyHours: openingHoursSchema,
   coverPhotoUrl: z.string().nullable(),
   galleryPhotoUrls: z.array(z.string()),
+  /** In-store services shown on the listing cards ("Relais Colis"…). */
+  services: z.array(merchantServiceSchema),
 });
 export type MerchantProfileDto = z.infer<typeof merchantProfileDtoSchema>;
 
@@ -75,6 +77,7 @@ export const updateMerchantProfileSchema = z
       .nullable(),
     coverPhotoUrl: imageUrlSchema.nullable(),
     galleryPhotoUrls: z.array(imageUrlSchema).max(12),
+    services: z.array(merchantServiceSchema).max(5),
   })
   .partial();
 export type UpdateMerchantProfileRequest = z.infer<typeof updateMerchantProfileSchema>;

@@ -1,8 +1,9 @@
 "use client";
 
+import { isValidSiret } from "@42markets/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/src/components/atoms/Button/Button";
 import { Checkbox } from "@/src/components/atoms/Checkbox/Checkbox";
@@ -10,19 +11,26 @@ import { FileUpload } from "@/src/components/atoms/FileUpload/FileUpload";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { FormField } from "@/src/components/molecules/FormField/FormField";
 import {
+  communeErrors,
   hasMerchantApplicationErrors,
   MERCHANT_SERVICE_LABELS,
   MERCHANT_SPECIALTY_LABELS,
+  normalizeSiret,
+  SIRET_KEY_ERROR,
+  siretRegistryError,
   validateMerchantApplication,
+  type CommuneOption,
   type MerchantApplicationErrors,
   type MerchantService,
   type MerchantSpecialty,
 } from "@/src/domain/merchant";
 import { useSession } from "@/src/features/auth";
+import { CommuneFields } from "@/src/features/merchant/CommuneFields";
 import { MY_SHOPS_QUERY_KEY } from "@/src/features/merchant-space/useMyShops";
+import { communesByPostalCodeQuery, siretCheckQuery, useCommunesByPostalCode, useSiretCheck } from "@/src/hooks/useMerchantApplicationChecks";
 import { useSubmitMerchantApplication } from "@/src/hooks/useSubmitMerchantApplication";
 import { buildLoginUrl, routes } from "@/src/lib/routing/routes";
-import { MerchantApplicationError } from "@/src/services/merchant.repository";
+import { MerchantApplicationError, SessionExpiredError } from "@/src/services/merchant.repository";
 
 const KBIS_ACCEPT = "application/pdf,image/jpeg,image/png";
 const KBIS_MAX_SIZE_BYTES = 10 * 1024 * 1024;
@@ -87,11 +95,69 @@ function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerN
   const [errors, setErrors] = useState<MerchantApplicationErrors>({});
   const submitApplication = useSubmitMerchantApplication();
 
+  const siretDigits = normalizeSiret(siret);
+  const siretCheck = useSiretCheck(siretDigits);
+  const postalCommunes = useCommunesByPostalCode(postalCode);
+  // The latest postal code (set by every handler below), for lookups that resolve after the applicant typed on.
+  const postalCodeRef = useRef(postalCode);
+
+  function clearError(field: keyof MerchantApplicationErrors) {
+    setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }
+
+  function changeSiret(value: string) {
+    setSiret(value);
+    clearError("siret");
+    const digits = normalizeSiret(value);
+    if (!isValidSiret(digits)) return;
+    // A Sirene match with a public address pre-fills an empty postal code (which in turn fills the town).
+    void queryClient.fetchQuery(siretCheckQuery(digits)).then((check) => {
+      if (check.status !== "active" || !check.postalCode || postalCodeRef.current) return;
+      changePostalCode(check.postalCode);
+    }, () => {});
+  }
+
+  function changePostalCode(value: string) {
+    setPostalCode(value);
+    postalCodeRef.current = value;
+    clearError("postalCode");
+    clearError("city");
+    if (!/^\d{5}$/.test(value)) return;
+    // One commune for this code: it is the town, unless one was already typed.
+    void queryClient.fetchQuery(communesByPostalCodeQuery(value)).then((lookup) => {
+      if (postalCodeRef.current !== value || lookup.communes.length !== 1) return;
+      setCity((current) => (current.trim() ? current : lookup.communes[0].name));
+    });
+  }
+
+  function pickCommune(option: CommuneOption) {
+    setCity(option.city);
+    setPostalCode(option.postalCode);
+    postalCodeRef.current = option.postalCode;
+    clearError("city");
+    clearError("postalCode");
+  }
+
+  const siretLiveError = isValidSiret(siretDigits) ? siretRegistryError(siretCheck.data) : siretDigits.length === 14 ? SIRET_KEY_ERROR : undefined;
+  const sessionExpired = siretCheck.error instanceof SessionExpiredError;
+  const siretHint = sessionExpired ? (
+    <Link href={buildLoginUrl(`${routes.main.merchantOnboarding}#formulaire`)} className="font-semibold text-danger underline">
+      Session expirée : reconnectez-vous pour vérifier le SIRET.
+    </Link>
+  ) : (
+    siretFeedback(siretDigits, siretCheck.isFetching, siretCheck.data)
+  );
+  const sirenePostalCode = siretCheck.data?.status === "active" ? siretCheck.data.postalCode : null;
+  const postalCodeHint =
+    sirenePostalCode && /^\d{5}$/.test(postalCode) && postalCode !== sirenePostalCode && siretCheck.data?.status === "active"
+      ? `Sirene indique ${sirenePostalCode} ${siretCheck.data.city ?? ""} pour ce SIRET.`
+      : undefined;
+
   function handleSubmit() {
     const input = {
       managerName,
       storeName,
-      siret,
+      siret: siretDigits,
       address,
       city,
       postalCode,
@@ -103,7 +169,11 @@ function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerN
       plan: DEFAULT_PLAN,
       kbisFileName: kbisFile?.name ?? "",
     };
-    const nextErrors = validateMerchantApplication(input);
+    const nextErrors: MerchantApplicationErrors = {
+      ...validateMerchantApplication(input),
+      ...communeErrors({ city, postalCode }, postalCommunes.data),
+    };
+    nextErrors.siret ??= siretRegistryError(siretCheck.data);
     setErrors(nextErrors);
     if (hasMerchantApplicationErrors(nextErrors) || !kbisFile) return;
 
@@ -152,10 +222,30 @@ function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerN
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <FormField label="Nom & Prénom du gérant" placeholder="Ex: Amadou Diallo" value={managerName} onChange={(e) => setManagerName(e.target.value)} error={errors.managerName} />
         <FormField label="Nom de l'épicerie / Enseigne" placeholder="Ex: Loirivoire Marché Exotique" value={storeName} onChange={(e) => setStoreName(e.target.value)} error={errors.storeName} />
-        <FormField label="Numéro SIRET (14 chiffres)" placeholder="Ex: 89412345600012" inputMode="numeric" value={siret} onChange={(e) => setSiret(e.target.value)} error={errors.siret} />
+        <FormField
+          label="Numéro SIRET (14 chiffres)"
+          placeholder="Ex: 89412345600010"
+          inputMode="numeric"
+          autoComplete="off"
+          value={siret}
+          onChange={(e) => changeSiret(e.target.value)}
+          error={errors.siret ?? siretLiveError}
+          hint={siretHint}
+        />
         <FormField label="Adresse complète du magasin" placeholder="Ex: 14 rue du Général Leclerc" value={address} onChange={(e) => setAddress(e.target.value)} error={errors.address} />
-        <FormField label="Ville" placeholder="Ex: Saint-Étienne" value={city} onChange={(e) => setCity(e.target.value)} error={errors.city} />
-        <FormField label="Code Postal" placeholder="42000" inputMode="numeric" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} error={errors.postalCode} />
+        <CommuneFields
+          city={city}
+          postalCode={postalCode}
+          onCityChange={(value) => {
+            setCity(value);
+            clearError("city");
+          }}
+          onPostalCodeChange={changePostalCode}
+          onPick={pickCommune}
+          postalCommunes={postalCommunes.data}
+          errors={{ city: errors.city, postalCode: errors.postalCode }}
+          postalCodeHint={postalCodeHint}
+        />
         <FormField label="Téléphone (WhatsApp / SMS)" type="tel" placeholder="06 12 34 56 78" value={phone} onChange={(e) => setPhone(e.target.value)} error={errors.phone} />
         <FormField label="Email professionnel" type="email" placeholder="contact@mon-epicerie.fr" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
       </div>
@@ -215,4 +305,16 @@ function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerN
       </div>
     </form>
   );
+}
+
+/** The SIRET field's message slot while there is no error: checking, found, or "can't check now". */
+function siretFeedback(siret: string, checking: boolean, check: ReturnType<typeof useSiretCheck>["data"]): ReactNode {
+  if (!isValidSiret(siret)) return undefined;
+  if (checking && !check) return "Vérification au répertoire Sirene…";
+  if (check?.status === "active") {
+    const place = [check.postalCode, check.city].filter(Boolean).join(" ");
+    return <span className="text-success">✓ Établissement actif : {check.name}{place ? ` · ${place}` : ""}</span>;
+  }
+  if (check?.status === "unavailable") return "Répertoire Sirene injoignable : nous vérifierons via votre Kbis.";
+  return undefined;
 }

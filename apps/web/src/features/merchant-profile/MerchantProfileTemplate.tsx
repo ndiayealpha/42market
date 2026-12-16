@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 
+import { Checkbox } from "@/src/components/atoms/Checkbox/Checkbox";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { Input } from "@/src/components/atoms/Input/Input";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
@@ -19,6 +20,7 @@ import {
   WEEKDAYS,
   type WeeklyHours,
 } from "@/src/domain/merchant-profile";
+import { MERCHANT_SERVICE_LABELS, type MerchantService } from "@/src/domain/merchant";
 import type { ParisWeekday } from "@/src/lib/paris-time";
 
 export interface MerchantProfileTemplateProps {
@@ -361,6 +363,27 @@ export function MerchantProfileTemplate({
             {saveLabel}
           </button>
         </div>
+        {/* In-store services, shown on the listing cards and filters */}
+        <section aria-labelledby="profile-services" className={CARD}>
+          <div className="flex flex-col gap-0.5">
+            <h2 id="profile-services" className={CARD_TITLE}>
+              Services en boutique
+            </h2>
+            <p className="text-xs text-catalog-text-secondary">Affichés sur votre fiche dans la liste des épiceries.</p>
+          </div>
+          <fieldset className="mt-4 flex flex-col gap-2.5">
+            <legend className="sr-only">Services proposés au comptoir</legend>
+            {(Object.entries(MERCHANT_SERVICE_LABELS) as Array<[MerchantService, string]>).map(([value, label]) => (
+              <label key={value} className="flex items-center gap-2 text-sm text-(--merchant-ink)">
+                <Checkbox
+                  checked={draft.services.includes(value)}
+                  onChange={() => onChange({ services: draft.services.includes(value) ? draft.services.filter((service) => service !== value) : [...draft.services, value] })}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        </section>
       </aside>
     </div>
   );

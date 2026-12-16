@@ -13,6 +13,8 @@ export interface StorePromoListProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  /** The section's id — the bons-plans page renders its mobile and desktop layouts side by side, each needs its own. */
+  sectionId?: string;
 }
 
 function StorePromoListSkeleton() {
@@ -26,10 +28,10 @@ function StorePromoListSkeleton() {
 }
 
 /** Renders every store the data actually returns — the maquette's own "5 boutiques ouvertes" vs. 3 visible cards is a maquette inconsistency (rule 12 #3), not a count to force the card list to match. */
-export function StorePromoList({ stores, openForExpressPickupCount, isLoading, isError, onRetry }: StorePromoListProps) {
+export function StorePromoList({ stores, openForExpressPickupCount, isLoading, isError, onRetry, sectionId = "store-promos" }: StorePromoListProps) {
   return (
     <Section
-      id="store-promos"
+      id={sectionId}
       title="Toutes les épiceries avec promotions actives"
       subtitle="Commandez vos paniers en ligne et retirez-les sans frais en boutique."
       action={

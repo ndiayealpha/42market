@@ -1,10 +1,12 @@
 "use client";
 
-import { ADMIN_SHOP_FILTERS, type AdminShopFilter, type AdminShopRow, type AdminShopsPage } from "@42markets/contracts";
+import { ADMIN_SHOP_FILTERS, type AdminShopFilter, type AdminShopRow, type AdminShopsPage, type MerchantServiceDto } from "@42markets/contracts";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Checkbox } from "@/src/components/atoms/Checkbox/Checkbox";
+import { MERCHANT_SERVICE_LABELS } from "@/src/domain/merchant";
 import { formatPrice } from "@/src/lib/format";
 import { adminApi } from "@/src/lib/backend/admin-api";
 import { routes } from "@/src/lib/routing/routes";
@@ -43,6 +45,7 @@ export function AdminShopsView() {
     placeholderData: keepPreviousData,
   });
   const [target, setTarget] = useState<{ shop: AdminShopRow; status: "ACTIVE" | "SUSPENDED" } | null>(null);
+  const [servicesShop, setServicesShop] = useState<AdminShopRow | null>(null);
   const pending = shops.data?.counts.pending ?? 0;
 
   return (
@@ -103,7 +106,7 @@ export function AdminShopsView() {
             ) : (
               <tbody className={shops.isPlaceholderData ? "opacity-60" : ""}>
                 {shops.data.shops.map((shop) => (
-                  <ShopRow key={shop.id} shop={shop} onStatus={(status) => setTarget({ shop, status })} />
+                  <ShopRow key={shop.id} shop={shop} onStatus={(status) => setTarget({ shop, status })} onServices={() => setServicesShop(shop)} />
                 ))}
               </tbody>
             )}
@@ -115,11 +118,12 @@ export function AdminShopsView() {
       </AdminCard>
 
       <ShopStatusDialog target={target} onClose={() => setTarget(null)} />
+      {servicesShop && <ShopServicesDialog key={servicesShop.id} shop={servicesShop} onClose={() => setServicesShop(null)} />}
     </AdminPage>
   );
 }
 
-function ShopRow({ shop, onStatus }: { shop: AdminShopRow; onStatus: (status: "ACTIVE" | "SUSPENDED") => void }) {
+function ShopRow({ shop, onStatus, onServices }: { shop: AdminShopRow; onStatus: (status: "ACTIVE" | "SUSPENDED") => void; onServices: () => void }) {
   const pill = shopPill(shop);
   const stripe = STRIPE_STATUS_LABELS[shop.stripeAccountStatus];
   return (
@@ -133,6 +137,7 @@ function ShopRow({ shop, onStatus }: { shop: AdminShopRow; onStatus: (status: "A
               {[shop.postalCode, shop.city].filter(Boolean).join(" ")}
               {shop.siret && <> • SIRET {shop.siret}</>}
             </p>
+            {shop.services.length > 0 && <p className="text-xs text-ink-muted">Services : {shop.services.map((service) => MERCHANT_SERVICE_LABELS[service].split(" (")[0]).join(", ")}</p>}
           </div>
         </div>
       </Td>
@@ -174,6 +179,9 @@ function ShopRow({ shop, onStatus }: { shop: AdminShopRow; onStatus: (status: "A
                   Dossier<span className="sr-only"> de {shop.name}</span>
                 </Link>
               )}
+              <button type="button" onClick={onServices} className={adminButtonClass("outline", "sm")}>
+                Services<span className="sr-only"> de {shop.name}</span>
+              </button>
               {shop.isListed && (
                 <a href={routes.main.epicerieDetail(shop.slug)} target="_blank" rel="noreferrer" className={adminButtonClass("outline", "sm")}>
                   Voir<span className="sr-only"> la page publique de {shop.name} (nouvel onglet)</span>
@@ -242,6 +250,39 @@ function ShopStatusDialog({ target, onClose }: { target: { shop: AdminShopRow; s
       ) : (
         <p>L&apos;épicerie redevient visible pour les clients (si son équipe l&apos;avait déjà ouverte). Le gérant est prévenu par e-mail.</p>
       )}
+    </ConfirmDialog>
+  );
+}
+
+/** The in-store services the listing shows for this shop (the shop edits them too, in Profil épicerie). */
+function ShopServicesDialog({ shop, onClose }: { shop: AdminShopRow; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [services, setServices] = useState<MerchantServiceDto[]>(shop.services);
+  const mutation = useMutation({
+    mutationFn: () => adminApi<AdminShopRow>(`shops/${shop.id}/services`, { method: "PUT", body: { services } }),
+    onSuccess: () => {
+      toast.show(`Services de « ${shop.name} » mis à jour.`, "success");
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["admin", "shops"] });
+    },
+    onError: (error) => toast.show(error.message, "error"),
+  });
+  return (
+    <ConfirmDialog open title={`Services de « ${shop.name} »`} confirmLabel="Enregistrer" tone="dark" pending={mutation.isPending} onClose={onClose} onConfirm={() => mutation.mutate()}>
+      <p>Affichés sur la fiche de l&apos;épicerie dans la liste et utilisés par les filtres « Services en boutique ».</p>
+      <fieldset className="mt-3 flex flex-col gap-2">
+        <legend className="sr-only">Services proposés</legend>
+        {(Object.entries(MERCHANT_SERVICE_LABELS) as Array<[MerchantServiceDto, string]>).map(([value, label]) => (
+          <label key={value} className="flex items-center gap-2 text-sm text-(--merchant-ink)">
+            <Checkbox
+              checked={services.includes(value)}
+              onChange={() => setServices((current) => (current.includes(value) ? current.filter((service) => service !== value) : [...current, value]))}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
     </ConfirmDialog>
   );
 }

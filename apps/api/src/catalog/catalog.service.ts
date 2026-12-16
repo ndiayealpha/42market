@@ -4,7 +4,7 @@ import type { Prisma } from "@42markets/db";
 
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { NEW_PRODUCT_DAYS, toProductDto } from "./product-rules.js";
+import { DAY_MS, NEW_PRODUCT_DAYS, SHORT_DATED_DAYS, toProductDto } from "./product-rules.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
 
 const PRODUCT_INCLUDE = {
@@ -31,27 +31,51 @@ export class CatalogService {
     await this.assertActiveShop(shopSlug);
     const now = new Date();
 
-    const where: Prisma.ProductWhereInput = {
+    // The aisle alone: what the origin facet is computed on, so ticking an origin never hides the others.
+    const scope: Prisma.ProductWhereInput = {
       ...VISIBLE,
       shop: { slug: shopSlug, ...LISTED_SHOP },
       ...(query.rayon ? { category: { slug: query.rayon } } : {}),
-      ...(query.filter === "promo" ? this.runningPromo(now) : {}),
-      // Two columns of the same row: a Prisma field reference, so paging and the count stay in SQL.
-      ...(query.filter === "low-stock" ? { stockQuantity: { gt: 0, lte: this.db.product.fields.lowStockThreshold } } : {}),
     };
+
+    const price: Prisma.FloatFilter = {
+      ...(query.minPrice !== undefined ? { gte: query.minPrice } : {}),
+      ...(query.maxPrice !== undefined ? { lt: query.maxPrice } : {}),
+    };
+    const and: Prisma.ProductWhereInput[] = [];
+    if (query.filter === "promo") and.push(this.runningPromo(now));
+    if (query.filter === "promo" && query.promoKind === "flash") and.push({ promoEndsAt: { not: null, lte: new Date(now.getTime() + DAY_MS) } });
+    if (query.filter === "promo" && query.promoKind === "anti-gaspi") and.push({ expiresAt: { not: null, lte: new Date(now.getTime() + SHORT_DATED_DAYS * DAY_MS) } });
+    // Two columns of the same row: a Prisma field reference, so paging and the count stay in SQL.
+    if (query.filter === "low-stock") and.push({ stockQuantity: { gt: 0, lte: this.db.product.fields.lowStockThreshold } });
+    if (query.filter === "new") and.push({ createdAt: { gte: new Date(now.getTime() - NEW_PRODUCT_DAYS * DAY_MS) } });
+    if (query.filter === "best") and.push({ orderItems: { some: { order: { status: { in: [...SOLD_ORDER_STATUSES] } } } } });
+    if (query.q) and.push({ OR: [{ name: { contains: query.q, mode: "insensitive" } }, { description: { contains: query.q, mode: "insensitive" } }] });
+    if (query.rayon && query.sous) and.push({ catalogProduct: { subcategory: query.sous } });
+    if (query.inStock) and.push({ stockQuantity: { gt: 0 } });
+    if (Object.keys(price).length > 0) and.push({ price });
+    if (query.origins?.length) and.push({ origin: { in: query.origins } });
+    const where: Prisma.ProductWhereInput = and.length > 0 ? { ...scope, AND: and } : scope;
 
     const orderBy: Prisma.ProductOrderByWithRelationInput[] =
       query.filter === "low-stock"
         ? [{ stockQuantity: "asc" }, { name: "asc" }]
-        : query.sort === "nouveautes"
+        : query.sort === "nouveautes" || query.filter === "new"
           ? [{ createdAt: "desc" }, { name: "asc" }]
           : [{ orderItems: { _count: "desc" } }, { name: "asc" }];
 
-    const [rows, totalCount] = await Promise.all([
+    const [rows, totalCount, origins] = await Promise.all([
       this.db.product.findMany({ where, include: PRODUCT_INCLUDE, orderBy, skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
       this.db.product.count({ where }),
+      this.db.product.findMany({ where: { ...scope, origin: { not: null } }, select: { origin: true }, distinct: ["origin"], orderBy: { origin: "asc" } }),
     ]);
-    return { products: rows.map((row) => toProductDto(row, now)), page: query.page, pageSize: query.pageSize, totalCount };
+    return {
+      products: rows.map((row) => toProductDto(row, now)),
+      page: query.page,
+      pageSize: query.pageSize,
+      totalCount,
+      origins: origins.flatMap((row) => (row.origin ? [row.origin] : [])),
+    };
   }
 
   async getProduct(shopSlug: string, productSlug: string): Promise<{ product: ProductDto; similar: ProductDto[] }> {

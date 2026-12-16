@@ -12,7 +12,10 @@ import { usePromoCategorySections } from "@/src/hooks/usePromoCategorySections";
 import { usePromoScopeOptions } from "@/src/hooks/usePromoScopeOptions";
 import { useStorePromos } from "@/src/hooks/useStorePromos";
 import { routes } from "@/src/lib/routing/routes";
+import { toStorePromoKind } from "@/src/domain/store-catalog-filters";
+import { StoreCatalogDesktop } from "@/src/features/store-page/desktop/StoreCatalogDesktop";
 
+import { StorePromoList } from "./StorePromoList";
 import { StorePromosTemplate } from "./StorePromosTemplate";
 
 export interface StorePromosViewProps {
@@ -41,6 +44,9 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
     : featuredQuery.products;
   const sections = activeAisleId ? sectionsQuery.sections.filter((section) => section.aisleSlug === activeAisleId) : sectionsQuery.sections;
 
+  // Desktop: only the other épiceries that do have a promotion running (no "Pas de promotion en cours" cards).
+  const otherStoresWithPromos = storePromosQuery.stores.filter((candidate) => candidate.slug !== store.id && candidate.itemsOnPromoCount > 0);
+
   function handleScopeChange(slugs: string[]) {
     const search = new URLSearchParams();
     if (activeType !== "all") search.set("type", activeType);
@@ -56,31 +62,59 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
   }
 
   return (
-    <StorePromosTemplate
-      store={store}
-      now={now}
-      aisles={aislesQuery.aisles}
-      isAislesLoading={aislesQuery.isLoading}
-      isAislesError={aislesQuery.isError}
-      onRetryAisles={aislesQuery.refetch}
-      activeType={activeType}
-      activeAisleId={activeAisleId}
-      scopeOptions={scopeOptionsQuery.options}
-      selectedScopeSlugs={selectedScopeSlugs}
-      onScopeChange={handleScopeChange}
-      flashSale={flashSaleQuery.flashSale}
-      featuredProducts={featuredProducts}
-      featuredTotalCount={featuredQuery.totalCount}
-      isFeaturedLoading={featuredQuery.isLoading}
-      isFeaturedError={featuredQuery.isError}
-      onRetryFeatured={featuredQuery.refetch}
-      sections={sections}
-      storePromos={storePromosQuery.stores}
-      openForExpressPickupCount={storePromosQuery.openForExpressPickupCount}
-      isStorePromosLoading={storePromosQuery.isLoading}
-      isStorePromosError={storePromosQuery.isError}
-      onRetryStorePromos={storePromosQuery.refetch}
-      reassuranceCards={reassuranceQuery.items}
-    />
+    <>
+      {/* ≥1024px: the store page's three-column layout with "Bons plans" active; below, the mobile page as it was. */}
+      <div className="hidden bg-mk-page lg:block">
+        <StoreCatalogDesktop
+          store={store}
+          now={now}
+          scope={activeAisleId ? { type: "rayon", slug: activeAisleId } : { type: "all" }}
+          view="bons-plans"
+          filtersPosition="left"
+          initialPromoKind={toStorePromoKind(activeType)}
+        >
+          {otherStoresWithPromos.length > 0 && (
+            <div className="mt-4 border border-mk-line/70 bg-surface p-5">
+              <StorePromoList
+                stores={otherStoresWithPromos}
+                openForExpressPickupCount={storePromosQuery.openForExpressPickupCount}
+                isLoading={storePromosQuery.isLoading}
+                isError={storePromosQuery.isError}
+                onRetry={storePromosQuery.refetch}
+                sectionId="store-promos-ordinateur"
+              />
+            </div>
+          )}
+        </StoreCatalogDesktop>
+      </div>
+      <div className="lg:hidden">
+        <StorePromosTemplate
+          store={store}
+          now={now}
+          aisles={aislesQuery.aisles}
+          isAislesLoading={aislesQuery.isLoading}
+          isAislesError={aislesQuery.isError}
+          onRetryAisles={aislesQuery.refetch}
+          activeType={activeType}
+          activeAisleId={activeAisleId}
+          scopeOptions={scopeOptionsQuery.options}
+          selectedScopeSlugs={selectedScopeSlugs}
+          onScopeChange={handleScopeChange}
+          flashSale={flashSaleQuery.flashSale}
+          featuredProducts={featuredProducts}
+          featuredTotalCount={featuredQuery.totalCount}
+          isFeaturedLoading={featuredQuery.isLoading}
+          isFeaturedError={featuredQuery.isError}
+          onRetryFeatured={featuredQuery.refetch}
+          sections={sections}
+          storePromos={storePromosQuery.stores}
+          openForExpressPickupCount={storePromosQuery.openForExpressPickupCount}
+          isStorePromosLoading={storePromosQuery.isLoading}
+          isStorePromosError={storePromosQuery.isError}
+          onRetryStorePromos={storePromosQuery.refetch}
+          reassuranceCards={reassuranceQuery.items}
+        />
+      </div>
+    </>
   );
 }

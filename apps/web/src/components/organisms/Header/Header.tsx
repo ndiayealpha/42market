@@ -37,7 +37,7 @@ export function Header({
   onLocationClick,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface">
+    <header className="sticky top-0 z-40 border-b border-mk-line/70 bg-surface">
       <div className="hidden md:block">
         <HeaderTop location={location} actions={actions} user={user} onSearch={onSearch} onLocationClick={onLocationClick} />
         <HeaderNavigation items={navigationItems} registrationHref={registrationHref} />

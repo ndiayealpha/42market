@@ -165,6 +165,33 @@ describe("AuthController (e2e)", () => {
     expect(response.body.code).toBe("SESSION_INVALID");
   });
 
+  it("recovers a session whose rotation response was lost, but refuses a replay once the successor was used", async () => {
+    const refresh = (refreshToken: string) => request(app.getHttpServer()).post("/api/v1/auth/refresh").send({ refreshToken });
+    const backdateRotations = () =>
+      prisma.client.session.updateMany({ where: { user: { email }, revokedReason: "ROTATED" }, data: { revokedAt: new Date(Date.now() - 24 * 3_600_000) } });
+
+    const login = await request(app.getHttpServer()).post("/api/v1/auth/login").send({ email, password });
+    const original: string = login.body.data.refreshToken;
+    // Rotated server-side, but say the answer never reached the browser: it keeps `original`.
+    const lost: string = (await refresh(original).expect(200)).body.data.refreshToken;
+    await backdateRotations();
+
+    // A day later, `original` comes back: its successor was never used → the session carries on.
+    const recovered = await refresh(original).expect(200);
+    const current: string = recovered.body.data.refreshToken;
+    // The never-delivered successor is out of the chain for good.
+    await backdateRotations();
+    expect((await refresh(lost)).status).toBe(401);
+
+    // Normal life: `current` is used (rotated) — now replaying `original` is a stolen token, not a lost response.
+    const next: string = (await refresh(current).expect(200)).body.data.refreshToken;
+    await backdateRotations();
+    const replay = await refresh(original);
+    expect(replay.status).toBe(401);
+    expect(replay.body.code).toBe("SESSION_INVALID");
+    await refresh(next).expect(200);
+  });
+
   it("rejects /me without a token", async () => {
     const response = await request(app.getHttpServer()).get("/api/v1/auth/me");
     expect(response.status).toBe(401);

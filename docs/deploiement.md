@@ -66,6 +66,17 @@ Le fichier `.env.prod` reste sur le serveur et n'est jamais commité.
 
 Le premier build prend quelques minutes. Caddy obtient le certificat HTTPS dès que le DNS pointe vers le serveur.
 
+### Localisation des nouveaux visiteurs (facultatif)
+
+À sa première visite, un visiteur arrive sur sa ville, devinée à partir de son IP, plutôt que sur Saint-Étienne. Pour cela, l'API lit une base locale : l'IP n'est envoyée à aucun service tiers. Téléchargez cette base une fois (environ 120 Mo dans `data/geoip/`), puis tous les mois :
+
+```bash
+./scripts/update-geoip.sh
+# cron sur l'hôte : 0 4 3 * * cd /srv/42markets && ./scripts/update-geoip.sh
+```
+
+L'API prend en compte la nouvelle base sans redémarrage. Sans cette base, le site s'ouvre sur Saint-Étienne, comme avant. La base « IP to City Lite » de DB-IP est sous licence CC BY 4.0 : le pied de page affiche donc la mention « IP Geolocation by DB-IP ».
+
 ### Petit serveur (4 Go de RAM, 40 Go de disque — ex. OVH VPS-1)
 
 Le site tourne sans problème sur un petit serveur, qui occupe environ 1,5 Go de RAM en fonctionnement. Ce qui est juste, c'est la **construction** des images. Trois précautions :

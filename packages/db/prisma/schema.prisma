@@ -227,6 +227,8 @@ model Session {
   expiresAt     DateTime              @map("expires_at")
   revokedAt     DateTime?             @map("revoked_at")
   revokedReason SessionRevokedReason? @map("revoked_reason")
+  /// The session that replaced this one on rotation — lets a client that lost the rotation's response recover (AuthService.refresh).
+  replacedById  String?               @map("replaced_by_id")
   userAgent     String?               @map("user_agent")
   createdAt     DateTime              @default(now()) @map("created_at")
 
@@ -451,6 +453,11 @@ model Shop {
   /// Extra storefront photos shown on the merchant profile.
   galleryImageUrls String[] @default([]) @map("gallery_image_urls")
 
+  /// In-store services shown on the listing cards and filters ("point-relais-colis",
+  /// "transfert-argent", "envoi-colis"…) — values of `merchantServiceSchema`, edited
+  /// by the merchant (Profil épicerie) and the team; seeded from the application.
+  services String[] @default([])
+
   /// Stripe Connect connected account (Accounts v2, merchant configuration:
   /// the shop is merchant of record of its card sales — direct charges).
   stripeAccountId       String?             @unique @map("stripe_account_id")
@@ -607,6 +614,29 @@ model ContactRequest {
 
   @@index([status, createdAt])
   @@map("contact_requests")
+}
+
+/// "Newsletter Bons Plans" sign-ups from the public footer. Kept apart from
+/// `User.newsletterOptIn` (visitors need no account). Unsubscribing keeps the
+/// row with `unsubscribedAt` set, as proof of the withdrawal. Never confirmed
+/// after 30 days: deleted (same rule as the waitlist).
+model NewsletterSubscriber {
+  id               String    @id
+  email            String    @unique
+  /// Opaque token carried by the unsubscribe link of every mailing.
+  unsubscribeToken String    @unique @map("unsubscribe_token")
+  source           String    @default("footer")
+  consentedAt      DateTime  @default(now()) @map("consented_at")
+  /// Double opt-in: the address counts only once its e-mail link was clicked.
+  confirmedAt           DateTime? @map("confirmed_at")
+  confirmTokenHash      String?   @unique @map("confirm_token_hash")
+  confirmTokenExpiresAt DateTime? @map("confirm_token_expires_at")
+  unsubscribedAt   DateTime? @map("unsubscribed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([confirmedAt, unsubscribedAt])
+  @@map("newsletter_subscribers")
 }
 
 /// One per user — replaced in bulk on every mutation (no line-item join

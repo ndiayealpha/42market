@@ -67,14 +67,22 @@ export interface MintedTokens {
 // shares the one real network call instead of racing — reproduced live.
 // The promise resolves with raw token values only: each caller writes the
 // cookies to its OWN response (cookies are request-scoped).
-const inFlightMints = new Map<string, Promise<MintedTokens | null>>();
+const inFlightMints = new Map<string, Promise<MintResult>>();
+
+/**
+ * `"rejected"`: the API refused the refresh token (revoked, expired, account
+ * disabled) — the session is over and the caller signs the browser out.
+ * `null`: no answer (backend down…) — keep everything, try again later.
+ */
+export type MintResult = MintedTokens | "rejected" | null;
+
 
 /** `clientIp`: the customer's forwarded-IP header (client-ip-header.ts), for the refresh endpoint's rate limit. */
-export async function mintTokens(refreshToken: string, clientIp: Record<string, string> = {}): Promise<MintedTokens | null> {
+export async function mintTokens(refreshToken: string, clientIp: Record<string, string> = {}): Promise<MintResult> {
   const existing = inFlightMints.get(refreshToken);
   if (existing) return existing;
 
-  const mint = (async (): Promise<MintedTokens | null> => {
+  const mint = (async (): Promise<MintResult> => {
     try {
       const refreshed = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
         method: "POST",
@@ -82,6 +90,7 @@ export async function mintTokens(refreshToken: string, clientIp: Record<string, 
         body: JSON.stringify({ refreshToken }),
         cache: "no-store",
       });
+      if (refreshed.status === 401) return "rejected";
       if (!refreshed.ok) return null;
 
       const json: { data?: { accessToken?: string; refreshToken?: string; expiresIn?: number } } = await refreshed.json();

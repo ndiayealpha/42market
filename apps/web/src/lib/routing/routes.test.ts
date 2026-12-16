@@ -19,6 +19,8 @@ describe("routes", () => {
   it("keeps the waitlist's e-mailed links public (no account needed)", () => {
     expect(isProtectedRoute(`${routes.main.waitlistConfirm}?token=abc`.split("?")[0])).toBe(false);
     expect(isProtectedRoute(routes.main.waitlistUnsubscribe)).toBe(false);
+    expect(isProtectedRoute(routes.main.newsletterConfirm)).toBe(false);
+    expect(isProtectedRoute(routes.main.newsletterUnsubscribe)).toBe(false);
   });
 
   it("carves out Page P (fiche produit) as public despite its dynamic segments", () => {

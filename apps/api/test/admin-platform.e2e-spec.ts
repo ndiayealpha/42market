@@ -129,6 +129,7 @@ describe("Admin platform (e2e)", () => {
     }
     await request(server()).patch(`/api/v1/admin/users/${customer.userId}`).set(as(owner)).send({ isActive: false }).expect(404);
     await request(server()).patch(`/api/v1/admin/shops/${shopId}/status`).set(as(customer)).send({ status: "SUSPENDED" }).expect(404);
+    await request(server()).put(`/api/v1/admin/shops/${shopId}/services`).set(as(owner)).send({ services: ["envoi-colis"] }).expect(404);
   });
 
   it("answers every read with its contract", async () => {
@@ -216,6 +217,20 @@ describe("Admin platform (e2e)", () => {
     const back = await request(server()).patch(`/api/v1/admin/shops/${shopId}/status`).set(as(admin)).send({ status: "ACTIVE" }).expect(200);
     expect(back.body.data).toMatchObject({ status: "ACTIVE", isListed: true });
     expect(notices).toContainEqual({ kind: "reactivated", to: emails.owner });
+  });
+
+  it("corrects a shop's services, shown at once on the public listing, then restores them", async () => {
+    const before = await prisma.client.shop.findUniqueOrThrow({ where: { id: shopId }, select: { services: true } });
+    try {
+      const updated = await request(server()).put(`/api/v1/admin/shops/${shopId}/services`).set(as(admin)).send({ services: ["envoi-colis", "point-relais-colis"] }).expect(200);
+      expect(updated.body.data.services).toEqual(["point-relais-colis", "envoi-colis"]);
+      const listing = await request(server()).get("/api/v1/shops").expect(200);
+      expect(listing.body.data.shops.find((shop: { slug: string }) => shop.slug === SLUG).services).toEqual(["point-relais-colis", "envoi-colis"]);
+      await request(server()).put(`/api/v1/admin/shops/${shopId}/services`).set(as(admin)).send({ services: ["inconnu"] }).expect(400);
+      await request(server()).put(`/api/v1/admin/shops/missing-shop/services`).set(as(admin)).send({ services: [] }).expect(404);
+    } finally {
+      await prisma.client.shop.update({ where: { id: shopId }, data: { services: before.services } });
+    }
   });
 
   it("disables an account (sign-in and refresh refused), never an admin nor oneself", async () => {

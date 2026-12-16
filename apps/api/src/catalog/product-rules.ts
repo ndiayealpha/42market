@@ -7,7 +7,7 @@ import type { Product, ProductTag, ShopCategory } from "@42markets/db";
  * `Product` model's doc comment in schema.prisma).
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 export const NEW_PRODUCT_DAYS = 14;
 export const SHORT_DATED_DAYS = 3;
 

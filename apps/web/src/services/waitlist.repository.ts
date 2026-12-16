@@ -1,4 +1,4 @@
-import type { GeoPlaceDto, GeoSearchResponse, JoinWaitlistRequest } from "@42markets/contracts";
+import type { GeoApproximateResponse, GeoPlaceDto, GeoSearchResponse, JoinWaitlistRequest } from "@42markets/contracts";
 
 async function call<T>(path: string, init?: { method: "POST"; body: unknown }): Promise<T> {
   const response = await fetch(path, {
@@ -15,6 +15,10 @@ async function call<T>(path: string, init?: { method: "POST"; body: unknown }): 
 export const waitlistRepository = {
   async searchPlaces(query: string): Promise<GeoPlaceDto[]> {
     return (await call<GeoSearchResponse>(`/api/geo/search?q=${encodeURIComponent(query)}`)).places;
+  },
+  /** The visitor's likely town (from their IP) — null when unsure. */
+  async approximatePlace(): Promise<GeoPlaceDto | null> {
+    return (await call<GeoApproximateResponse>("/api/geo/approximate")).place;
   },
   join: (request: JoinWaitlistRequest) => call<unknown>("/api/waitlist", { method: "POST", body: request }),
   confirm: (token: string) => call<{ city: string; postalCode: string; unsubscribeToken: string }>("/api/waitlist/confirm", { method: "POST", body: { token } }),

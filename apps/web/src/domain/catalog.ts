@@ -28,6 +28,9 @@ export interface Product {
   image: Media;
   tag?: EditorialTag;
   isOutOfStock: boolean;
+  /** Listed within the last 14 days (the API's `isNew`). */
+  isNew?: boolean;
+  origin?: string;
   aisleSlug: string;
   storeSlug: string;
   storeName: string;

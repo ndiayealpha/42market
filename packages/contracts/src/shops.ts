@@ -19,6 +19,10 @@ export const openingHoursSchema = z.object({
 });
 export type OpeningHoursDto = z.infer<typeof openingHoursSchema>;
 
+/** In-store services a shop offers — declared at application, then edited in Profil épicerie. */
+export const merchantServiceSchema = z.enum(["transfert-argent", "point-relais-colis", "envoi-colis", "boucherie-halal", "cosmetiques"]);
+export type MerchantServiceDto = z.infer<typeof merchantServiceSchema>;
+
 export const badgeToneSchema = z.enum(["pink", "gold", "cream", "orange", "wine", "danger", "success"]);
 export type BadgeToneDto = z.infer<typeof badgeToneSchema>;
 
@@ -42,6 +46,10 @@ export const shopSummarySchema = z.object({
   promo: z.object({ label: z.string(), icon: z.string().nullable(), tone: badgeToneSchema }).nullable(),
   /** False while the shop paused new orders: still listed, with a notice, and checkout refuses. */
   acceptsOrders: z.boolean(),
+  /** In-store services (Relais Colis, Transfert d'argent…), as the shop declared them. */
+  services: z.array(merchantServiceSchema),
+  /** Distinct origins of the shop's products on sale ("Côte d'Ivoire", "Sénégal"…), most frequent first. */
+  origins: z.array(z.string()),
 });
 export type ShopSummaryDto = z.infer<typeof shopSummarySchema>;
 
@@ -60,6 +68,8 @@ export const shopCategorySchema = z.object({
   promoSectionTitle: z.string().nullable(),
   variant: z.enum(["default", "deals"]),
   imageUrl: z.string().nullable(),
+  /** Distinct sub-aisles of the aisle's listed products (their reference sheet's `subcategory`), A→Z. */
+  subcategories: z.array(z.string()).optional(),
 });
 export type ShopCategoryDto = z.infer<typeof shopCategorySchema>;
 
@@ -71,13 +81,49 @@ export const merchantSpecialtySchema = z.enum([
   "ocean-indien",
   "asie-exotique",
 ]);
-export const merchantServiceSchema = z.enum(["transfert-argent", "point-relais-colis", "boucherie-halal", "cosmetiques"]);
+
+/**
+ * A SIRET's own check digit: Luhn over its 14 digits — except La Poste's
+ * establishments (SIREN 356000000), whose digits must sum to a multiple of 5.
+ */
+export function isValidSiret(value: string): boolean {
+  if (!/^\d{14}$/.test(value)) return false;
+  const digits = [...value].map(Number);
+  if (value.startsWith("356000000")) return digits.reduce((sum, digit) => sum + digit, 0) % 5 === 0;
+  const sum = digits.reduce((total, digit, index) => {
+    // From the right, every second digit is doubled (index 12, 10, … from the left on 14 digits).
+    if (index % 2 === 0) {
+      const doubled = digit * 2;
+      return total + (doubled > 9 ? doubled - 9 : doubled);
+    }
+    return total + digit;
+  }, 0);
+  return sum % 10 === 0;
+}
+
+export const siretSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{14}$/)
+  .refine(isValidSiret, { message: "Ce numéro SIRET n'est pas valide (clé de contrôle)." });
+
+/**
+ * What the national company register (Sirene) says about a SIRET:
+ * `unavailable` when the register can't be reached — the team still checks the Kbis.
+ */
+export const siretCheckSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("active"), name: z.string(), postalCode: z.string().nullable(), city: z.string().nullable() }),
+  z.object({ status: z.literal("closed"), name: z.string() }),
+  z.object({ status: z.literal("not-found") }),
+  z.object({ status: z.literal("unavailable") }),
+]);
+export type SiretCheckDto = z.infer<typeof siretCheckSchema>;
 
 /** The "Ouvrir ma boutique" form — same rules as apps/web's `validateMerchantApplication`. */
 export const merchantApplicationRequestSchema = z.object({
   managerName: z.string().trim().min(2),
   storeName: z.string().trim().min(2).max(80),
-  siret: z.string().trim().regex(/^\d{14}$/),
+  siret: siretSchema,
   address: z.string().trim().min(5),
   city: z.string().trim().min(2),
   postalCode: z.string().trim().regex(/^\d{5}$/),

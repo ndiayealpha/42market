@@ -70,6 +70,10 @@ export const routes = {
     waitlist: "/main/liste-attente",
     waitlistConfirm: "/main/liste-attente/confirmer",
     waitlistUnsubscribe: "/main/liste-attente/desinscription",
+    /** The newsletter's e-mailed links (double opt-in, unsubscribe) — public, no account. */
+    newsletter: "/main/newsletter",
+    newsletterConfirm: "/main/newsletter/confirmer",
+    newsletterUnsubscribe: "/main/newsletter/desinscription",
     /** Landing + formulaire d'adhésion commerçant — replaces the generic `auth.createAccount` destination used until now by every "devenir commerçant" CTA. */
     merchantOnboarding: "/main/commercants/ouvrir-une-boutique",
     /** Minimal real pages so footer legal links are never "#" — content is a placeholder, see compte-rendu. */
@@ -142,6 +146,8 @@ export const routes = {
     /** "Pas d'épicerie près de chez moi" requests, per postal code (+ CSV export). */
     waitlist: "/admin/liste-attente",
     waitlistCsv: "/api/admin/waitlist.csv",
+    newsletter: "/admin/newsletter",
+    newsletterCsv: "/api/admin/newsletter.csv",
     /** The home page's "Offres en cours & Arrivages" rail: settings and blocks. */
     homePromos: "/admin/accueil",
     kbis: (applicationId: string) => `/api/admin/applications/${applicationId}/kbis`,
@@ -188,6 +194,7 @@ const PROTECTED_EXCEPTIONS: string[] = [
   routes.main.about,
   routes.main.contact,
   routes.main.waitlist,
+  routes.main.newsletter,
   routes.main.merchantOnboarding,
   routes.main.legalNotice,
   routes.main.privacyPolicy,

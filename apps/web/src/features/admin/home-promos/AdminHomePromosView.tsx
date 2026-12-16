@@ -17,7 +17,8 @@ import { Button } from "@/src/components/atoms/Button/Button";
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { PromoSection } from "@/src/components/organisms/PromoSection/PromoSection";
-import { type DealFigures, HOME_PROMO_HINT, toPromoSectionItem } from "@/src/domain/home-promos";
+import { type DealFigures, HOME_PROMO_HINT, toHomePromoTile, toPromoSectionItem } from "@/src/domain/home-promos";
+import { HomePromoRail } from "@/src/features/home/HomePromoRail";
 import { useStoreDeals } from "@/src/hooks/useStoreDeals";
 import { adminApi } from "@/src/lib/backend/admin-api";
 import { useToast } from "@/src/providers/toast-provider";
@@ -415,16 +416,28 @@ export function AdminHomePromosView() {
             <p className="text-sm text-muted-foreground">Aucun bloc visible pour l&apos;instant : la section n&apos;apparaît pas sur la page d&apos;accueil.</p>
           </Card>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border bg-background">
-            <PromoSection
-              title={settings.title}
-              totalCount={figures?.promoCount ?? 0}
-              seeAll={{ label: settings.seeAllLabel, href: settings.seeAllHref }}
-              items={previewPromos.map((promo) => toPromoSectionItem(promo.id, promo.content, figures))}
-              rows={1}
-              hint={HOME_PROMO_HINT}
-              autoScroll={{ enabled: settings.autoScroll, speedPxPerSecond: settings.speedPxPerSecond, pauseOnHover: settings.pauseOnHover }}
-            />
+          <div className="flex flex-col gap-4">
+            <div className="overflow-hidden rounded-2xl border border-border bg-mk-page p-4">
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">Ordinateur (à partir de 1024 px)</p>
+              <HomePromoRail
+                title={settings.title}
+                items={previewPromos.map((promo) => toHomePromoTile(promo.id, promo.content, figures))}
+                autoScroll={{ enabled: settings.autoScroll, speedPxPerSecond: settings.speedPxPerSecond, pauseOnHover: settings.pauseOnHover }}
+                preview
+              />
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-border bg-background">
+              <p className="px-4 pt-4 text-xs font-semibold text-muted-foreground">Mobile et tablette</p>
+              <PromoSection
+                title={settings.title}
+                totalCount={figures?.promoCount ?? 0}
+                seeAll={{ label: settings.seeAllLabel, href: settings.seeAllHref }}
+                items={previewPromos.map((promo) => toPromoSectionItem(promo.id, promo.content, figures))}
+                rows={1}
+                hint={HOME_PROMO_HINT}
+                autoScroll={{ enabled: settings.autoScroll, speedPxPerSecond: settings.speedPxPerSecond, pauseOnHover: settings.pauseOnHover }}
+              />
+            </div>
           </div>
         )}
       </section>

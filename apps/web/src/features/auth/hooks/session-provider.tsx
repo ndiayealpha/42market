@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from "react";
 
 import type { Credentials, SessionUser } from "@/src/features/auth/types/session.types";
 // Type-only: importing the concrete `defaultAuthClient` here would pull
@@ -9,6 +9,8 @@ import type { Credentials, SessionUser } from "@/src/features/auth/types/session
 // Callers provide the concrete client explicitly (see app/layout.tsx and
 // .storybook/preview.tsx).
 import type { AuthClient } from "@/src/features/auth/api/auth-client";
+import { SESSION_EXPIRED_HEADER } from "@/src/lib/backend/session-expired";
+import { buildLoginUrl } from "@/src/lib/routing/routes";
 
 type SessionStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -46,6 +48,29 @@ export function SessionProvider({
 
   const status: SessionStatus =
     initialStatus ?? (isPending ? "loading" : user ? "authenticated" : "unauthenticated");
+
+  // Any of the app's own API calls can find the backend session refused
+  // (cookies already cleared server-side): rather than leave the page
+  // showing an account it can't act for, ask for a new sign-in and come
+  // back to this very page afterwards.
+  useEffect(() => {
+    if (!user) return;
+    const originalFetch = window.fetch;
+    let redirecting = false;
+    window.fetch = async (...args: Parameters<typeof fetch>) => {
+      const response = await originalFetch(...args);
+      if (!redirecting && response.headers.get(SESSION_EXPIRED_HEADER)) {
+        redirecting = true;
+        setUser(null);
+        const { pathname, search, hash } = window.location;
+        window.location.assign(buildLoginUrl(`${pathname}${search}${hash}`));
+      }
+      return response;
+    };
+    return () => {
+      window.fetch = originalFetch;
+    };
+  }, [user]);
 
   function login(credentials: Credentials, callbackUrl?: string) {
     setError(null);

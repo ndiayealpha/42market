@@ -7,12 +7,27 @@ import { AppModule } from "../src/app.module.js";
 import { MailerService } from "../src/auth/mailer.service.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { slugify } from "../src/shops/shops.service.js";
+import { SiretRegistryService } from "../src/shops/siret-registry.service.js";
 import { registerAndLogin, type SentEmail } from "./helpers/auth-test-helper.js";
 import { deleteTestUsers } from "./helpers/shop-fixture.js";
 
 const ACTIVE_SLUG = "e2e-shop-active";
 const PENDING_SLUG = "e2e-shop-pending";
-const APPLICATION_SIRET = "99999999900042";
+// Valid check digits (Luhn); the register is faked below.
+const APPLICATION_SIRET = "99999999900041";
+const SECOND_SIRET = "99999999900058";
+const CLOSED_SIRET = "99999999900033";
+const UNKNOWN_SIRET = "99999999900066";
+const UNREACHABLE_SIRET = "99999999900074";
+
+const siretRegistry: Pick<SiretRegistryService, "check"> = {
+  check: async (siret) => {
+    if (siret === CLOSED_SIRET) return { status: "closed", name: "ANCIENNE ÉPICERIE" };
+    if (siret === UNKNOWN_SIRET) return { status: "not-found" };
+    if (siret === UNREACHABLE_SIRET) return { status: "unavailable" };
+    return { status: "active", name: "E2E ÉPICERIE", postalCode: "42000", city: "SAINT-ETIENNE" };
+  },
+};
 
 function applicationBody(overrides: Record<string, unknown> = {}) {
   return {
@@ -56,6 +71,8 @@ describe("ShopsController (e2e)", () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MailerService)
       .useValue(mailerMock)
+      .overrideProvider(SiretRegistryService)
+      .useValue(siretRegistry)
       .compile();
     app = moduleFixture.createNestApplication();
     await app.init();
@@ -132,6 +149,33 @@ describe("ShopsController (e2e)", () => {
     await prisma.client.product.deleteMany({ where: { shopId: shop.id } });
   });
 
+  it("publishes the shop's services and the origins of its active products, most frequent first", async () => {
+    const shop = await prisma.client.shop.findUniqueOrThrow({ where: { slug: ACTIVE_SLUG }, include: { categories: true } });
+    await prisma.client.shop.update({ where: { id: shop.id }, data: { services: ["envoi-colis", "inconnu", "point-relais-colis"] } });
+    const categoryId = shop.categories.find((category) => category.slug === "fruits")!.id;
+    const base = { shopId: shop.id, categoryId, packagingLabel: "la pièce", stockQuantity: 5, price: 1 };
+    await prisma.client.product.createMany({
+      data: [
+        { ...base, id: createId(), slug: "o-1", name: "O1", origin: "Sénégal" },
+        { ...base, id: createId(), slug: "o-2", name: "O2", origin: " Côte d'Ivoire " },
+        { ...base, id: createId(), slug: "o-3", name: "O3", origin: "Côte d'Ivoire" },
+        { ...base, id: createId(), slug: "o-4", name: "O4", origin: "  " },
+        // Withdrawn from sale: its origin isn't advertised.
+        { ...base, id: createId(), slug: "o-5", name: "O5", origin: "Ghana", isActive: false },
+      ],
+    });
+    try {
+      const list = await request(app.getHttpServer()).get("/api/v1/shops").expect(200);
+      const summary = list.body.data.shops.find((entry: { slug: string }) => entry.slug === ACTIVE_SLUG);
+      // Unknown values dropped, contract order kept.
+      expect(summary.services).toEqual(["point-relais-colis", "envoi-colis"]);
+      expect(summary.origins).toEqual(["Côte d'Ivoire", "Sénégal"]);
+    } finally {
+      await prisma.client.product.deleteMany({ where: { shopId: shop.id } });
+      await prisma.client.shop.update({ where: { id: shop.id }, data: { services: [] } });
+    }
+  });
+
   it("returns the fiche boutique with its contact block", async () => {
     const response = await request(app.getHttpServer()).get(`/api/v1/shops/${ACTIVE_SLUG}`).expect(200);
     expect(response.body.data.shop).toMatchObject({
@@ -161,13 +205,14 @@ describe("ShopsController (e2e)", () => {
 
   it("creates a pending shop owned by the applicant, with the standard aisles, then rejects the same SIRET", async () => {
     const created = await request(app.getHttpServer()).post("/api/v1/merchant-applications")
-      .set("Authorization", `Bearer ${applicant.accessToken}`).send(applicationBody()).expect(201);
+      .set("Authorization", `Bearer ${applicant.accessToken}`).send(applicationBody({ services: ["transfert-argent"] })).expect(201);
     expect(created.body.data.shopSlug).toBe("e2e-epicerie-test");
 
     const shop = await prisma.client.shop.findUnique({ where: { slug: "e2e-epicerie-test" }, include: { application: true } });
     expect(shop?.status).toBe("PENDING");
     expect(shop?.street).toBe("5 place Jean Jaurès");
     expect(shop?.application?.siret).toBe(APPLICATION_SIRET);
+    expect(shop?.services).toEqual(["transfert-argent"]);
 
     const owner = await prisma.client.shopMember.findFirst({ where: { shopId: shop?.id, userId: applicant.userId } });
     expect(owner?.role).toBe("OWNER");
@@ -186,7 +231,7 @@ describe("ShopsController (e2e)", () => {
     const response = await request(app.getHttpServer())
       .post("/api/v1/merchant-applications")
       .set("Authorization", `Bearer ${applicant.accessToken}`)
-      .send(applicationBody({ siret: "99999999900043" }))
+      .send(applicationBody({ siret: SECOND_SIRET }))
       .expect(201);
     expect(response.body.data.shopSlug).toBe("e2e-epicerie-test-2");
   });
@@ -199,6 +244,39 @@ describe("ShopsController (e2e)", () => {
       .expect(400);
     const fields = response.body.fieldErrors.map((error: { field: string }) => error.field);
     expect(fields).toEqual(expect.arrayContaining(["siret", "postalCode"]));
+  });
+
+  it("rejects a SIRET whose check digit is wrong", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/v1/merchant-applications")
+      .set("Authorization", `Bearer ${applicant.accessToken}`)
+      .send(applicationBody({ siret: "99999999900042" }))
+      .expect(400);
+    expect(response.body.fieldErrors).toEqual([expect.objectContaining({ field: "siret" })]);
+  });
+
+  it("rejects a SIRET unknown to Sirene or closed, and lets one through when Sirene is unreachable", async () => {
+    const send = (siret: string) =>
+      request(app.getHttpServer()).post("/api/v1/merchant-applications").set("Authorization", `Bearer ${applicant.accessToken}`).send(applicationBody({ siret }));
+
+    const unknown = await send(UNKNOWN_SIRET).expect(400);
+    expect(unknown.body.code).toBe("SIRET_NOT_FOUND");
+    expect(unknown.body.fieldErrors).toEqual([expect.objectContaining({ field: "siret" })]);
+    expect((await send(CLOSED_SIRET).expect(400)).body.code).toBe("SIRET_CLOSED");
+    expect(await prisma.client.merchantApplication.count({ where: { siret: { in: [UNKNOWN_SIRET, CLOSED_SIRET] } } })).toBe(0);
+
+    // The team still checks the Kbis before activating the shop.
+    await send(UNREACHABLE_SIRET).expect(201);
+  });
+
+  it("checks a SIRET for the form, signed in only", async () => {
+    await request(app.getHttpServer()).get(`/api/v1/merchant-applications/siret/${APPLICATION_SIRET}`).expect(401);
+    const auth = { Authorization: `Bearer ${applicant.accessToken}` };
+    const active = await request(app.getHttpServer()).get(`/api/v1/merchant-applications/siret/${APPLICATION_SIRET}`).set(auth).expect(200);
+    expect(active.body.data).toEqual({ status: "active", name: "E2E ÉPICERIE", postalCode: "42000", city: "SAINT-ETIENNE" });
+    const closed = await request(app.getHttpServer()).get(`/api/v1/merchant-applications/siret/${CLOSED_SIRET}`).set(auth).expect(200);
+    expect(closed.body.data.status).toBe("closed");
+    await request(app.getHttpServer()).get("/api/v1/merchant-applications/siret/99999999900042").set(auth).expect(400);
   });
 });
 

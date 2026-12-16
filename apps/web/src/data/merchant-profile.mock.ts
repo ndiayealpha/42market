@@ -15,4 +15,5 @@ export const MERCHANT_STORE_PROFILE: MerchantStoreProfile = {
     { src: "/offer-riz-royal-lion.jpg", alt: "Rayon épicerie" },
     { src: "/terroir-senegal-market.jpg", alt: "Fruits et légumes frais" },
   ],
+  services: ["point-relais-colis"],
 };

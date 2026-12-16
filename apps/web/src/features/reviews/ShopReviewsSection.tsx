@@ -13,6 +13,8 @@ import { Stars } from "./Stars";
 export interface ShopReviewsSectionProps {
   slug: string;
   shopName: string;
+  /** In-page anchor ("★ 4,8 (124)" links to it) — the store page renders its mobile and desktop layouts side by side, each with its own. */
+  anchorId?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface ShopReviewsSectionProps {
  * collected an order here, newest first, 5 at a time. Hidden entirely
  * while the shop has none (no empty "0 avis" block).
  */
-export function ShopReviewsSection({ slug, shopName }: ShopReviewsSectionProps) {
+export function ShopReviewsSection({ slug, shopName, anchorId = "avis-clients" }: ShopReviewsSectionProps) {
   const query = useInfiniteQuery({
     queryKey: ["shop-reviews", slug],
     queryFn: ({ pageParam }) => reviewsRepository.getShopReviews(slug, pageParam),
@@ -33,7 +35,7 @@ export function ShopReviewsSection({ slug, shopName }: ShopReviewsSectionProps) 
   const reviews = query.data?.pages.flatMap((page) => page.reviews) ?? [];
 
   return (
-    <section id="avis-clients" aria-label="Avis clients" className="flex scroll-mt-24 flex-col gap-3">
+    <section id={anchorId} aria-label="Avis clients" className="flex scroll-mt-24 flex-col gap-3">
       <SectionHeader title="Avis clients" />
       <p className="flex flex-wrap items-center gap-2 text-sm text-foreground-strong">
         <span className="text-2xl font-extrabold">{formatRating(first.rating)}</span>

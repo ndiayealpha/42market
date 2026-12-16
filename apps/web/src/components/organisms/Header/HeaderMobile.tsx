@@ -60,10 +60,12 @@ export function HeaderMobile({ location, user, onLocationClick }: HeaderMobilePr
       {user ? (
         <Link
           href={routes.main.profile}
-          aria-label={`Mon compte, ${user.name}`}
           className="flex h-11 w-11 shrink-0 items-center justify-center"
         >
-          <Avatar src={user.avatarSrc} name={user.name} size={36} />
+          <span className="sr-only">Mon compte, {user.name}</span>
+          <span aria-hidden className="contents">
+            <Avatar src={user.avatarSrc} name={user.name} size={36} />
+          </span>
         </Link>
       ) : (
         <Link

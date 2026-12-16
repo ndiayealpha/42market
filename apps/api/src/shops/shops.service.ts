@@ -15,7 +15,9 @@ import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { UploadsService } from "../storage/uploads.service.js";
 import { LISTED_SHOP } from "./shop-visibility.js";
+import { toShopServices } from "./shop-services.js";
 import { PlatformRulesService } from "../platform/platform-rules.service.js";
+import { SiretRegistryService } from "./siret-registry.service.js";
 
 /** Saint-Étienne city center — the reference point for `distanceMeters` before the visitor shares a real position (the header's default "42000, Saint-Étienne"). */
 const CITY_CENTER = { lat: 45.4397, lng: 4.3872 };
@@ -44,7 +46,8 @@ export class ShopsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploads: UploadsService,
-    private readonly platformRules: PlatformRulesService
+    private readonly platformRules: PlatformRulesService,
+    private readonly siretRegistry: SiretRegistryService
   ) {}
 
   private get db() {
@@ -60,21 +63,21 @@ export class ShopsService {
   async listActive(): Promise<ShopSummaryDto[]> {
     const shops = await this.db.shop.findMany({ where: LISTED_SHOP, orderBy: { name: "asc" } });
     const ids = shops.map((shop) => shop.id);
-    const [geo, promos, ratings, rules] = await Promise.all([this.getGeo(ids), this.runningPromoCounts(ids), this.reviewStats(ids), this.platformRules.get()]);
+    const [geo, promos, ratings, rules, origins] = await Promise.all([this.getGeo(ids), this.runningPromoCounts(ids), this.reviewStats(ids), this.platformRules.get(), this.productOrigins(ids)]);
     return shops.flatMap((shop) => {
       const point = geo.get(shop.id);
-      return point ? [this.toSummary(shop, point, rules.expressReadyMinutes, promos.get(shop.id) ?? 0, ratings.get(shop.id))] : [];
+      return point ? [this.toSummary(shop, point, rules.expressReadyMinutes, promos.get(shop.id) ?? 0, ratings.get(shop.id), origins.get(shop.id))] : [];
     });
   }
 
   async getActiveBySlug(slug: string): Promise<ShopDetailDto> {
     const shop = await this.findActiveOrThrow(slug);
-    const [geo, promos, ratings, rules] = await Promise.all([this.getGeo([shop.id]), this.runningPromoCounts([shop.id]), this.reviewStats([shop.id]), this.platformRules.get()]);
+    const [geo, promos, ratings, rules, origins] = await Promise.all([this.getGeo([shop.id]), this.runningPromoCounts([shop.id]), this.reviewStats([shop.id]), this.platformRules.get(), this.productOrigins([shop.id])]);
     const point = geo.get(shop.id);
     if (!point) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
 
     return {
-      ...this.toSummary(shop, point, rules.expressReadyMinutes, promos.get(shop.id) ?? 0, ratings.get(shop.id)),
+      ...this.toSummary(shop, point, rules.expressReadyMinutes, promos.get(shop.id) ?? 0, ratings.get(shop.id), origins.get(shop.id)),
       isIndependent: shop.isIndependent,
       phone: shop.phone,
       address: shop.street ? { street: shop.street, postalCode: shop.postalCode, city: shop.city } : null,
@@ -83,8 +86,25 @@ export class ShopsService {
 
   async getCategories(slug: string): Promise<ShopCategoryDto[]> {
     const shop = await this.findActiveOrThrow(slug);
-    const categories = await this.db.shopCategory.findMany({ where: { shopId: shop.id }, orderBy: { position: "asc" } });
+    const [categories, sheets] = await Promise.all([
+      this.db.shopCategory.findMany({ where: { shopId: shop.id }, orderBy: { position: "asc" } }),
+      // Sub-aisles come from the reference sheets of what the shop actually lists — never an empty sub-aisle.
+      this.db.product.findMany({
+        where: { shopId: shop.id, isActive: true, catalogProduct: { subcategory: { not: null } } },
+        select: { categoryId: true, catalogProduct: { select: { subcategory: true } } },
+        distinct: ["categoryId", "catalogProductId"],
+      }),
+    ]);
+    const subcategories = new Map<string, Set<string>>();
+    for (const sheet of sheets) {
+      const subcategory = sheet.catalogProduct?.subcategory;
+      if (!subcategory) continue;
+      const set = subcategories.get(sheet.categoryId) ?? new Set<string>();
+      set.add(subcategory);
+      subcategories.set(sheet.categoryId, set);
+    }
     return categories.map((category) => ({
+      subcategories: [...(subcategories.get(category.id) ?? [])].sort((a, b) => a.localeCompare(b, "fr")),
       slug: category.slug,
       label: category.label,
       hint: category.hint,
@@ -103,6 +123,7 @@ export class ShopsService {
   async apply(userId: string, input: MerchantApplicationRequest): Promise<MerchantApplicationResponse> {
     const existing = await this.db.merchantApplication.findUnique({ where: { siret: input.siret }, select: { id: true } });
     if (existing) throw this.siretConflict();
+    await this.assertOpenEstablishment(input.siret);
 
     if (input.kbisStorageKey) await this.uploads.assertOwnKbis(userId, input.kbisStorageKey);
     const slug = await this.nextFreeSlug(input.storeName);
@@ -119,6 +140,8 @@ export class ShopsService {
             city: input.city,
             // The counter phone customers see (and checkout requires); editable later in Profil épicerie.
             phone: input.phone,
+            // Shown on the listing once open; editable later in Profil épicerie.
+            services: toShopServices(input.services),
             members: { create: { id: createId(), userId, role: "OWNER" } },
             categories: {
               create: STANDARD_AISLES.map((aisle, position) => ({
@@ -155,6 +178,25 @@ export class ShopsService {
       // Two submissions racing past the `findUnique` above.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw this.siretConflict();
       throw error;
+    }
+  }
+
+  /**
+   * Sirene must know the SIRET as an open establishment. When the register
+   * can't be reached the application still goes through: the team checks
+   * the Kbis before activating the shop anyway.
+   */
+  private async assertOpenEstablishment(siret: string): Promise<void> {
+    const check = await this.siretRegistry.check(siret);
+    if (check.status === "not-found") {
+      throw AppError.badRequest("SIRET_NOT_FOUND", "Ce numéro SIRET est introuvable au répertoire Sirene.", [
+        { field: "siret", message: "SIRET introuvable au répertoire Sirene." },
+      ]);
+    }
+    if (check.status === "closed") {
+      throw AppError.badRequest("SIRET_CLOSED", "Cet établissement est fermé au répertoire Sirene.", [
+        { field: "siret", message: "Établissement fermé au répertoire Sirene." },
+      ]);
     }
   }
 
@@ -232,7 +274,39 @@ export class ShopsService {
     return new Map(rows.map((row) => [row.shopId, { rating: Math.round((row._avg.rating ?? 0) * 10) / 10, reviewCount: row._count._all }]));
   }
 
-  private toSummary(shop: Shop, point: GeoRow, expressReadyMinutes: number, runningPromos: number, reviews?: { rating: number; reviewCount: number }): ShopSummaryDto {
+  /**
+   * Per shop, the distinct origins its active products declare ("Côte d'Ivoire"…),
+   * most frequent first — the listing's "Explorer par origine" filter. Free text
+   * typed by the merchant, so only trimmed; empty values are skipped.
+   */
+  private async productOrigins(shopIds: string[]): Promise<Map<string, string[]>> {
+    if (shopIds.length === 0) return new Map();
+    const rows = await this.db.product.groupBy({
+      by: ["shopId", "origin"],
+      where: { shopId: { in: shopIds }, isActive: true, origin: { not: null } },
+      _count: { _all: true },
+    });
+    const counts = new Map<string, Map<string, number>>();
+    for (const row of rows) {
+      const origin = row.origin?.trim();
+      if (!origin) continue;
+      const perShop = counts.get(row.shopId) ?? new Map<string, number>();
+      perShop.set(origin, (perShop.get(origin) ?? 0) + row._count._all);
+      counts.set(row.shopId, perShop);
+    }
+    return new Map(
+      [...counts].map(([shopId, perShop]) => [shopId, [...perShop].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([origin]) => origin)])
+    );
+  }
+
+  private toSummary(
+    shop: Shop,
+    point: GeoRow,
+    expressReadyMinutes: number,
+    runningPromos: number,
+    reviews?: { rating: number; reviewCount: number },
+    origins: string[] = []
+  ): ShopSummaryDto {
     const hours = openingHoursSchema.safeParse(shop.openingHours);
     return {
       slug: shop.slug,
@@ -253,6 +327,8 @@ export class ShopsService {
       // free text no merchant screen edits, so they are no longer published.
       promo: runningPromos > 0 ? { label: `${runningPromos} produit${runningPromos > 1 ? "s" : ""} en promo`, icon: null, tone: "danger" } : null,
       acceptsOrders: shop.ordersPausedAt === null,
+      services: toShopServices(shop.services),
+      origins,
     };
   }
 }

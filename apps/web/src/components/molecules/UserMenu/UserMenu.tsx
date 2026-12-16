@@ -1,9 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { Avatar } from "@/src/components/atoms/Avatar/Avatar";
 import { Divider } from "@/src/components/atoms/Divider/Divider";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { routes } from "@/src/lib/routing/routes";
@@ -21,6 +21,15 @@ export interface UserMenuProps {
  * (Profile / Settings / Log out) — the only place those are reachable
  * from since the header replaced the authenticated app's own nav bar.
  */
+function initialsOf(name: string): string {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
 export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -56,21 +65,31 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 text-left"
+        className="flex items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong"
       >
-        <Avatar src={avatarSrc} name={name} size={36} />
-        <span className="hidden flex-col leading-tight sm:flex">
-          <span className="text-sm font-semibold text-foreground">{name}</span>
-          {tier && <span className="text-xs text-success">{tier}</span>}
+        {/* Figma: a 32px square portrait with a hairline border (initials when there's no photo). */}
+        <span className="sr-only">Menu du compte de {name}</span>
+        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center overflow-hidden border border-mk-line bg-catalog-chip text-[11px] font-bold text-foreground-strong">
+          {avatarSrc ? (
+            // Arbitrary user-provided URL: next/image would need every host declared up front.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarSrc} alt="" className="size-full object-cover" />
+          ) : (
+            initialsOf(name)
+          )}
         </span>
-        <Icon name="chevron-down" size={16} className="text-muted-foreground" />
+        <span aria-hidden className="hidden flex-col xl:flex">
+          <span className="max-w-[150px] truncate text-xs leading-4 font-semibold text-mk-ink">{name}</span>
+          {tier && <span className="text-[10px] leading-[12.5px] text-ink-muted">{tier}</span>}
+        </span>
+        <Image src="/figma/home/header-chevron-down.svg" alt="" width={14} height={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
         <div
           role="menu"
           aria-label="Menu du compte"
-          className="absolute right-0 top-full z-20 mt-2 w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
+          className="absolute right-0 top-full z-20 mt-2 w-52 border border-mk-line bg-surface p-1 shadow-lg"
         >
           <Link
             href={routes.main.profile}

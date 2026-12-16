@@ -8,16 +8,18 @@ import {
   routes,
 } from "@/src/lib/routing/routes";
 import { getSession } from "@/src/features/auth/server";
+import { buildSessionCookie, SESSION_COOKIE } from "@/src/features/auth/api/session";
 import {
   ACCESS_TOKEN_COOKIE,
   cookieOptions,
   isAccessTokenUsable,
   mintTokens,
+  type MintResult,
   PAGE_REFRESH_MARGIN_SECONDS,
   REFRESH_TOKEN_COOKIE,
   refreshTokenCookieOptions,
-  type MintedTokens,
 } from "@/src/lib/backend/backend-tokens";
+import type { SessionUser } from "@/src/features/auth/types/session.types";
 import { clientIpHeaderFrom } from "@/src/lib/backend/client-ip-header";
 import { isReachableWhileRestricted, isSiteRestricted } from "@/src/features/site-access/site-access.server";
 
@@ -27,24 +29,45 @@ import { isReachableWhileRestricted, isSiteRestricted } from "@/src/features/sit
  * the API (order page, checkout, merchant layout…) can't set cookies, so
  * it must find a fresh token already there: the new values go both on the
  * request (what this render reads) and on the response (what the browser
- * keeps). `null` when nothing needed renewing or the refresh failed.
+ * keeps). `null` when nothing needed renewing or the backend didn't answer;
+ * `"rejected"` when the API refused the session (the browser is then signed out).
  */
-async function renewBackendTokens(request: NextRequest): Promise<MintedTokens | null> {
+async function renewBackendTokens(request: NextRequest): Promise<MintResult> {
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
-  if (!refreshToken) return null;
+  // Only called for a signed-in account cookie: without its refresh token it can't act for anyone.
+  if (!refreshToken) {
+    request.cookies.delete(SESSION_COOKIE);
+    return "rejected";
+  }
   if (isAccessTokenUsable(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value, PAGE_REFRESH_MARGIN_SECONDS)) return null;
 
   const minted = await mintTokens(refreshToken, clientIpHeaderFrom(request.headers.get("x-forwarded-for")));
+  if (minted === "rejected") {
+    // This render must not see the dead session either.
+    for (const name of [ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, SESSION_COOKIE]) request.cookies.delete(name);
+    return "rejected";
+  }
   if (!minted) return null;
   request.cookies.set(REFRESH_TOKEN_COOKIE, minted.refreshToken);
   request.cookies.set(ACCESS_TOKEN_COOKIE, minted.accessToken);
   return minted;
 }
 
-function withTokens(response: NextResponse, tokens: MintedTokens | null): NextResponse {
-  if (tokens) {
+/**
+ * Applies a renewal to the response: new tokens — plus the account cookie
+ * pushed 30 more days ahead (sliding: an active customer never gets signed
+ * out) — or, for a refused session, all three cookies cleared.
+ */
+function withTokens(response: NextResponse, tokens: MintResult, user: SessionUser | null): NextResponse {
+  if (tokens === "rejected") {
+    for (const name of [ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, SESSION_COOKIE]) response.cookies.delete(name);
+  } else if (tokens) {
     response.cookies.set(REFRESH_TOKEN_COOKIE, tokens.refreshToken, refreshTokenCookieOptions());
     response.cookies.set(ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieOptions(tokens.expiresIn));
+    if (user) {
+      const session = buildSessionCookie(user);
+      response.cookies.set(session.name, session.value, session.options);
+    }
   }
   return response;
 }
@@ -64,34 +87,42 @@ export default async function proxy(request: NextRequest) {
   // session is still alive gets through — a withdrawn admin's sessions are
   // revoked, so the refresh fails and the stale cookie role isn't enough.
   // apps/api still checks the role itself on every admin call.
-  let renewed: MintedTokens | null = null;
+  let renewed: MintResult = null;
   if (!isReachableWhileRestricted(pathname) && (await isSiteRestricted())) {
     renewed = user?.role === "admin" ? await renewBackendTokens(request) : null;
     const adminAlive = user?.role === "admin" && isAccessTokenUsable(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value, 0);
     if (!adminAlive) {
       if (isApiRoute) {
-        return NextResponse.json({ success: false, code: "SITE_RESTRICTED", message: "Le site est momentanément en accès restreint." }, { status: 403 });
+        return withTokens(
+          NextResponse.json({ success: false, code: "SITE_RESTRICTED", message: "Le site est momentanément en accès restreint." }, { status: 403 }),
+          renewed,
+          null
+        );
       }
       const gate = new URL(routes.restrictedAccess, request.url);
       if (pathname !== "/") gate.searchParams.set("callbackUrl", `${pathname}${search}`);
-      return NextResponse.redirect(gate);
+      return withTokens(NextResponse.redirect(gate), renewed, null);
     }
   }
 
   // The app/api/* route handlers manage their own tokens (only the restricted-access check above may have renewed them).
-  if (isApiRoute) return withTokens(NextResponse.next({ request: { headers: request.headers } }), renewed);
+  if (isApiRoute) return withTokens(NextResponse.next({ request: { headers: request.headers } }), renewed, user);
 
-  if (isProtectedRoute(pathname) && !user) {
-    const callbackUrl = `${pathname}${search}`;
-    return NextResponse.redirect(new URL(buildLoginUrl(callbackUrl), request.url));
-  }
-
-  if (isPublicRoute(pathname) && pathname !== "/" && user) {
-    return NextResponse.redirect(new URL(resolveCallbackUrl(null), request.url));
-  }
-
+  // Pages: renew first, so a session the API refused counts as signed out
+  // below — a protected page then asks for a new sign-in and comes back.
   const tokens = renewed ?? (user ? await renewBackendTokens(request) : null);
-  return withTokens(NextResponse.next({ request: { headers: request.headers } }), tokens);
+  const signedIn = tokens === "rejected" ? null : user;
+
+  if (isProtectedRoute(pathname) && !signedIn) {
+    const callbackUrl = `${pathname}${search}`;
+    return withTokens(NextResponse.redirect(new URL(buildLoginUrl(callbackUrl), request.url)), tokens, null);
+  }
+
+  if (isPublicRoute(pathname) && pathname !== "/" && signedIn) {
+    return withTokens(NextResponse.redirect(new URL(resolveCallbackUrl(null), request.url)), tokens, signedIn);
+  }
+
+  return withTokens(NextResponse.next({ request: { headers: request.headers } }), tokens, signedIn);
 }
 
 export const config = {

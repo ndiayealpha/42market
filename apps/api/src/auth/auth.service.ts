@@ -172,21 +172,39 @@ export class AuthService {
     // permanently locked out. Scoped to `ROTATED` only — a token revoked by
     // logout/logout-all/password-reset must never become refreshable again,
     // grace period or not (see `SessionRevokedReason`'s own doc comment).
-    const isRotationGrace =
-      session.revokedAt &&
-      session.revokedReason === "ROTATED" &&
-      Date.now() - session.revokedAt.getTime() <= REFRESH_GRACE_PERIOD_MS;
+    const now = Date.now();
+    const rotatedAt = session.revokedReason === "ROTATED" ? session.revokedAt : null;
+    const isRotationGrace = rotatedAt !== null && now - rotatedAt.getTime() <= REFRESH_GRACE_PERIOD_MS;
 
+    // Lost response, found out later: the client still holds a rotated token
+    // because the rotation's answer never reached it — so it never used that
+    // token's successor. A successor still live (never rotated itself) proves
+    // exactly that; the session carries on instead of dying. A successor
+    // already used means two holders of the same session: refused (replay).
+    let supersededSuccessorId: string | null = null;
     if (session.revokedAt && !isRotationGrace) {
-      throw AppError.unauthorized("SESSION_INVALID", "Session invalide ou expirée.");
+      const successor = rotatedAt && session.replacedById ? await this.db.session.findUnique({ where: { id: session.replacedById } }) : null;
+      if (!successor || successor.revokedAt || successor.expiresAt < new Date(now)) {
+        throw AppError.unauthorized("SESSION_INVALID", "Session invalide ou expirée.");
+      }
+      supersededSuccessorId = successor.id;
     }
 
-    // Rotation: the used row is revoked, never reused — a replayed refresh
-    // token outside the grace period above is rejected on its next use.
-    if (!session.revokedAt) {
-      await this.db.session.update({ where: { id: session.id }, data: { revokedAt: new Date(), revokedReason: "ROTATED" } });
-    }
-    const nextRefreshToken = await this.issueSession(session.userId, session.userAgent ?? undefined);
+    // Rotation: the used row is revoked and points at its replacement — a
+    // replayed refresh token is only ever accepted under the two rules above.
+    const { token: nextRefreshToken, hash } = this.tokens.generateOpaqueToken();
+    const nextId = createId();
+    const rotated = { revokedAt: new Date(now), revokedReason: "ROTATED" as const, replacedById: nextId };
+    await this.db.$transaction([
+      this.db.session.create({
+        data: { id: nextId, userId: session.userId, tokenHash: hash, expiresAt: new Date(now + REFRESH_TOKEN_TTL_MS), userAgent: session.userAgent },
+      }),
+      session.revokedAt
+        ? this.db.session.update({ where: { id: session.id }, data: { replacedById: nextId } })
+        : this.db.session.update({ where: { id: session.id }, data: rotated }),
+      // Never delivered (that is the premise): no successor link, so presenting it later is a plain refusal.
+      ...(supersededSuccessorId ? [this.db.session.update({ where: { id: supersededSuccessorId }, data: { ...rotated, replacedById: null } })] : []),
+    ]);
 
     const { token: accessToken, expiresIn } = this.tokens.signAccessToken({
       sub: session.user.id,

@@ -16,13 +16,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/** No address is collected in the footer: the Gazette is a profile preference, so the CTA links there (desktop and mobile copies). */
-export const Gazette: Story = {
+/** Desktop: the newsletter form (double opt-in, nothing counts before the e-mailed link). Mobile keeps the Gazette link to the profile preference. */
+export const Newsletter: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const links = canvas.getAllByRole("link", { name: /Activer la Gazette/ });
-    await expect(links[0]).toHaveAttribute("href", "/main/profile/modifier");
-    await expect(canvas.queryByPlaceholderText("Votre adresse email...")).toBeNull();
+    await expect(canvas.getByPlaceholderText("Votre adresse email...")).toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "S'inscrire ›" })).toBeInTheDocument();
+    await expect(canvas.getByRole("link", { name: /Activer la Gazette/ })).toHaveAttribute("href", "/main/profile/modifier");
   },
 };
 

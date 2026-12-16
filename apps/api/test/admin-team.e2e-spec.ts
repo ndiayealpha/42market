@@ -14,6 +14,7 @@ import { type GeocodedPoint, GeocodingService } from "../src/admin/geocoding.ser
 import { AppModule } from "../src/app.module.js";
 import { MailerService } from "../src/auth/mailer.service.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
+import { SiretRegistryService } from "../src/shops/siret-registry.service.js";
 import { registerAndLogin, type SentEmail } from "./helpers/auth-test-helper.js";
 import { deleteTestShop, deleteTestUsers } from "./helpers/shop-fixture.js";
 
@@ -21,8 +22,9 @@ import { deleteTestShop, deleteTestUsers } from "./helpers/shop-fixture.js";
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
 const PDF = Buffer.from("%PDF-1.4\n% test\n");
 
-const SIRET = "99999999900011";
-const SIRET_2 = "99999999900029";
+// Valid check digits (Luhn); the register is faked below.
+const SIRET = "99999999900017";
+const SIRET_2 = "99999999900025";
 
 function expectContract(schema: z.ZodType, data: unknown): void {
   const result = schema.safeParse(data);
@@ -95,6 +97,8 @@ describe("Admin, uploads & team (e2e)", () => {
       .useValue(mailerMock)
       .overrideProvider(GeocodingService)
       .useValue({ geocode })
+      .overrideProvider(SiretRegistryService)
+      .useValue({ check: async () => ({ status: "active", name: "E2E", postalCode: null, city: null }) })
       .compile();
     app = moduleFixture.createNestApplication();
     await app.init();

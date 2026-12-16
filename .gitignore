@@ -61,3 +61,6 @@ storybook-static
 
 # Production backups (docker-compose.prod.yml service "backup")
 /backups/
+
+# IP geolocation database (scripts/update-geoip.sh)
+/data/

@@ -78,3 +78,35 @@ export const LEGAL_LINKS: LegalLink[] = [
   { label: "CGV & Rétractation", href: routes.main.termsOfSale },
   { label: "Gestion des Cookies", href: routes.main.cookiePolicy },
 ];
+
+// ── Desktop footer (Figma "Nouveau Footer") ─────────────────────────────────
+
+/** Brand blurb + address, one paragraph as in the mockup. */
+export const FOOTER_DESKTOP_BLURB = `Marketplace dédiée aux épiceries exotiques indépendantes et produits du monde. ${FOOTER_BRAND.address}.`;
+
+export const FOOTER_DESKTOP_COLUMNS: Array<{ title: string; links: Array<{ label: string; href: string; emphasis?: boolean }> }> = [
+  {
+    title: "Découvrir",
+    links: [
+      { label: "À propos de 42 markets", href: routes.main.about },
+      { label: "Comment ça marche", href: routes.main.howItWorks },
+      { label: "Nouveautés & Bons plans", href: routes.main.bonsPlans },
+    ],
+  },
+  {
+    title: "Commerçants & Aide",
+    links: [
+      { label: "Ouvrir une boutique", href: routes.main.merchantOnboarding, emphasis: true },
+      { label: "FAQ clients & Charte qualité", href: routes.main.faq },
+      { label: "Contactez-nous", href: routes.main.contact },
+    ],
+  },
+];
+
+/** The copyright bar's short labels (same pages as `LEGAL_LINKS`). */
+export const FOOTER_DESKTOP_LEGAL_LINKS: LegalLink[] = [
+  { label: "Mentions Légales", href: routes.main.legalNotice },
+  { label: "Confidentialité", href: routes.main.privacyPolicy },
+  { label: "CGV", href: routes.main.termsOfSale },
+  { label: "Cookies", href: routes.main.cookiePolicy },
+];

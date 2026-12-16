@@ -1,33 +1,20 @@
-import { LegalCard } from "@/src/components/molecules/LegalCard/LegalCard";
-
-import { DISCOVER_LINKS, FOOTER_BRAND, LEGAL_LINKS, MERCHANT_LINKS, SUPPORT_LINKS } from "./Footer.constants";
-import { FooterBottom } from "./FooterBottom";
-import { FooterCommunity } from "./FooterCommunity";
-import { FooterMain } from "./FooterMain";
+import { FooterDesktop } from "./FooterDesktop";
 import { FooterMobile } from "./FooterMobile";
-import { FooterTrustBar } from "./FooterTrustBar";
 
 export interface FooterProps {
   year?: number;
 }
 
 /**
- * Site-wide footer. Desktop's existing regions (trust bar, columns,
- * community, bottom bar) render unchanged above `md`; `FooterMobile`
- * takes over below it, built from the exact same constants so nothing
- * is duplicated — only how it's laid out differs.
+ * Site-wide footer. Above `md`, the compact Figma footer (`FooterDesktop`);
+ * below it, `FooterMobile`, built from the same constants — only the layout
+ * differs.
  */
 export function Footer({ year = new Date().getFullYear() }: FooterProps) {
   return (
-    <footer className="bg-surface">
+    <footer>
       <div className="hidden md:block">
-        <FooterTrustBar />
-        <FooterMain brand={FOOTER_BRAND} linkGroups={[DISCOVER_LINKS, SUPPORT_LINKS, MERCHANT_LINKS]} />
-        <FooterCommunity />
-        <div className="mx-auto max-w-6xl px-4 pb-10 sm:px-6">
-          <LegalCard />
-        </div>
-        <FooterBottom year={year} legalLinks={LEGAL_LINKS} />
+        <FooterDesktop year={year} />
       </div>
       <div className="md:hidden">
         <FooterMobile year={year} />

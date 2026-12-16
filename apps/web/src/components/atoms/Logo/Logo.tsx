@@ -16,7 +16,7 @@ export function Logo({ href = routes.main.home, className = "", variant = "horiz
     return (
       <Link
         href={href}
-        aria-label="42 Markets, retour à l'accueil"
+        aria-label="42markets, retour à l'accueil"
         className={`inline-flex flex-col items-center gap-0.5 text-foreground-strong ${className}`}
       >
         <Image src="/logo-mark.svg" alt="" width={36} height={33} priority className="h-7 w-auto" />

@@ -43,8 +43,28 @@ export const productsQuerySchema = z.object({
   sort: productSortSchema.default("populaires"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(24),
-  /** "promo" → running promotions only, "low-stock" → the limited-stock rail. */
-  filter: z.enum(["promo", "low-stock"]).optional(),
+  /** "promo" → running promotions only, "low-stock" → the limited-stock rail, "new" → listed within the last 14 days, "best" → sold at least once (by units sold). */
+  filter: z.enum(["promo", "low-stock", "new", "best"]).optional(),
+  /** With `filter=promo`: "flash" → ends within 24h, "anti-gaspi" → best-before within 3 days. */
+  promoKind: z.enum(["flash", "anti-gaspi"]).optional(),
+  /** Text search within the shop (name, description). */
+  q: z.string().trim().max(80).optional(),
+  /** Sub-aisle — the reference sheet's `subcategory`, only meaningful with `rayon`. */
+  sous: z.string().trim().max(80).optional(),
+  /** "true" → products in stock only. */
+  inStock: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
+  /** Euros, inclusive lower bound. */
+  minPrice: z.coerce.number().min(0).optional(),
+  /** Euros, exclusive upper bound. */
+  maxPrice: z.coerce.number().min(0).optional(),
+  /** Comma-separated origins ("Sénégal,Côte d'Ivoire") — max 20. */
+  origins: z
+    .string()
+    .optional()
+    .transform((value) => (value ? value.split(",").map((origin) => origin.trim()).filter(Boolean).slice(0, 20) : undefined)),
 });
 export type ProductsQuery = z.infer<typeof productsQuerySchema>;
 
@@ -53,6 +73,8 @@ export const productsPageSchema = z.object({
   page: z.number().int(),
   pageSize: z.number().int(),
   totalCount: z.number().int(),
+  /** Distinct origins of the shop's listed products in this aisle (ignoring the other filters) — the filter rail's choices. */
+  origins: z.array(z.string()).optional(),
 });
 export type ProductsPageDto = z.infer<typeof productsPageSchema>;
 

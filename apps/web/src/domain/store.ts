@@ -1,3 +1,5 @@
+import type { MerchantServiceDto } from "@42markets/contracts";
+
 import type { Coordinates } from "./geolocation";
 
 export type BadgeTone = "pink" | "gold" | "cream" | "orange" | "wine" | "danger" | "success";
@@ -28,7 +30,22 @@ export interface Store {
   neighborhood: string;
   /** The real commune this épicerie operates in — every current store is "Saint-Étienne"; lets `filterStoresByCity` honestly empty the list when the header's city picker is set to another real commune with no store data yet, instead of silently ignoring the pick. */
   city: string;
+  /** False while the shop paused new orders (Click & Collect unavailable). Absent = takes orders. */
+  acceptsOrders?: boolean;
+  /** In-store services the shop declared. */
+  services?: MerchantServiceDto[];
+  /** Origins of its products on sale, most frequent first. */
+  origins?: string[];
 }
+
+/** Short labels for the store card tags and the home filters (Figma wording). */
+export const STORE_SERVICE_SHORT_LABELS: Record<MerchantServiceDto, string> = {
+  "point-relais-colis": "Relais Colis",
+  "transfert-argent": "Transfert d'argent",
+  "envoi-colis": "Envoi de colis",
+  "boucherie-halal": "Boucherie halal",
+  cosmetiques: "Cosmétiques",
+};
 
 /** "Ouvert" / "Fermé (Ouvre à {opensAt})" / "Fermé". */
 export function getStatusLabel(status: StoreStatus): string {

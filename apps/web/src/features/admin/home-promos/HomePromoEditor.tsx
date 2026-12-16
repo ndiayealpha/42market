@@ -23,7 +23,8 @@ import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
 import { PromoCard } from "@/src/components/organisms/PromoCard/PromoCard";
 import { PROMO_THEMES } from "@/src/components/organisms/PromoCard/PromoCard.themes";
-import { type DealFigures, toPromoSectionItem } from "@/src/domain/home-promos";
+import { type DealFigures, toHomePromoTile, toPromoSectionItem } from "@/src/domain/home-promos";
+import { HomePromoTile } from "@/src/features/home/HomePromoTile";
 import { adminApi } from "@/src/lib/backend/admin-api";
 import { useToast } from "@/src/providers/toast-provider";
 
@@ -162,10 +163,17 @@ export function HomePromoEditor({
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${VISIBILITY_LABELS[promo.visibility].className}`}>{VISIBILITY_LABELS[promo.visibility].label}</span>
       </div>
 
-      {/* Live preview: the very card the home page renders. */}
-      <div className="overflow-x-auto rounded-2xl bg-background p-4" aria-label="Aperçu en direct">
-        <div className="min-h-[230px] w-max max-w-full md:max-w-none">
-          <PromoCard {...preview} href={undefined} />
+      {/* Live preview: the very cards the home page renders (computer tile ≥1024px, mobile card below). */}
+      <div className="flex flex-col gap-4 overflow-x-auto rounded-2xl bg-mk-page p-4" aria-label="Aperçu en direct">
+        <div>
+          <p className="mb-2 text-xs font-semibold text-muted-foreground">Ordinateur</p>
+          <HomePromoTile item={toHomePromoTile(promo.id, content, figures)} preview />
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-semibold text-muted-foreground">Mobile et tablette</p>
+          <div className="min-h-[230px] w-max max-w-full md:max-w-none">
+            <PromoCard {...preview} href={undefined} />
+          </div>
         </div>
         {content.liveFigures && (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -190,6 +198,9 @@ export function HomePromoEditor({
             </select>
           </Field>
         )}
+        <Field label="Surtitre (petites capitales, ordinateur uniquement)" htmlFor={`${id}-eyebrow`} error={errors.eyebrow}>
+          <input id={`${id}-eyebrow`} className={INPUT} value={content.eyebrow ?? ""} maxLength={60} onChange={(event) => set("eyebrow", event.target.value || null)} />
+        </Field>
         <Field label="Titre" htmlFor={`${id}-title`} error={errors.title} hint={content.liveFigures ? "Remplacé par « Jusqu'à -X % » quand des promotions sont en cours." : undefined}>
           <input id={`${id}-title`} className={INPUT} value={content.title} maxLength={80} onChange={(event) => set("title", event.target.value)} />
         </Field>

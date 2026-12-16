@@ -9,6 +9,8 @@ export interface FormFieldProps extends InputProps {
   labelSuffix?: ReactNode;
   /** Extra classes merged onto the label element. */
   labelClassName?: string;
+  /** Shown in the message slot when there is no error, e.g. a lookup's result. */
+  hint?: ReactNode;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface FormFieldProps extends InputProps {
  * so it works as a direct target of React Hook Form's `register()`.
  */
 export const FormField = forwardRef<HTMLInputElement, FormFieldProps>(function FormField(
-  { label, error, labelSuffix, labelClassName = "", id, ...inputProps },
+  { label, error, labelSuffix, labelClassName = "", hint, id, ...inputProps },
   ref
 ) {
   const generatedId = useId();
@@ -39,12 +41,12 @@ export const FormField = forwardRef<HTMLInputElement, FormFieldProps>(function F
         ref={ref}
         id={inputId}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={error || hint ? errorId : undefined}
         {...inputProps}
       />
       {/* Fixed-height slot (16px) so an error appearing/disappearing never shifts layout or triggers scroll. */}
-      <p id={errorId} role={error ? "alert" : undefined} className="h-4 truncate text-xs leading-4 text-danger">
-        {error}
+      <p id={errorId} role={error ? "alert" : undefined} className={`h-4 truncate text-xs leading-4 ${error ? "text-danger" : "text-ink-muted"}`}>
+        {error || hint}
       </p>
     </div>
   );

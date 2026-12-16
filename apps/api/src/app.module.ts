@@ -25,6 +25,7 @@ import { CatalogModule } from "./catalog/catalog.module.js";
 import { MerchantModule } from "./merchant/merchant.module.js";
 import { ContactModule } from "./contact/contact.module.js";
 import { WaitlistModule } from "./waitlist/waitlist.module.js";
+import { NewsletterModule } from "./newsletter/newsletter.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
 import { PushModule } from "./push/push.module.js";
 import { RecipesModule } from "./recipes/recipes.module.js";
@@ -53,6 +54,7 @@ import { PlatformModule } from "./platform/platform.module.js";
     MerchantModule,
     ContactModule,
     WaitlistModule,
+    NewsletterModule,
     HomePromosModule,
     PlatformModule,
     PaymentsModule,

@@ -24,6 +24,8 @@ export interface Category {
   variant: "default" | "deals";
   href: string;
   image: Media;
+  /** Sub-aisles of what the shop actually lists here (reference sheets' `subcategory`), A→Z. */
+  subcategories?: string[];
 }
 
 export interface Price {

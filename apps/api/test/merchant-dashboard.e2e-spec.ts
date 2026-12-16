@@ -132,6 +132,14 @@ describe("Merchant dashboard & profile (e2e)", () => {
       await request(app.getHttpServer()).patch(`${base()}/profile`).set(auth(owner)).send({ phone: "abc" }).expect(400);
     });
 
+    it("saves the in-store services shown on the listing, and refuses an unknown one", async () => {
+      const response = await request(app.getHttpServer()).patch(`${base()}/profile`).set(auth(owner)).send({ services: ["envoi-colis", "transfert-argent"] }).expect(200);
+      expect(response.body.data.services).toEqual(["transfert-argent", "envoi-colis"]);
+      await request(app.getHttpServer()).patch(`${base()}/profile`).set(auth(owner)).send({ services: ["livraison-drone"] }).expect(400);
+      const cleared = await request(app.getHttpServer()).patch(`${base()}/profile`).set(auth(owner)).send({ services: [] }).expect(200);
+      expect(cleared.body.data.services).toEqual([]);
+    });
+
     it("clears the phone with null, and stays owner/manager only", async () => {
       const response = await request(app.getHttpServer()).patch(`${base()}/profile`).set(auth(owner)).send({ phone: null }).expect(200);
       expect(response.body.data.phone).toBeNull();

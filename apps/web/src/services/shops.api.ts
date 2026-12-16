@@ -33,6 +33,9 @@ export function toStore(shop: ShopSummaryDto, now: Date): Store {
     promo: shop.promo ? { label: shop.promo.label, icon: shop.promo.icon ?? undefined, tone: shop.promo.tone } : undefined,
     neighborhood: shop.neighborhood ?? "",
     city: shop.city,
+    acceptsOrders: shop.acceptsOrders,
+    services: shop.services,
+    origins: shop.origins,
   };
 }
 
@@ -48,6 +51,7 @@ export function toStoreDetail(shop: ShopDetailDto): StoreDetail {
     openingHours: shop.openingHours,
     image: shop.image.url ? { src: shop.image.url, alt: shop.name, fit: shop.image.fit } : { alt: shop.name, fit: "contain" },
     acceptsOrders: shop.acceptsOrders,
+    pickupMinutes: shop.pickupMinutes,
   };
 }
 
@@ -60,6 +64,7 @@ export function toCategory(shopSlug: string, category: ShopCategoryDto): Categor
     variant: category.variant,
     href: category.variant === "deals" ? routes.main.epicerieBonsPlans(shopSlug) : routes.main.epicerieRayon(shopSlug, category.slug),
     image: { src: category.imageUrl ?? undefined, alt: category.label },
+    subcategories: category.subcategories ?? [],
   };
 }
 
@@ -103,6 +108,8 @@ export function toCatalogProduct(dto: ProductDto): Product {
     image: { src: dto.imageUrl ?? undefined, alt: dto.name },
     tag: dto.tag ?? undefined,
     isOutOfStock: dto.isOutOfStock,
+    isNew: dto.isNew,
+    origin: dto.origin ?? undefined,
     aisleSlug: dto.aisleSlug,
     storeSlug: dto.storeSlug,
     storeName: dto.storeName,

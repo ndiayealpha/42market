@@ -2,21 +2,32 @@ import { NextResponse } from "next/server";
 
 import {
   clearAccessTokenCookie,
+  clearRefreshTokenCookie,
   getAccessTokenCookie,
   getRefreshTokenCookie,
   setAccessTokenCookie,
   setRefreshTokenCookie,
 } from "@/src/features/auth/api/backend-session";
+import { deleteSession, getSession } from "@/src/features/auth/api/session";
 import { CALL_SAFETY_MARGIN_SECONDS, isAccessTokenUsable, mintTokens } from "@/src/lib/backend/backend-tokens";
+import { SESSION_EXPIRED_HEADER } from "@/src/lib/backend/session-expired";
 import { clientIpHeaders } from "@/src/lib/backend/client-ip";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
 
-async function mintAccessToken(): Promise<string | null> {
+/** The backend session is over: sign the browser out entirely, so the page stops showing an account it can no longer act for. */
+async function signOut(): Promise<"rejected"> {
+  await Promise.all([clearAccessTokenCookie(), clearRefreshTokenCookie(), deleteSession()]).catch(() => {});
+  return "rejected";
+}
+
+async function mintAccessToken(): Promise<string | "rejected" | null> {
   const refreshToken = await getRefreshTokenCookie();
-  if (!refreshToken) return null;
+  // An account cookie with no refresh token behind it is a session that's already gone.
+  if (!refreshToken) return (await getSession()) ? signOut() : null;
 
   const minted = await mintTokens(refreshToken, await clientIpHeaders());
+  if (minted === "rejected") return signOut();
   if (!minted) {
     await clearAccessTokenCookie().catch(() => {});
     return null;
@@ -47,13 +58,16 @@ async function mintAccessToken(): Promise<string | null> {
  * refreshes when the cached token is missing or actually close to expiry.
  *
  * Returns `null` when there is no session at all (caller should respond
- * 401) — never throws for that expected case.
+ * 401) — never throws for that expected case. A session the API refused
+ * comes back as a 401 marked with `SESSION_EXPIRED_HEADER` (cookies
+ * already cleared), so the browser asks for a new sign-in.
  */
 export async function callBackend(path: string, init?: RequestInit): Promise<Response | null> {
-  let accessToken = await getAccessTokenCookie();
+  let accessToken: string | "rejected" | null = await getAccessTokenCookie();
   if (!isAccessTokenUsable(accessToken, CALL_SAFETY_MARGIN_SECONDS)) {
     accessToken = await mintAccessToken();
   }
+  if (accessToken === "rejected") return sessionExpiredResponse();
   if (!accessToken) return null;
 
   return fetch(`${BACKEND_URL}${path}`, {
@@ -74,5 +88,13 @@ export async function proxyBackend(path: string, init?: RequestInit): Promise<Ne
     return NextResponse.json({ success: false, message: "Authentification requise.", code: "UNAUTHENTICATED" }, { status: 401 });
   }
   const json: unknown = await response.json().catch(() => ({ success: false, message: "Réponse invalide.", code: "INVALID_RESPONSE" }));
-  return NextResponse.json(json, { status: response.status });
+  const expired = response.headers.get(SESSION_EXPIRED_HEADER);
+  return NextResponse.json(json, { status: response.status, headers: expired ? { [SESSION_EXPIRED_HEADER]: expired } : undefined });
+}
+
+function sessionExpiredResponse(): Response {
+  return Response.json(
+    { success: false, message: "Votre session a expiré : reconnectez-vous.", code: "SESSION_EXPIRED" },
+    { status: 401, headers: { [SESSION_EXPIRED_HEADER]: "1" } }
+  );
 }

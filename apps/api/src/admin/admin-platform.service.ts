@@ -33,6 +33,7 @@ import {
   nextCursorOf,
   type OrderIncident,
   type PlatformRules,
+  type UpdateAdminShopServicesRequest,
   type UpdateAdminShopStatusRequest,
 } from "@42markets/contracts";
 import { Injectable, Logger } from "@nestjs/common";
@@ -48,6 +49,7 @@ import { pushConfigFromEnv } from "../push/push-sender.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
 import { PlatformRulesService } from "../platform/platform-rules.service.js";
 import { SiteAccessService } from "../platform/site-access.service.js";
+import { toShopServices } from "../shops/shop-services.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OVERVIEW_DAYS = 30;
@@ -357,6 +359,7 @@ export class AdminPlatformService {
         stripeAccountStatus: row.stripeAccountStatus,
         revenue30d: round2(stats.get(row.id)?.revenue ?? 0),
         orders30d: stats.get(row.id)?.orders ?? 0,
+        services: toShopServices(row.services),
         createdAtIso: row.createdAt.toISOString(),
       };
     });
@@ -412,6 +415,15 @@ export class AdminPlatformService {
     }
 
     const updated = await this.db.shop.findUniqueOrThrow({ where: { id: shopId }, include: SHOP_ROW_INCLUDE });
+    return (await this.toShopRows([updated], new Date()))[0]!;
+  }
+
+  /** The team corrects the services a shop shows on the listing (the shop edits them too, in Profil épicerie). */
+  async setShopServices(adminId: string, shopId: string, input: UpdateAdminShopServicesRequest): Promise<AdminShopRow> {
+    const exists = await this.db.shop.findUnique({ where: { id: shopId }, select: { id: true } });
+    if (!exists) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
+    const updated = await this.db.shop.update({ where: { id: shopId }, data: { services: toShopServices(input.services) }, include: SHOP_ROW_INCLUDE });
+    this.logger.log(`Admin ${adminId} set shop ${shopId} services to [${updated.services.join(", ")}]`);
     return (await this.toShopRows([updated], new Date()))[0]!;
   }
 

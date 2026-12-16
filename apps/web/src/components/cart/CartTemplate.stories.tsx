@@ -43,6 +43,9 @@ const meta = {
   args: {
     onUpdateQuantity: fn(),
     onRemoveLine: fn(),
+    onClear: fn(),
+    onUndoRemove: fn(),
+    onDismissRemoved: fn(),
   },
 } satisfies Meta<typeof CartTemplate>;
 
@@ -52,8 +55,19 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     storeName: "LoirIvoire",
+    store: { slug: "loirivoire", pickupMinutes: 15, address: { street: "32 rue des docteurs Charcot", city: "Saint-Étienne" } },
     lines: LINES,
   },
+};
+
+/** Just after a removal: "Annuler" is offered for a few seconds. */
+export const LineRemoved: Story = {
+  args: { ...Default.args, lines: LINES.slice(0, 2), removedLine: LINES[2] },
+};
+
+/** The shop paused new orders: the cart is kept, checkout is greyed out. */
+export const OrdersPaused: Story = {
+  args: { ...Default.args, store: { slug: "loirivoire", acceptsOrders: false } },
 };
 
 export const Empty: Story = {

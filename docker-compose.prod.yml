@@ -28,6 +28,8 @@ x-backend-env: &backend-env
   TRUST_PROXY: uniquelocal
   STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
   STORAGE_LOCAL_DIR: /data/uploads
+  # First-visit town guess (scripts/update-geoip.sh, monthly). Missing file: the site opens on Saint-Étienne.
+  GEOIP_DB_PATH: /data/geoip/dbip-city-lite.mmdb
 
 services:
   caddy:
@@ -90,6 +92,7 @@ services:
     environment: *backend-env
     volumes:
       - uploads:/data/uploads
+      - ./data/geoip:/data/geoip:ro
     healthcheck:
       # 200 only when Postgres and Redis both answer (503 otherwise).
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:4000/health"]

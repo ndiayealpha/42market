@@ -69,6 +69,8 @@ const optionalText = (max: number) =>
 export const homePromoContentSchema = z.object({
   badgeLabel: z.string().trim().min(1, "Badge requis.").max(40),
   badgeIcon: z.enum(HOME_PROMO_BADGE_ICONS).nullable(),
+  /** Small capitals line above the title. Absent in content saved before it existed. */
+  eyebrow: optionalText(60).default(null),
   title: z.string().trim().min(1, "Titre requis.").max(80),
   /** Big line under the title ("-30 %"). */
   highlight: optionalText(20),
@@ -99,7 +101,7 @@ export interface HomePromoTemplateDefinition {
   defaults: HomePromoContent;
 }
 
-const COMMON_FIELDS = ["badgeLabel", "title", "description", "tag", "cta", "href", "theme", "colors", "layout"] as const satisfies readonly HomePromoField[];
+const COMMON_FIELDS = ["badgeLabel", "eyebrow", "title", "description", "tag", "cta", "href", "theme", "colors", "layout"] as const satisfies readonly HomePromoField[];
 
 export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomePromoTemplateDefinition> = {
   DEALS: {
@@ -109,6 +111,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
     defaults: {
       badgeLabel: "Bons plans de vos épiceries",
       badgeIcon: null,
+      eyebrow: null,
       title: "Promotions en cours",
       highlight: null,
       description: "Arrivages frais & épicerie du monde, à prix réduit",
@@ -132,6 +135,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
     defaults: {
       badgeLabel: "Anti-gaspi",
       badgeIcon: "leaf",
+      eyebrow: null,
       title: "Dates courtes à prix réduit",
       highlight: null,
       description: "Sauvez de bons produits avant leur date, au comptoir de vos commerçants.",
@@ -155,6 +159,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
     defaults: {
       badgeLabel: "Nouveaux arrivages",
       badgeIcon: "zap",
+      eyebrow: null,
       title: "Tout juste arrivé",
       highlight: null,
       description: "Les produits ajoutés ces derniers jours par vos épiceries.",
@@ -178,6 +183,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
     defaults: {
       badgeLabel: "À la une",
       badgeIcon: "sparkle",
+      eyebrow: null,
       title: "Votre titre",
       highlight: null,
       description: null,

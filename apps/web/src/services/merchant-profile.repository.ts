@@ -21,6 +21,7 @@ function toProfile(dto: MerchantProfileDto): MerchantStoreProfile {
     status: dto.status,
     coverPhoto: { src: dto.coverPhotoUrl ?? undefined, alt: dto.storeName },
     galleryPhotos: dto.galleryPhotoUrls.map((src, index) => ({ src, alt: `${dto.storeName} — photo ${index + 1}` })),
+    services: dto.services,
   };
 }
 
@@ -42,6 +43,7 @@ export const merchantProfileRepository: MerchantProfileRepository = {
       ...(patch.weeklyHours ? { weeklyHours: patch.weeklyHours } : patch.openingHours ? { openingHours: patch.openingHours } : {}),
       ...(patch.coverPhoto ? { coverPhotoUrl: patch.coverPhoto.src ?? null } : {}),
       ...(patch.galleryPhotos ? { galleryPhotoUrls: patch.galleryPhotos.flatMap((photo) => (photo.src ? [photo.src] : [])) } : {}),
+      ...(patch.services ? { services: patch.services } : {}),
     };
     return toProfile(await merchantApi<MerchantProfileDto>("profile", { method: "PATCH", body }));
   },

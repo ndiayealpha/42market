@@ -1,12 +1,14 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseFilters, UseGuards } from "@nestjs/common";
-import { type MerchantApplicationRequest, merchantApplicationRequestSchema } from "@42markets/contracts";
+import { type MerchantApplicationRequest, merchantApplicationRequestSchema, siretSchema } from "@42markets/contracts";
 
+import { throttleLimit } from "../auth/auth.controller.js";
 import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import type { AccessTokenPayload } from "../auth/token.service.js";
 import { AppExceptionFilter } from "../common/app-exception.filter.js";
 import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { ShopsService } from "./shops.service.js";
+import { SiretRegistryService } from "./siret-registry.service.js";
 
 // See app.module.ts's comment on this same dynamic import — static would
 // crash ts-jest's ESM test harness specifically.
@@ -46,11 +48,21 @@ export class ShopsController {
 @UseFilters(AppExceptionFilter)
 @UseGuards(JwtAuthGuard)
 export class MerchantApplicationsController {
-  constructor(private readonly shops: ShopsService) {}
+  constructor(
+    private readonly shops: ShopsService,
+    private readonly siretRegistry: SiretRegistryService
+  ) {}
+
+  /** The form's live check, as the applicant types: is this SIRET a real, open establishment? */
+  @Get("siret/:siret")
+  @Throttle({ default: { limit: throttleLimit(20), ttl: 60_000 } })
+  async checkSiret(@Param("siret", new ZodValidationPipe(siretSchema)) siret: string) {
+    return { success: true, message: "OK", data: await this.siretRegistry.check(siret) };
+  }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: throttleLimit(5), ttl: 60_000 } })
   async create(@CurrentUser() user: AccessTokenPayload, @Body(new ZodValidationPipe(merchantApplicationRequestSchema)) body: MerchantApplicationRequest) {
     const application = await this.shops.apply(user.sub, body);
     return { success: true, message: "Demande d'adhésion transmise.", data: application };

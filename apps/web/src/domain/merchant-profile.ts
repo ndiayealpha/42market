@@ -1,3 +1,4 @@
+import type { MerchantServiceDto } from "@42markets/contracts";
 import type { Media } from "@/src/domain/store-merchandising";
 import { parisClock, type ParisWeekday } from "@/src/lib/paris-time";
 
@@ -62,6 +63,8 @@ export interface MerchantStoreProfile {
   status: MerchantShopStatus;
   coverPhoto: Media;
   galleryPhotos: Media[];
+  /** In-store services shown on the listing cards (Relais Colis, Transfert d'argent…). */
+  services: MerchantServiceDto[];
 }
 
 export interface OpeningStatus {

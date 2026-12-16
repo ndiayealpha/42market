@@ -135,6 +135,34 @@
   // --catalog-badge-gold (#D2B023, markedly more saturated/dark) or
   // --catalog-badge-cream (#FFF7D6, markedly paler) to reuse either.
   --store-accent-gold: #fde68a;
+
+  // Marketplace refresh (Figma "Home page générale" — header, home, footer).
+  // Only the values no existing token already carries; the rest reuse
+  // --foreground-strong (#210D0B), --foreground (#39211F), --ink-muted
+  // (#6B5E5D), --catalog-text-secondary (#504443), --catalog-chip
+  // (#F4ECEA), --catalog-badge-cream (#FFF7D6), --catalog-success (#2D4B2A).
+  --mk-page: #f8f3ef; // home background, newsletter input, service tags
+  --mk-ink: #1e1b1a; // body copy on white
+  --mk-line: #d4c3c1; // every hairline (used at 40–100% opacity)
+  --mk-check: #827472; // checkbox outline
+  --mk-red: #ba1a1a; // promo pills, counts, "Fermé"
+  --mk-red-soft: #ffdad6;
+  --mk-red-ink: #93000a;
+  --mk-sky: #e0f2fe; // "nouveautés" pills
+  --mk-sky-line: #bae6fd; // and the header's NEW badge
+  --mk-sky-ink: #082f49;
+  --mk-sky-strong: #0ea5e9; // store page: "Nouveautés" count, NOUVEAU / ARRIVAGE badges
+  --mk-olive: #e7e0c0;
+  --mk-olive-ink: #686349;
+  --mk-sand: #f0e9e2; // "Réseau participatif" banner
+  // The Figma home is light-only: these never switch with prefers-color-scheme.
+  --mk-brown: #210d0b; // headings, strong text, outlines
+  --mk-cocoa: #39211f; // dark buttons, active dot
+  --mk-muted: #6b5e5d; // secondary text
+  --mk-slate: #504443; // "Affichage de 9 sur 18"
+  --mk-forest: #2d4b2a; // "Ouvert", open count
+  --mk-butter: #fff7d6; // active shortcut, rating pill
+  --mk-blush: #f4eceb; // "9 boutiques" chip
 }
 
 @media (prefers-color-scheme: dark) {

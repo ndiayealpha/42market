@@ -21,6 +21,8 @@ export interface StoreDetail {
   image: Media & { fit?: "cover" | "contain" };
   /** False while the shop paused new orders (still listed, checkout refused). Absent = takes orders. */
   acceptsOrders?: boolean;
+  /** Announced pickup delay ("Retrait 15 min"). */
+  pickupMinutes?: number;
 }
 
 /** The narrower shape Checkout relies on — it only ever renders a store whose contact details are known, so its components can assume `phone`/`address` are always present instead of guarding against the general case. */
@@ -49,6 +51,18 @@ export function getOpeningStatus(hours: StoreDetail["openingHours"], now: Date):
     ? `Ouvert • Ferme à ${today.close.replace(":", "h")}`
     : `Fermé • Ouvre à ${today.open.replace(":", "h")}`;
   return { isOpen, label };
+}
+
+/** Figma's store identity card: "OUVERT · 19H30" (closing time) / "FERMÉ · OUVRE À 08H00" / "FERMÉ" — same clock and schedule as `getOpeningStatus`. */
+export function getCompactOpeningLabel(hours: StoreDetail["openingHours"], now: Date): OpeningStatus {
+  const clock = parisClock(now);
+  const today = hours[clock.weekday];
+  const status = getOpeningStatus(hours, now);
+  if (!today) return { isOpen: false, label: "FERMÉ" };
+  if (status.isOpen) return { isOpen: true, label: `OUVERT · ${today.close.replace(":", "H")}` };
+  return clock.minutesOfDay < toMinutes(today.open)
+    ? { isOpen: false, label: `FERMÉ · OUVRE À ${today.open.replace(":", "H")}` }
+    : { isOpen: false, label: "FERMÉ" };
 }
 
 /** Opens Google Maps directions to the store's address in a new tab. Callers only have an address to pass once they've already checked it's present. */

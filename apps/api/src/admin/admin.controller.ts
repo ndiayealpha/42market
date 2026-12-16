@@ -19,6 +19,7 @@ import { AppExceptionFilter } from "../common/app-exception.filter.js";
 import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { AdminGuard } from "./admin.guard.js";
 import { WaitlistService } from "../waitlist/waitlist.service.js";
+import { NewsletterService } from "../newsletter/newsletter.service.js";
 import { AdminService } from "./admin.service.js";
 
 /** The platform team's back-office: shop applications and contact messages. */
@@ -28,7 +29,8 @@ import { AdminService } from "./admin.service.js";
 export class AdminController {
   constructor(
     private readonly admin: AdminService,
-    private readonly waitlist: WaitlistService
+    private readonly waitlist: WaitlistService,
+    private readonly newsletter: NewsletterService
   ) {}
 
   @Get("summary")
@@ -83,6 +85,22 @@ export class AdminController {
     response.setHeader("Cache-Control", "private, no-store");
     // BOM: Excel reads the accents as UTF-8.
     response.send(`\uFEFF${await this.waitlist.csv()}`);
+  }
+
+  // ── Newsletter Bons Plans (footer) ──
+  @Get("newsletter")
+  async newsletterSubscribers() {
+    return { success: true, message: "OK", data: await this.newsletter.list() };
+  }
+
+  /** Active subscribers as CSV (e-mails included: team only, never cached). */
+  @Get("newsletter.csv")
+  async newsletterCsv(@Res() response: Response) {
+    response.setHeader("Content-Type", "text/csv; charset=utf-8");
+    response.setHeader("Content-Disposition", 'attachment; filename="newsletter-abonnes.csv"');
+    response.setHeader("Cache-Control", "private, no-store");
+    // BOM: Excel reads the accents as UTF-8.
+    response.send(`\uFEFF${await this.newsletter.csv()}`);
   }
 
   @Get("contact-requests")

@@ -5,6 +5,7 @@ import { createId } from "@paralleldrive/cuid2";
 
 import { MailerService } from "../auth/mailer.service.js";
 import { AppError } from "../common/app-error.js";
+import { csvCell } from "../common/csv.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
 const CONFIRM_TTL_MS = 7 * 86_400_000;
@@ -20,12 +21,6 @@ export const waitlistPaths = {
   confirm: (token: string) => `/main/liste-attente/confirmer?token=${encodeURIComponent(token)}`,
   unsubscribe: (token: string) => `/main/liste-attente/desinscription?token=${encodeURIComponent(token)}`,
 };
-
-/** Formula-looking cells are neutralised so the export can't run anything in a spreadsheet. */
-function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
 
 /**
  * "Prévenez-moi quand une épicerie ouvre près de chez moi", without an

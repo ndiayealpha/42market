@@ -11,6 +11,8 @@ export interface NavigationItemConfig {
   href: string;
   /** Rendered right before the label (e.g. the house icon on "Maison" — Figma). */
   leadingIcon?: IconName;
+  /** Same slot, from a design asset in `public/` (wins over `leadingIcon`). */
+  leadingImage?: string;
   /** Rendered right after the label. */
   suffix?: "fire" | "new" | "chevron";
   /** When present (with `suffix: "chevron"`), the item opens this menu instead of navigating directly — same `UserMenu` open/outside-click/Escape pattern. */

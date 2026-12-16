@@ -37,6 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Finances", href: routes.admin.finances, icon: { set: "ds", name: "credit-card" } },
   { label: "Avis", href: routes.admin.reviews, icon: { set: "ds", name: "star" } },
   { label: "Liste d'attente", href: routes.admin.waitlist, icon: { set: "ds", name: "location" } },
+  { label: "Newsletter", href: routes.admin.newsletter, icon: { set: "ds", name: "mail" } },
   { label: "Page d'accueil", href: routes.admin.homePromos, icon: { set: "ds", name: "home" } },
   { label: "Paramètres", href: routes.admin.settings, icon: { set: "ds", name: "sliders" } },
 ];

@@ -79,6 +79,12 @@ export function FooterMobile({ year = new Date().getFullYear() }: FooterMobilePr
           ))}
         </ul>
         <p>© 42 Markets {year}. Tous droits réservés — Le réseau des épiceries exotiques indépendantes de Saint-Étienne.</p>
+        {/* Required by DB-IP's CC BY 4.0 licence: the first-visit town guess uses its database (apps/api IpLocationService). */}
+        <p>
+          <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="underline">
+            IP Geolocation by DB-IP
+          </a>
+        </p>
       </div>
     </div>
   );

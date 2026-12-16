@@ -7,6 +7,7 @@ import { AdminCatalogImportController } from "./admin-catalog-import.controller.
 import { AdminCatalogImportService } from "./admin-catalog-import.service.js";
 import { AdminGuard } from "./admin.guard.js";
 import { WaitlistModule } from "../waitlist/waitlist.module.js";
+import { NewsletterModule } from "../newsletter/newsletter.module.js";
 import { ShopReadinessService } from "../merchant/shop-readiness.js";
 import { AdminService } from "./admin.service.js";
 import { AdminPlatformController } from "./admin-platform.controller.js";
@@ -15,7 +16,7 @@ import { GeocodingService } from "./geocoding.service.js";
 import { PlatformModule } from "../platform/platform.module.js";
 
 @Module({
-  imports: [PrismaModule, AuthModule, WaitlistModule, PlatformModule],
+  imports: [PrismaModule, AuthModule, WaitlistModule, NewsletterModule, PlatformModule],
   controllers: [AdminController, AdminPlatformController, AdminCatalogImportController],
   providers: [AdminService, AdminPlatformService, AdminCatalogImportService, AdminGuard, GeocodingService, ShopReadinessService],
 })

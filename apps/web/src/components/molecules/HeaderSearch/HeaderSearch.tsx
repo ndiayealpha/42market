@@ -1,12 +1,7 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
-
-import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { Input } from "@/src/components/atoms/Input/Input";
-import { Divider } from "@/src/components/atoms/Divider/Divider";
-import { Button } from "@/src/stories/Button";
-import { LocationSelector } from "@/src/components/molecules/LocationSelector/LocationSelector";
 
 export interface HeaderSearchProps {
   location: string;
@@ -16,45 +11,57 @@ export interface HeaderSearchProps {
   onSearch?: (query: string) => void;
 }
 
-/** The header's main search pill: location + radius, then a free-text search. */
-export function HeaderSearch({ location, radiusLabel, onLocationClick, placeholder = "Rechercher ...", onSearch }: HeaderSearchProps) {
+/** The header's search bar (Figma "Global Search"): the place + radius picker, the free-text field, then "Rechercher". */
+export function HeaderSearch({
+  location,
+  radiusLabel,
+  onLocationClick,
+  placeholder = "Rechercher une promo, un produit ou une épicerie ...",
+  onSearch,
+}: HeaderSearchProps) {
   const [query, setQuery] = useState("");
 
-  function submit() {
-    onSearch?.(query);
-  }
-
   return (
-    // Button below is type="button" (see src/stories/Button.tsx), so it
-    // can't submit natively — onSubmit only covers Enter-in-the-input;
-    // the button's own onClick calls the same `submit()`.
     <form
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        onSearch?.(query);
       }}
-      className="flex w-full max-w-2xl items-center rounded-full border border-border bg-surface pl-1 pr-1.5"
+      className="flex h-9 w-full max-w-[672px] items-stretch overflow-hidden border border-mk-line bg-surface p-px"
     >
-      <LocationSelector location={location} radiusLabel={radiusLabel} onClick={onLocationClick} />
-      <Divider orientation="vertical" />
-      <div className="flex-1 px-3">
-        <Input
-          variant="plain"
-          type="search"
-          placeholder={placeholder}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label="Rechercher un produit ou un commerçant"
-        />
-      </div>
-      <Button
-        primary
-        label="Rechercher"
-        icon={<Icon name="search" size={16} />}
-        backgroundColor="var(--color-foreground-strong)"
-        onClick={submit}
+      <button
+        type="button"
+        onClick={onLocationClick}
+        className="flex shrink-0 items-center gap-1.5 border-r border-mk-line/60 pr-[13px] pl-3 text-left hover:bg-mk-page focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground-strong"
+      >
+        <Image src="/figma/home/header-location.svg" alt="" width={16} height={16} />
+        <span className="flex flex-col">
+          <span className="sr-only">Lieu de recherche : </span>
+          <span className="text-xs leading-4 font-semibold whitespace-nowrap text-mk-ink">{location}</span>
+          <span className="text-[10px] leading-[10px] whitespace-nowrap text-ink-muted">
+            <span className="sr-only">, </span>
+            {radiusLabel}
+          </span>
+          <span className="sr-only">. Modifier</span>
+        </span>
+        <Image src="/figma/home/header-chevron-down.svg" alt="" width={14} height={14} />
+      </button>
+      <input
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={placeholder}
+        aria-label="Rechercher une promo, un produit ou une épicerie"
+        className="min-w-0 flex-1 bg-transparent px-3 text-xs text-mk-ink outline-none placeholder:text-ink-muted"
       />
+      <button
+        type="submit"
+        className="flex shrink-0 items-center gap-1.5 bg-foreground px-4 text-xs leading-4 font-medium text-white hover:bg-foreground-strong focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
+      >
+        <Image src="/figma/home/header-search.svg" alt="" width={16} height={16} />
+        <span className="max-lg:sr-only">Rechercher</span>
+      </button>
     </form>
   );
 }

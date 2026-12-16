@@ -1,4 +1,4 @@
-import type { HomePromoContent, HomePromoLayout, PublicHomePromo } from "@42markets/contracts";
+import type { HomePromoContent, HomePromoLayout, HomePromoTheme, PublicHomePromo } from "@42markets/contracts";
 
 import type { PromoSectionItem } from "@/src/components/organisms/PromoSection/PromoSection";
 
@@ -13,11 +13,52 @@ const CARD_WIDTH: Record<HomePromoLayout, number> = { "media-framed": 600, "medi
 
 export const HOME_PROMO_HINT = "Glissez horizontalement pour parcourir les bannières promotionnelles";
 
+/** What one home promo tile (Figma 332×166) shows. */
+export interface HomePromoTileItem {
+  id: string;
+  theme: HomePromoTheme;
+  colors: HomePromoContent["colors"];
+  badgeLabel: string;
+  eyebrow?: string;
+  title: string;
+  /** Shown inline right after the title, in the accent color ("-50%"). */
+  highlight?: string;
+  description?: string;
+  tag?: string;
+  /** Omitted: informational tile, no link. */
+  href?: string;
+  ctaLabel: string;
+  media?: { src: string; alt: string };
+}
+
 /**
- * A promo configured in the admin space → the PromoCard that shows it.
+ * A promo configured in the admin space → the home tile that shows it.
  * "Bons plans" with live figures swaps its typed title for real numbers
  * (only when promos actually run — never an invented figure).
  */
+export function toHomePromoTile(id: string, content: HomePromoContent, figures: DealFigures | null): HomePromoTileItem {
+  const live = content.liveFigures && figures && figures.promoCount > 0 ? figures : null;
+  return {
+    id,
+    theme: content.theme,
+    colors: content.colors,
+    badgeLabel: content.badgeLabel,
+    eyebrow: content.eyebrow ?? undefined,
+    title: live ? "Jusqu'à" : content.title,
+    highlight: live ? `-${live.maxDiscountPercent}%` : (content.highlight ?? undefined),
+    description: live ? `${live.promoCount} produit${live.promoCount > 1 ? "s" : ""} en promotion dans vos épiceries` : (content.description ?? undefined),
+    tag: content.tag ?? undefined,
+    href: content.ctaEnabled ? content.href : undefined,
+    ctaLabel: content.ctaLabel,
+    media: content.imageUrl ? { src: content.imageUrl, alt: content.imageAlt ?? "" } : undefined,
+  };
+}
+
+export function toHomePromoTiles(promos: PublicHomePromo[], figures: DealFigures | null): HomePromoTileItem[] {
+  return promos.map((promo) => toHomePromoTile(promo.id, promo.content, figures));
+}
+
+/** Below 1024px the home keeps its mobile carousel: the same promo → the PromoCard that shows it. */
 export function toPromoSectionItem(id: string, content: HomePromoContent, figures: DealFigures | null): PromoSectionItem {
   const live = content.liveFigures && figures && figures.promoCount > 0 ? figures : null;
   return {

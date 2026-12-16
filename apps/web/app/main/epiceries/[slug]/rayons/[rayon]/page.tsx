@@ -8,7 +8,7 @@ import { storeDetailRepository } from "@/src/services/store-detail.repository";
 
 interface PageProps {
   params: Promise<{ slug: string; rayon: string }>;
-  searchParams: Promise<{ sort?: string }>;
+  searchParams: Promise<{ sort?: string; sous?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 /** PUBLIC and indexable, same reasoning as the parent `/rayons` route. */
 export default async function StoreCatalogAislePage({ params, searchParams }: PageProps) {
   const { slug, rayon } = await params;
-  const { sort } = await searchParams;
+  const { sort, sous } = await searchParams;
 
   const store = await storeDetailRepository.getStore(slug);
   if (!store) {
@@ -38,5 +38,5 @@ export default async function StoreCatalogAislePage({ params, searchParams }: Pa
     notFound();
   }
 
-  return <StoreCatalogView store={store} now={new Date()} scope={{ type: "rayon", slug: rayon }} initialSort={parseCatalogSort(sort)} />;
+  return <StoreCatalogView store={store} now={new Date()} scope={{ type: "rayon", slug: rayon }} initialSort={parseCatalogSort(sort)} subcategory={typeof sous === "string" && sous.trim() ? sous.trim() : undefined} />;
 }

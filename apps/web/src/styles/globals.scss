@@ -57,6 +57,27 @@
   --color-catalog-line-light: var(--catalog-line-light);
   --color-store-promo-forest: var(--store-promo-forest);
   --color-store-accent-gold: var(--store-accent-gold);
+  --color-mk-page: var(--mk-page);
+  --color-mk-ink: var(--mk-ink);
+  --color-mk-line: var(--mk-line);
+  --color-mk-check: var(--mk-check);
+  --color-mk-red: var(--mk-red);
+  --color-mk-red-soft: var(--mk-red-soft);
+  --color-mk-red-ink: var(--mk-red-ink);
+  --color-mk-sky: var(--mk-sky);
+  --color-mk-sky-line: var(--mk-sky-line);
+  --color-mk-sky-ink: var(--mk-sky-ink);
+  --color-mk-sky-strong: var(--mk-sky-strong);
+  --color-mk-olive: var(--mk-olive);
+  --color-mk-olive-ink: var(--mk-olive-ink);
+  --color-mk-sand: var(--mk-sand);
+  --color-mk-brown: var(--mk-brown);
+  --color-mk-cocoa: var(--mk-cocoa);
+  --color-mk-muted: var(--mk-muted);
+  --color-mk-slate: var(--mk-slate);
+  --color-mk-forest: var(--mk-forest);
+  --color-mk-butter: var(--mk-butter);
+  --color-mk-blush: var(--mk-blush);
   --shadow-card: var(--catalog-shadow-card);
   --font-sans: var(--font-dm-sans);
   --font-heading: var(--font-bricolage-grotesque);
@@ -121,4 +142,71 @@ label {
   button {
     display: none !important;
   }
+}
+
+// ── Customer journey type scale (≥1024px) ───────────────────────────────────
+// The Figma home's scale (body 11–13px, titles 16–24px) applied to every
+// customer page's content (`<main class="mk-type">` in app/main/layout.tsx),
+// desktop only: each text-size utility — named, arbitrary, and their sm:/md:/
+// lg:/xl: variants — is mapped down. Areas already drawn at that scale from
+// Figma (home, store page columns) opt out with `.mk-type-native`.
+$mk-type-named: (
+  "xs": 12px,
+  "sm": 12px,
+  "base": 13px,
+  "lg": 15px,
+  "xl": 16px,
+  "2xl": 18px,
+  "3xl": 24px,
+  "4xl": 26px,
+  "5xl": 32px,
+);
+$mk-type-arbitrary: (
+  13: 12px,
+  14: 12px,
+  15: 13px,
+  16: 13px,
+  17: 14px,
+  18: 15px,
+  20: 16px,
+  22: 18px,
+  26: 20px,
+  28: 22px,
+  32: 24px,
+  34: 24px,
+  36: 26px,
+  40: 28px,
+  56: 36px,
+  80: 48px,
+);
+
+@mixin mk-type-rules($prefix) {
+  @each $name, $size in $mk-type-named {
+    .mk-type .#{$prefix}text-#{$name}:not(.mk-type-native, .mk-type-native *) {
+      font-size: $size;
+    }
+  }
+  @each $px, $size in $mk-type-arbitrary {
+    .mk-type .#{$prefix}text-\[#{$px}px\]:not(.mk-type-native, .mk-type-native *) {
+      font-size: $size;
+    }
+  }
+}
+
+@media (min-width: 1024px) {
+  // Unclassed text inherits the scaled body size; Figma areas keep the browser's.
+  .mk-type {
+    font-size: 13px;
+  }
+  .mk-type .mk-type-native {
+    font-size: 1rem;
+  }
+  @include mk-type-rules("");
+  @include mk-type-rules("sm\\:");
+  @include mk-type-rules("md\\:");
+  @include mk-type-rules("lg\\:");
+}
+
+@media (min-width: 1280px) {
+  @include mk-type-rules("xl\\:");
 }

@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { Badge } from "@/src/components/atoms/Badge/Badge";
+import Image from "next/image";
+
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 
 import type { NavigationItemConfig } from "./Header.types";
@@ -68,27 +69,28 @@ export function NavigationItem({ item }: { item: NavigationItemConfig }) {
     };
   }, [open]);
 
-  const labelClasses = `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors ${
-    isActive ? "text-foreground underline underline-offset-4" : "text-foreground/80 hover:text-foreground"
+  // Figma "Sub-nav": 12px medium ink; the current page reads bold.
+  const labelClasses = `inline-flex shrink-0 items-center whitespace-nowrap text-xs leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong ${
+    isActive ? "font-bold text-foreground-strong" : "font-medium text-mk-ink hover:text-foreground-strong"
   }`;
 
   if (!hasDropdown) {
     return (
-      <Link href={item.href} aria-current={isActive ? "page" : undefined} className={labelClasses}>
-        {item.leadingIcon && <Icon name={item.leadingIcon} size={16} decorative />}
+      <Link href={item.href} aria-current={isActive ? "page" : undefined} className={`${labelClasses} gap-1.5`}>
+        {item.leadingImage ? <Image src={item.leadingImage} alt="" width={16} height={16} /> : item.leadingIcon && <Icon name={item.leadingIcon} size={16} decorative />}
         {item.label}
         {item.suffix === "fire" && <span aria-hidden>🔥</span>}
-        {item.suffix === "new" && <Badge color="info">New</Badge>}
-        {item.suffix === "chevron" && <Icon name="chevron-down" size={14} decorative />}
+        {item.suffix === "new" && <span className="bg-mk-sky-line px-1.5 py-0.5 text-[10px] leading-4 font-bold text-mk-sky-ink">NEW</span>}
+        {item.suffix === "chevron" && <Image src="/figma/home/nav-chevron-down.svg" alt="" width={14} height={14} />}
       </Link>
     );
   }
 
   return (
     <div ref={containerRef} className="relative">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-haspopup="menu" aria-expanded={open} className={labelClasses}>
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-haspopup="menu" aria-expanded={open} className={`${labelClasses} gap-1`}>
         {item.label}
-        <Icon name="chevron-down" size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} decorative />
+        <Image src="/figma/home/nav-chevron-down.svg" alt="" width={14} height={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open &&
@@ -99,7 +101,7 @@ export function NavigationItem({ item }: { item: NavigationItemConfig }) {
             role="menu"
             aria-label={item.label}
             style={{ left: menuPosition.left, top: menuPosition.top }}
-            className="fixed z-40 w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
+            className="fixed z-40 w-48 border border-mk-line bg-surface p-1 shadow-lg"
           >
             {item.dropdownItems?.map((dropdownItem) => (
               <Link
@@ -107,7 +109,7 @@ export function NavigationItem({ item }: { item: NavigationItemConfig }) {
                 href={dropdownItem.href}
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-background"
+                className="block px-3 py-2 text-xs text-mk-ink hover:bg-mk-page"
               >
                 {dropdownItem.label}
               </Link>

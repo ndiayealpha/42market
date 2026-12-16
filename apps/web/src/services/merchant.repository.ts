@@ -1,4 +1,4 @@
-import type { MerchantApplicationRequest, MerchantApplicationResponse } from "@42markets/contracts";
+import type { MerchantApplicationRequest, MerchantApplicationResponse, SiretCheckDto } from "@42markets/contracts";
 
 import type { MerchantApplication, MerchantApplicationErrors, MerchantApplicationInput } from "@/src/domain/merchant";
 
@@ -13,9 +13,19 @@ export class MerchantApplicationError extends Error {
   }
 }
 
+/** The proxy found no usable backend session (401): the applicant must sign in again. */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("Votre session a expiré.");
+    this.name = "SessionExpiredError";
+  }
+}
+
 export interface MerchantRepository {
   /** Creates the épicerie as PENDING (not listed until the team activates it) plus its application. */
   submit(input: MerchantApplicationInput): Promise<MerchantApplication>;
+  /** What the national company register (Sirene) says about this SIRET; `unavailable` when it can't be asked. */
+  checkSiret(siret: string): Promise<SiretCheckDto>;
 }
 
 /** `POST /api/merchant-applications` → apps/api `POST /api/v1/merchant-applications`. Client-side only (the form is a Client Component). */
@@ -41,5 +51,12 @@ export const merchantRepository: MerchantRepository = {
     }
 
     return { ...input, id: json.data.id, shopSlug: json.data.shopSlug, createdAtIso: json.data.createdAtIso };
+  },
+  async checkSiret(siret) {
+    const response = await fetch(`/api/merchant-applications/siret/${encodeURIComponent(siret)}`, { cache: "no-store" });
+    // The backend session is gone (the page may still look signed in): say so instead of blaming Sirene.
+    if (response.status === 401) throw new SessionExpiredError();
+    const json: { data?: SiretCheckDto } = await response.json().catch(() => ({}));
+    return response.ok && json.data ? json.data : { status: "unavailable" };
   },
 };

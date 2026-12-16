@@ -15,6 +15,7 @@ import { useStoreDeals } from "@/src/hooks/useStoreDeals";
 import { usePreorderCampaigns } from "@/src/hooks/usePreorderCampaigns";
 import { useUserLocationState } from "@/src/lib/location/location.store";
 import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
+import { HomeDesktop } from "@/src/features/home/HomeDesktop";
 
 export function DashboardView() {
   const { stores, isLoading: storesLoading } = useAllStores();
@@ -43,48 +44,63 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* Configured in the admin space; switched off (or failing to load) = no section at all, no gap. */}
-      {(homePromos.isLoading || promoSettings?.enabled) && (
-        <PromoSection
-          title={promoSettings?.title ?? "Offres en cours & Arrivages"}
-          totalCount={dealFigures?.promoCount ?? 0}
-          seeAll={{ label: promoSettings?.seeAllLabel ?? "Voir tout", href: promoSettings?.seeAllHref ?? "/main/bons-plans" }}
-          items={toPromoSectionItems(homePromos.data?.promos ?? [], dealFigures)}
-          loading={homePromos.isLoading}
-          rows={1}
-          hint={HOME_PROMO_HINT}
-          autoScroll={
-            promoSettings
-              ? { enabled: promoSettings.autoScroll, speedPxPerSecond: promoSettings.speedPxPerSecond, pauseOnHover: promoSettings.pauseOnHover }
-              : undefined
-          }
-          containerClassName="mx-auto max-w-[1280px] px-4 sm:px-6 xl:px-0"
+      {/* ≥1024px: the Figma home. Below, the mobile home is kept as it was. */}
+      <div className="hidden bg-mk-page lg:block">
+        <HomeDesktop
+          nearbyStores={sortedStores}
+          storesLoading={storesLoading}
+          place={place}
+          radiusKm={radiusKm}
+          dealFigures={dealFigures}
+          homePromos={homePromos}
+          preorders={preorders}
         />
-      )}
+      </div>
 
-      <div className="mx-auto max-w-[1280px] space-y-12 px-4 pt-6 pb-12 sm:px-6 xl:px-0">
-        {noShopNearby ? (
-          <WaitlistCard place={place} radiusKm={radiusKm} />
-        ) : (
-          <StoreGridSection
-            id="nearby-stores"
-            title="Épiceries près de vous"
-            subtitle={`Épiceries ${formatSearchArea(place, radiusKm)} — changez de lieu ou de rayon en haut de la page.`}
-            action={
-              <p className="text-sm">
-                <span className="font-semibold text-ink-muted">Classées par : </span>
-                <span className="font-bold text-foreground-strong">distance la plus courte</span>
-              </p>
+      <div className="lg:hidden">
+        {/* Configured in the admin space; switched off (or failing to load) = no section at all, no gap. */}
+        {(homePromos.isLoading || promoSettings?.enabled) && (
+          <PromoSection
+            title={promoSettings?.title ?? "Offres en cours & Arrivages"}
+            totalCount={dealFigures?.promoCount ?? 0}
+            seeAll={{ label: promoSettings?.seeAllLabel ?? "Voir tout", href: promoSettings?.seeAllHref ?? "/main/bons-plans" }}
+            items={toPromoSectionItems(homePromos.data?.promos ?? [], dealFigures)}
+            loading={homePromos.isLoading}
+            rows={1}
+            hint={HOME_PROMO_HINT}
+            autoScroll={
+              promoSettings
+                ? { enabled: promoSettings.autoScroll, speedPxPerSecond: promoSettings.speedPxPerSecond, pauseOnHover: promoSettings.pauseOnHover }
+                : undefined
             }
-            stores={sortedStores}
-            isLoading={storesLoading}
-            emptyMessage="Aucune épicerie à afficher pour l'instant."
+            containerClassName="mx-auto max-w-[1280px] px-4 sm:px-6 xl:px-0"
           />
         )}
 
-        <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
+        <div className="mx-auto max-w-[1280px] space-y-12 px-4 pt-6 pb-12 sm:px-6 xl:px-0">
+          {noShopNearby ? (
+            <WaitlistCard place={place} radiusKm={radiusKm} />
+          ) : (
+            <StoreGridSection
+              id="nearby-stores"
+              title="Épiceries près de vous"
+              subtitle={`Épiceries ${formatSearchArea(place, radiusKm)} — changez de lieu ou de rayon en haut de la page.`}
+              action={
+                <p className="text-sm">
+                  <span className="font-semibold text-ink-muted">Classées par : </span>
+                  <span className="font-bold text-foreground-strong">distance la plus courte</span>
+                </p>
+              }
+              stores={sortedStores}
+              isLoading={storesLoading}
+              emptyMessage="Aucune épicerie à afficher pour l'instant."
+            />
+          )}
 
-        <RecipesSection />
+          <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
+
+          <RecipesSection />
+        </div>
       </div>
     </>
   );

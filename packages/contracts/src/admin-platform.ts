@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isoTimestampSchema, pageMetaSchema, paginationQuerySchema } from "./common.js";
 import { merchantApplicationStatusSchema } from "./admin.js";
 import { shopStatusSchema } from "./merchant.js";
+import { merchantServiceSchema } from "./shops.js";
 import { orderActorSchema, orderStatusSchema } from "./orders.js";
 import { paymentStatusSchema, stripeAccountStatusSchema } from "./payments.js";
 import { platformRulesShapeSchema } from "./platform-rules.js";
@@ -110,6 +111,8 @@ export const adminShopRowSchema = z.object({
   stripeAccountStatus: stripeAccountStatusSchema,
   revenue30d: z.number(),
   orders30d: z.number().int(),
+  /** In-store services shown on the listing (also edited by the shop in Profil épicerie). */
+  services: z.array(merchantServiceSchema),
   createdAtIso: isoTimestampSchema,
 });
 export type AdminShopRow = z.infer<typeof adminShopRowSchema>;
@@ -126,6 +129,10 @@ export const updateAdminShopStatusSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 export type UpdateAdminShopStatusRequest = z.infer<typeof updateAdminShopStatusSchema>;
+
+/** Replaces the shop's in-store services (Relais Colis, Transfert d'argent…). */
+export const updateAdminShopServicesSchema = z.object({ services: z.array(merchantServiceSchema).max(5) });
+export type UpdateAdminShopServicesRequest = z.infer<typeof updateAdminShopServicesSchema>;
 
 // ── Orders ───────────────────────────────────────────────────────────────────
 
