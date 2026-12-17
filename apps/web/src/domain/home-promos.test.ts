@@ -62,3 +62,12 @@ describe("toPromoSectionItem", () => {
     expect(item.colors).toEqual({ bgFrom: "#112233" });
   });
 });
+
+describe("toHomePromoTile — Figma banner models", () => {
+  it("carries the model and its shape lines, and nothing for a classic tile", () => {
+    const item = toHomePromoTile("a", { ...deals, design: "forme-coupon", shapeTop: "COUPON", shapeValue: "BISSAP20", shapeBottom: null }, null);
+    expect(item.design).toBe("forme-coupon");
+    expect(item.shape).toEqual({ top: "COUPON", value: "BISSAP20", bottom: undefined });
+    expect(toHomePromoTile("a", deals, null).design).toBeUndefined();
+  });
+});

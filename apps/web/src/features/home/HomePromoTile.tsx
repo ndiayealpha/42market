@@ -7,6 +7,8 @@ import { useState } from "react";
 import { PROMO_THEMES, type PromoThemeTokens } from "@/src/components/organisms/PromoCard/PromoCard.themes";
 import type { HomePromoTileItem } from "@/src/domain/home-promos";
 
+import { DesignedPromoTile } from "./DesignedPromoTile";
+
 /** Figma "Carrousel Promos" card: 332×166, flat background, text left, optional 80×96 photo right. */
 export const HOME_PROMO_TILE_SIZE = { width: 332, height: 166 } as const;
 
@@ -49,6 +51,7 @@ export function HomePromoTile({ item, preview = false }: { item: HomePromoTileIt
   const colors = tileColors(item);
   // A broken photo falls back to the text-only layout rather than an empty frame.
   const [imageFailed, setImageFailed] = useState(false);
+  if (item.design) return <DesignedPromoTile item={item} design={item.design} size={HOME_PROMO_TILE_SIZE} preview={preview} />;
   const media = imageFailed ? undefined : item.media;
   const href = preview ? undefined : item.href;
   const cta = (

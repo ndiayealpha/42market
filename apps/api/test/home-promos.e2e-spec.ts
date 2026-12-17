@@ -124,6 +124,24 @@ describe("Home promos (e2e)", () => {
     }
   });
 
+  it("stores a Figma banner model with its shape lines, and reads old content without one", async () => {
+    const promo = await createPromo("ANTI_GASPI");
+    const content = { ...HOME_PROMO_TEMPLATE_DEFINITIONS.ANTI_GASPI.defaults, design: "forme-sceau", shapeTop: "SAUVEZ", shapeValue: "-60%", shapeBottom: "Dès 17h30" };
+    const saved = await request(server()).patch(`/api/v1/admin/home-promos/${promo.id}`).set(as(admin)).send({ content }).expect(200);
+    expect(saved.body.data.content).toMatchObject({ design: "forme-sceau", shapeTop: "SAUVEZ", shapeValue: "-60%", shapeBottom: "Dès 17h30" });
+
+    for (const bad of [{ design: "forme-inconnue" }, { shapeValue: "1234567890123" }]) {
+      await request(server()).patch(`/api/v1/admin/home-promos/${promo.id}`).set(as(admin)).send({ content: { ...content, ...bad } }).expect(400);
+    }
+
+    // Content saved before the models existed: no design, the classic tile.
+    const legacy: Record<string, unknown> = { ...content };
+    for (const key of ["design", "shapeTop", "shapeValue", "shapeBottom"]) delete legacy[key];
+    await prisma.client.homePromo.update({ where: { id: promo.id }, data: { content: legacy as object } });
+    const listed = await request(server()).get("/api/v1/admin/home-promos").set(as(admin)).expect(200);
+    expect(listed.body.data.promos.find((row: { id: string }) => row.id === promo.id).content).toMatchObject({ design: null, shapeTop: null, shapeValue: null, shapeBottom: null });
+  });
+
   it("duplicates as a draft right after the original", async () => {
     const promo = await createPromo("NEW_ARRIVALS");
     await publish(promo.id).expect(200);

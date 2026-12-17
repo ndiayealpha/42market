@@ -29,6 +29,41 @@ export type HomePromoBadgeIcon = (typeof HOME_PROMO_BADGE_ICONS)[number];
 export const HOME_PROMO_COLOR_KEYS = ["bgFrom", "bgTo", "title", "text", "badgeBg", "badgeFg", "ctaBg", "ctaFg"] as const;
 export type HomePromoColorKey = (typeof HOME_PROMO_COLOR_KEYS)[number];
 
+/**
+ * Figma "Bannières" (Parcours utilisateur 16.12.2026): 22 fixed visual
+ * models for the computer tile (≥1024px). `image-*` show the promo's photo
+ * on the right, `forme-*` a decorative shape carrying three short lines
+ * (shapeTop / shapeValue / shapeBottom). Null: the classic tile, colored by
+ * `theme`. The mobile card always follows `theme`/`layout`.
+ */
+export const HOME_PROMO_DESIGNS = [
+  "image-ciel",
+  "image-sable",
+  "image-mangue",
+  "image-citron",
+  "image-menthe",
+  "image-lagon",
+  "image-lavande",
+  "image-orchidee",
+  "image-epice",
+  "image-tropical",
+  "image-nuit",
+  "forme-flash",
+  "forme-fret",
+  "forme-sceau",
+  "forme-lot",
+  "forme-coupon",
+  "forme-horaires",
+  "forme-retrait",
+  "forme-fidelite",
+  "forme-groupe",
+  "forme-evenement",
+  "forme-frais",
+] as const;
+export type HomePromoDesign = (typeof HOME_PROMO_DESIGNS)[number];
+
+export const isShapeDesign = (design: HomePromoDesign | null): boolean => design?.startsWith("forme-") ?? false;
+
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Couleur au format #RRGGBB.");
 
 /** A site path ("/main/bons-plans?remise=20") or an https URL — never another scheme. */
@@ -88,10 +123,18 @@ export const homePromoContentSchema = z.object({
   colors: z.partialRecord(z.enum(HOME_PROMO_COLOR_KEYS), hexColor),
   /** DEALS only: show the real promo count and best running discount instead of the typed title/highlight. */
   liveFigures: z.boolean(),
+  /** Computer tile model; absent in content saved before models existed. */
+  design: z.enum(HOME_PROMO_DESIGNS).nullable().default(null),
+  /** The three lines inside a `forme-*` shape ("SAUVEZ" / "-60%" / "Dès 17h30"). */
+  shapeTop: optionalText(24).default(null),
+  shapeValue: optionalText(12).default(null),
+  shapeBottom: optionalText(24).default(null),
 });
 export type HomePromoContent = z.infer<typeof homePromoContentSchema>;
-/** `target` goes with `href` (the destination), `ctaEnabled`/`ctaLabel` with "cta". */
-export type HomePromoField = Exclude<keyof HomePromoContent, "ctaEnabled" | "ctaLabel" | "target"> | "cta";
+/** `target` goes with `href` (the destination), `ctaEnabled`/`ctaLabel` with "cta", the three shape lines with "shape". */
+export type HomePromoField = Exclude<keyof HomePromoContent, "ctaEnabled" | "ctaLabel" | "target" | "shapeTop" | "shapeValue" | "shapeBottom"> | "cta" | "shape";
+
+const SHAPE_KEYS = new Set<string>(["shapeTop", "shapeValue", "shapeBottom"]);
 
 export interface HomePromoTemplateDefinition {
   label: string;
@@ -101,7 +144,9 @@ export interface HomePromoTemplateDefinition {
   defaults: HomePromoContent;
 }
 
-const COMMON_FIELDS = ["badgeLabel", "eyebrow", "title", "description", "tag", "cta", "href", "theme", "colors", "layout"] as const satisfies readonly HomePromoField[];
+const COMMON_FIELDS = ["badgeLabel", "eyebrow", "title", "description", "tag", "cta", "href", "theme", "colors", "layout", "design", "shape"] as const satisfies readonly HomePromoField[];
+
+const NO_DESIGN = { design: null, shapeTop: null, shapeValue: null, shapeBottom: null } as const;
 
 export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomePromoTemplateDefinition> = {
   DEALS: {
@@ -126,6 +171,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       theme: "ciel",
       colors: {},
       liveFigures: true,
+      ...NO_DESIGN,
     },
   },
   ANTI_GASPI: {
@@ -150,6 +196,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       theme: "pierre",
       colors: {},
       liveFigures: false,
+      ...NO_DESIGN,
     },
   },
   NEW_ARRIVALS: {
@@ -174,6 +221,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       theme: "bordeaux",
       colors: {},
       liveFigures: false,
+      ...NO_DESIGN,
     },
   },
   CUSTOM: {
@@ -198,6 +246,7 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       theme: "creme",
       colors: {},
       liveFigures: false,
+      ...NO_DESIGN,
     },
   },
 };
@@ -212,7 +261,7 @@ export function normalizeHomePromoContent(template: HomePromoTemplate, content: 
   const allowed = new Set<string>(definition.fields);
   const result = { ...definition.defaults };
   for (const key of Object.keys(content) as Array<keyof HomePromoContent>) {
-    const field = key === "ctaEnabled" || key === "ctaLabel" ? "cta" : key === "target" ? "href" : key;
+    const field = key === "ctaEnabled" || key === "ctaLabel" ? "cta" : key === "target" ? "href" : SHAPE_KEYS.has(key) ? "shape" : key;
     if (allowed.has(field)) (result as Record<string, unknown>)[key] = content[key];
   }
   // An image needs its alternative text field too; dropping the image drops it.

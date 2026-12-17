@@ -1,4 +1,4 @@
-import type { HomePromoContent, HomePromoLayout, HomePromoTheme, PublicHomePromo } from "@42markets/contracts";
+import type { HomePromoContent, HomePromoDesign, HomePromoLayout, HomePromoTheme, PublicHomePromo } from "@42markets/contracts";
 
 import type { PromoSectionItem } from "@/src/components/organisms/PromoSection/PromoSection";
 
@@ -29,6 +29,10 @@ export interface HomePromoTileItem {
   href?: string;
   ctaLabel: string;
   media?: { src: string; alt: string };
+  /** Figma "Bannières" model; omitted: the classic tile colored by `theme`. */
+  design?: HomePromoDesign;
+  /** Lines inside a `forme-*` model's shape. */
+  shape?: { top?: string; value?: string; bottom?: string };
 }
 
 /**
@@ -51,6 +55,8 @@ export function toHomePromoTile(id: string, content: HomePromoContent, figures: 
     href: content.ctaEnabled ? content.href : undefined,
     ctaLabel: content.ctaLabel,
     media: content.imageUrl ? { src: content.imageUrl, alt: content.imageAlt ?? "" } : undefined,
+    design: content.design ?? undefined,
+    shape: { top: content.shapeTop ?? undefined, value: content.shapeValue ?? undefined, bottom: content.shapeBottom ?? undefined },
   };
 }
 

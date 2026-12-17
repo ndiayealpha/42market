@@ -4,15 +4,18 @@ import {
   type AdminHomePromo,
   HOME_PROMO_BADGE_ICONS,
   HOME_PROMO_COLOR_KEYS,
+  HOME_PROMO_DESIGNS,
   HOME_PROMO_LAYOUTS,
   HOME_PROMO_TEMPLATE_DEFINITIONS,
   HOME_PROMO_THEMES,
   type HomePromoColorKey,
   type HomePromoContent,
+  type HomePromoDesign,
   type HomePromoField,
   homePromoContentSchema,
   homePromoImageUrlSchema,
   IMAGE_UPLOAD_RULES,
+  isShapeDesign,
   type UpdateHomePromoRequest,
 } from "@42markets/contracts";
 import { type ReactNode, useCallback, useId, useState } from "react";
@@ -25,6 +28,7 @@ import { PromoCard } from "@/src/components/organisms/PromoCard/PromoCard";
 import { PROMO_THEMES } from "@/src/components/organisms/PromoCard/PromoCard.themes";
 import { type DealFigures, toHomePromoTile, toPromoSectionItem } from "@/src/domain/home-promos";
 import { HomePromoTile } from "@/src/features/home/HomePromoTile";
+import { PROMO_DESIGNS } from "@/src/features/home/promo-designs";
 import { adminApi } from "@/src/lib/backend/admin-api";
 import { useToast } from "@/src/providers/toast-provider";
 
@@ -71,6 +75,66 @@ function Field({ label, htmlFor, hint, error, children }: { label: string; htmlF
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Admin thumbnails: the real tile at half size. */
+function DesignThumb({ item }: { item: Parameters<typeof HomePromoTile>[0]["item"] }) {
+  return (
+    <div className="pointer-events-none h-[83px] w-[166px] overflow-hidden" aria-hidden>
+      <div className="origin-top-left scale-50">
+        <HomePromoTile item={item} preview />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The 22 Figma "Bannières" models (plus the classic themed tile), each
+ * previewed with the promo's own text so the choice is made on the real result.
+ */
+function DesignPicker({ promoId, content, figures, onPick }: { promoId: string; content: HomePromoContent; figures: DealFigures | null; onPick: (design: HomePromoDesign | null) => void }) {
+  const option = (design: HomePromoDesign | null, label: string) => {
+    const example = design ? PROMO_DESIGNS[design].shapeExample : undefined;
+    const keepLines = content.shapeTop || content.shapeValue || content.shapeBottom;
+    const item = toHomePromoTile(promoId, {
+      ...content,
+      design,
+      ...(example && !keepLines ? { shapeTop: example.top || null, shapeValue: example.value || null, shapeBottom: example.bottom || null } : {}),
+    }, figures);
+    const selected = content.design === design;
+    return (
+      <button
+        key={design ?? "classic"}
+        type="button"
+        aria-pressed={selected}
+        onClick={() => onPick(design)}
+        className={`flex flex-col gap-1 rounded-xl border-2 p-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong ${
+          selected ? "border-foreground-strong bg-surface" : "border-transparent hover:border-border"
+        }`}
+      >
+        <DesignThumb item={item} />
+        <span className="text-xs font-semibold text-foreground-strong">{label}</span>
+      </button>
+    );
+  };
+  const imageDesigns = HOME_PROMO_DESIGNS.filter((design) => !isShapeDesign(design));
+  const shapeDesigns = HOME_PROMO_DESIGNS.filter((design) => isShapeDesign(design));
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="mb-1 text-xs font-semibold text-muted-foreground">Classique</p>
+        <div className="flex flex-wrap gap-1">{option(null, "Couleurs du thème")}</div>
+      </div>
+      <div>
+        <p className="mb-1 text-xs font-semibold text-muted-foreground">Avec image ({imageDesigns.length})</p>
+        <div className="flex flex-wrap gap-1">{imageDesigns.map((design) => option(design, PROMO_DESIGNS[design].label))}</div>
+      </div>
+      <div>
+        <p className="mb-1 text-xs font-semibold text-muted-foreground">Sans image, avec forme ({shapeDesigns.length})</p>
+        <div className="flex flex-wrap gap-1">{shapeDesigns.map((design) => option(design, PROMO_DESIGNS[design].label))}</div>
+      </div>
     </div>
   );
 }
@@ -152,6 +216,17 @@ export function HomePromoEditor({
   }
 
   const preview = toPromoSectionItem(promo.id, content, figures);
+  const designSpec = content.design ? PROMO_DESIGNS[content.design] : null;
+
+  function pickDesign(design: HomePromoDesign | null) {
+    setDraft((current) => {
+      const example = design ? PROMO_DESIGNS[design].shapeExample : undefined;
+      const { shapeTop, shapeValue, shapeBottom } = current.content;
+      // A shape model starts with its Figma example lines, to be rewritten; lines already typed are kept.
+      const lines = example && !shapeTop && !shapeValue && !shapeBottom ? { shapeTop: example.top || null, shapeValue: example.value || null, shapeBottom: example.bottom || null } : {};
+      return { ...current, content: { ...current.content, design, ...lines } };
+    });
+  }
 
   return (
     <Card variant="elevated" className="flex flex-col gap-5">
@@ -258,8 +333,35 @@ export function HomePromoEditor({
         />
       </fieldset>
 
+      {has("design") && (
+        <fieldset className="flex flex-col gap-4 rounded-2xl border border-border p-4">
+          <legend className="px-1 text-sm font-bold text-foreground-strong">Modèle visuel (ordinateur)</legend>
+          <p className="text-xs text-muted-foreground">
+            Le modèle fixe les couleurs du bloc sur ordinateur. Sur mobile et tablette, le bloc garde le thème et la mise en page choisis dans « Apparence ».
+          </p>
+          <DesignPicker promoId={promo.id} content={content} figures={figures} onPick={pickDesign} />
+          {designSpec && !designSpec.shape && !content.imageUrl && (
+            <p className="text-xs font-semibold text-foreground-strong">Ce modèle affiche une image à droite : ajoutez-en une dans « Image ». Sans image, le texte prend toute la largeur.</p>
+          )}
+          {designSpec?.shape && has("shape") && (
+            <div className="grid gap-4 md:grid-cols-3">
+              <Field label="Forme : ligne du haut" htmlFor={`${id}-shape-top`} error={errors.shapeTop}>
+                <input id={`${id}-shape-top`} className={INPUT} value={content.shapeTop ?? ""} maxLength={24} onChange={(event) => set("shapeTop", event.target.value || null)} />
+              </Field>
+              <Field label="Forme : valeur (grande)" htmlFor={`${id}-shape-value`} error={errors.shapeValue} hint="12 caractères maximum.">
+                <input id={`${id}-shape-value`} className={INPUT} value={content.shapeValue ?? ""} maxLength={12} onChange={(event) => set("shapeValue", event.target.value || null)} />
+              </Field>
+              <Field label="Forme : ligne du bas" htmlFor={`${id}-shape-bottom`} error={errors.shapeBottom}>
+                <input id={`${id}-shape-bottom`} className={INPUT} value={content.shapeBottom ?? ""} maxLength={24} onChange={(event) => set("shapeBottom", event.target.value || null)} />
+              </Field>
+              <p className="text-xs text-muted-foreground md:col-span-3">Les trois lignes vides : la forme est masquée.</p>
+            </div>
+          )}
+        </fieldset>
+      )}
+
       <fieldset className="grid gap-4 rounded-2xl border border-border p-4 md:grid-cols-2">
-        <legend className="px-1 text-sm font-bold text-foreground-strong">Apparence</legend>
+        <legend className="px-1 text-sm font-bold text-foreground-strong">Apparence{designSpec ? " (mobile et tablette)" : ""}</legend>
         <Field label="Thème de couleurs" htmlFor={`${id}-theme`}>
           <select id={`${id}-theme`} className={INPUT} value={content.theme} onChange={(event) => setDraft((current) => ({ ...current, content: { ...current.content, theme: event.target.value as HomePromoContent["theme"], colors: {} } }))}>
             {HOME_PROMO_THEMES.map((theme) => (
