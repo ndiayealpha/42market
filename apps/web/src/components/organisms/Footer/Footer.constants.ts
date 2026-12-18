@@ -75,8 +75,11 @@ export const MERCHANT_LINKS: FooterLinkGroupConfig = {
 export const LEGAL_LINKS: LegalLink[] = [
   { label: "Mentions Légales", href: routes.main.legalNotice },
   { label: "Politique de Confidentialité", href: routes.main.privacyPolicy },
-  { label: "CGV & Rétractation", href: routes.main.termsOfSale },
-  { label: "Gestion des Cookies", href: routes.main.cookiePolicy },
+  { label: "CGU / CGV", href: routes.main.termsOfSale },
+  { label: "Médiation & Rétractation", href: routes.main.mediation },
+  { label: "Gestion des Cookies", href: `${routes.main.privacyPolicy}#cookies` },
+  { label: "Informations alimentaires", href: routes.main.foodInformation },
+  { label: "Conditions vendeurs", href: routes.main.sellerTerms },
 ];
 
 // ── Desktop footer (Figma "Nouveau Footer") ─────────────────────────────────
@@ -108,5 +111,8 @@ export const FOOTER_DESKTOP_LEGAL_LINKS: LegalLink[] = [
   { label: "Mentions Légales", href: routes.main.legalNotice },
   { label: "Confidentialité", href: routes.main.privacyPolicy },
   { label: "CGV", href: routes.main.termsOfSale },
-  { label: "Cookies", href: routes.main.cookiePolicy },
+  { label: "Rétractation", href: routes.main.mediation },
+  { label: "Cookies", href: `${routes.main.privacyPolicy}#cookies` },
+  { label: "Allergènes", href: routes.main.foodInformation },
+  { label: "Vendeurs", href: routes.main.sellerTerms },
 ];

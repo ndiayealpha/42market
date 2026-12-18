@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 
-import { LegalPageTemplate } from "@/src/features/legal/LegalPageTemplate";
+import { PrivacyPolicyContent } from "@/src/features/legal/content/PrivacyPolicyContent";
 import { routes } from "@/src/lib/routing/routes";
 
 export const metadata: Metadata = {
-  title: "Politique de Confidentialité | 42 Markets",
+  title: "Politique de confidentialité & cookies | 42 Markets",
+  description: "Données collectées, finalités, durées de conservation, vos droits RGPD et les cookies utilisés par 42 Markets.",
   alternates: { canonical: routes.main.privacyPolicy },
 };
 
 export default function PrivacyPolicyPage() {
-  return <LegalPageTemplate title="Politique de Confidentialité" />;
+  return <PrivacyPolicyContent />;
 }

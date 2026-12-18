@@ -83,6 +83,12 @@ export const routes = {
     privacyPolicy: "/main/politique-de-confidentialite",
     termsOfSale: "/main/cgv",
     cookiePolicy: "/main/gestion-des-cookies",
+    /** Médiation de la consommation & droit de rétractation (formulaire type). */
+    mediation: "/main/mediation-et-retractation",
+    /** Informations alimentaires, allergènes (INCO) & traçabilité. */
+    foodInformation: "/main/informations-alimentaires",
+    /** Conditions générales vendeurs & charte partenaires. */
+    sellerTerms: "/main/commercants/conditions-vendeurs",
   },
   /**
    * The merchant back-office — a distinct section from `/main` (its own
@@ -203,6 +209,9 @@ const PROTECTED_EXCEPTIONS: string[] = [
   routes.main.privacyPolicy,
   routes.main.termsOfSale,
   routes.main.cookiePolicy,
+  routes.main.mediation,
+  routes.main.foodInformation,
+  routes.main.sellerTerms,
 ];
 
 /**

@@ -45,6 +45,9 @@ describe("routes", () => {
     expect(isProtectedRoute(routes.main.privacyPolicy)).toBe(false);
     expect(isProtectedRoute(routes.main.termsOfSale)).toBe(false);
     expect(isProtectedRoute(routes.main.cookiePolicy)).toBe(false);
+    expect(isProtectedRoute(routes.main.mediation)).toBe(false);
+    expect(isProtectedRoute(routes.main.foodInformation)).toBe(false);
+    expect(isProtectedRoute(routes.main.sellerTerms)).toBe(false);
   });
 
   it("carves out the home page and the cart as public, but not the checkout nested under the cart", () => {

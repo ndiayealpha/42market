@@ -21,6 +21,9 @@ const STATIC_PAGES = [
   routes.main.merchantOnboarding,
   routes.main.termsOfSale,
   routes.main.privacyPolicy,
+  routes.main.mediation,
+  routes.main.foodInformation,
+  routes.main.sellerTerms,
 ];
 
 async function getData<T>(path: string): Promise<T | null> {

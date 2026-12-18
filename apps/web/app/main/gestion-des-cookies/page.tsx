@@ -1,13 +1,8 @@
-import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
 
-import { LegalPageTemplate } from "@/src/features/legal/LegalPageTemplate";
 import { routes } from "@/src/lib/routing/routes";
 
-export const metadata: Metadata = {
-  title: "Gestion des Cookies | 42 Markets",
-  alternates: { canonical: routes.main.cookiePolicy },
-};
-
+/** The cookie policy is section 8 of the privacy policy (Figma "Politique de Confidentialité & Gestion des Cookies"). */
 export default function CookiePolicyPage() {
-  return <LegalPageTemplate title="Gestion des Cookies" />;
+  permanentRedirect(`${routes.main.privacyPolicy}#cookies`);
 }
