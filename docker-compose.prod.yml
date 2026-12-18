@@ -61,6 +61,8 @@ services:
     environment:
       NODE_ENV: production
       BACKEND_URL: http://api:4000
+      # Public address: share previews, robots.txt, sitemap.xml.
+      SITE_URL: https://${DOMAIN}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET manquant dans .env.prod}
     depends_on:
       api:

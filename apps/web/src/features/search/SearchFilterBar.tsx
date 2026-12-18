@@ -16,7 +16,7 @@ export interface SearchFilterBarProps {
   promoOnly: boolean;
   storeSlug: string;
   sort: SearchSortOption;
-  /** Count of every store currently in the result set — the "Toutes les épicerie" chip's own `{n}`. */
+  /** Count of every store currently in the result set — the "Toutes les épiceries" chip's own `{n}`. */
   totalStoresCount: number;
   buildHref: (overrides: SearchFilterBarOverrides) => string;
   onSortChange: (sort: SearchSortOption) => void;
@@ -34,7 +34,7 @@ export function SearchFilterBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex flex-wrap gap-2">
-        <FilterChip href={buildHref({ storeSlug: "all" })} label={`Toutes les épicerie ${totalStoresCount}`} isActive={storeSlug === "all"} />
+        <FilterChip href={buildHref({ storeSlug: "all" })} label={`Toutes les épiceries ${totalStoresCount}`} isActive={storeSlug === "all"} />
         <FilterChip href={buildHref({ promoOnly: !promoOnly })} icon="tag" label="Promo en cours" isActive={promoOnly} />
       </div>
       <Select icon="sort" options={SORT_OPTIONS} value={sort} onChange={onSortChange} aria-label="Trier les résultats" className="ml-auto" />

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { parseNewArrivalCategory } from "@/src/domain/new-arrival";
-import { verifySession } from "@/src/features/auth/server";
 import { NewArrivalsView } from "@/src/features/new-arrivals/NewArrivalsView";
 import { routes } from "@/src/lib/routing/routes";
 import { newArrivalsRepository } from "@/src/services/new-arrivals.repository";
@@ -16,9 +15,8 @@ interface PageProps {
   searchParams: Promise<{ categorie?: string }>;
 }
 
+/** Public, like "Bons plans": recent arrivals are a discovery page (its "Voir mes notifications" link asks for a sign-in at the click). */
 export default async function NewArrivalsPage({ searchParams }: PageProps) {
-  await verifySession(routes.main.newArrivals);
-
   const { categorie } = await searchParams;
   const categories = await newArrivalsRepository.getCategories();
 

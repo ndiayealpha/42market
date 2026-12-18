@@ -4,6 +4,7 @@ import type { Prisma } from "@42markets/db";
 
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { expandSearchTerms, FUZZY_MIN_LENGTH, FUZZY_MIN_SIMILARITY } from "./search-terms.js";
 import { DAY_MS, NEW_PRODUCT_DAYS, SHORT_DATED_DAYS, toProductDto } from "./product-rules.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
 
@@ -28,7 +29,7 @@ export class CatalogService {
   }
 
   async listShopProducts(shopSlug: string, query: ProductsQuery): Promise<ProductsPageDto> {
-    await this.assertActiveShop(shopSlug);
+    const shop = await this.assertActiveShop(shopSlug);
     const now = new Date();
 
     // The aisle alone: what the origin facet is computed on, so ticking an origin never hides the others.
@@ -50,7 +51,7 @@ export class CatalogService {
     if (query.filter === "low-stock") and.push({ stockQuantity: { gt: 0, lte: this.db.product.fields.lowStockThreshold } });
     if (query.filter === "new") and.push({ createdAt: { gte: new Date(now.getTime() - NEW_PRODUCT_DAYS * DAY_MS) } });
     if (query.filter === "best") and.push({ orderItems: { some: { order: { status: { in: [...SOLD_ORDER_STATUSES] } } } } });
-    if (query.q) and.push({ OR: [{ name: { contains: query.q, mode: "insensitive" } }, { description: { contains: query.q, mode: "insensitive" } }] });
+    if (query.q) and.push({ id: { in: [...(await this.matchingProducts(query.q, shop.id)).keys()] } });
     if (query.rayon && query.sous) and.push({ catalogProduct: { subcategory: query.sous } });
     if (query.inStock) and.push({ stockQuantity: { gt: 0 } });
     if (Object.keys(price).length > 0) and.push({ price });
@@ -114,10 +115,11 @@ export class CatalogService {
   /** Cross-shop listing: text search, running promotions, or recent arrivals. */
   async search(query: ProductSearchQuery): Promise<ProductDto[]> {
     const now = new Date();
+    const matches = query.q ? await this.matchingProducts(query.q) : null;
     const where: Prisma.ProductWhereInput = {
       ...VISIBLE,
       ...(query.ids ? { id: { in: query.ids } } : {}),
-      ...(query.q ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { description: { contains: query.q, mode: "insensitive" } }] } : {}),
+      ...(matches ? { id: { in: query.ids ? query.ids.filter((id) => matches.has(id)) : [...matches.keys()] } } : {}),
       ...(query.filter === "promo" ? this.runningPromo(now) : {}),
       ...(query.filter === "new" ? { createdAt: { gte: new Date(now.getTime() - NEW_PRODUCT_DAYS * 24 * 60 * 60 * 1000) } } : {}),
     };
@@ -127,7 +129,33 @@ export class CatalogService {
       orderBy: query.filter === "new" ? [{ createdAt: "desc" }] : [{ orderItems: { _count: "desc" } }, { name: "asc" }],
       take: query.limit,
     });
-    return rows.map((row) => toProductDto(row, now));
+    // Best text match first (name, then description, then close spelling); popularity breaks ties.
+    const ranked = matches ? [...rows].sort((a, b) => (matches.get(b.id) ?? 0) - (matches.get(a.id) ?? 0)) : rows;
+    return ranked.map((row) => toProductDto(row, now));
+  }
+
+  /**
+   * Active products matching a customer's search → their match score:
+   * 2 the name contains it, 1 the description does, else the closeness of
+   * the spelling (pg_trgm). Accents and case never matter, and known other
+   * names count ("okra" finds "gombo").
+   */
+  private async matchingProducts(query: string, shopId?: string): Promise<Map<string, number>> {
+    const terms = expandSearchTerms(query);
+    if (terms.length === 0) return new Map();
+    const rows = await this.db.$queryRaw<Array<{ id: string; score: number }>>`
+      SELECT id, score FROM (
+        SELECT p.id, MAX(GREATEST(
+          CASE WHEN strpos(unaccent(lower(p.name)), t) > 0 THEN 2 ELSE 0 END,
+          CASE WHEN strpos(unaccent(lower(p.description)), t) > 0 THEN 1 ELSE 0 END,
+          CASE WHEN length(t) >= ${FUZZY_MIN_LENGTH} THEN word_similarity(t, unaccent(lower(p.name))) ELSE 0 END
+        ))::float8 AS score
+        FROM products p CROSS JOIN unnest(${terms}::text[]) AS t
+        WHERE p.is_active AND (${shopId ?? null}::text IS NULL OR p.shop_id = ${shopId ?? null})
+        GROUP BY p.id
+      ) matched
+      WHERE score >= ${FUZZY_MIN_SIMILARITY}`;
+    return new Map(rows.map((row) => [row.id, Number(row.score)]));
   }
 
   /**

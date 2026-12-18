@@ -81,3 +81,20 @@ describe("routes", () => {
     expect(resolveCallbackUrl(undefined)).toBe(routes.main.home);
   });
 });
+
+describe("isProtectedRoute — public discovery pages and dead links", () => {
+  it("opens the new arrivals to visitors", () => {
+    expect(isProtectedRoute(routes.main.newArrivals)).toBe(false);
+  });
+
+  it("lets an unknown /main address reach the 404 page instead of the sign-in", () => {
+    expect(isProtectedRoute("/main/page-qui-n-existe-pas")).toBe(false);
+    expect(isProtectedRoute("/main/page-qui-n-existe-pas/x")).toBe(false);
+  });
+
+  it("keeps the real customer pages protected", () => {
+    for (const path of [routes.main.orders, routes.main.profile, routes.main.favorites, routes.main.checkout, routes.main.invitation("abc"), routes.main.orderDetail("o1")]) {
+      expect(isProtectedRoute(path)).toBe(true);
+    }
+  });
+});

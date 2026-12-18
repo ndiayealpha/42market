@@ -18,3 +18,9 @@ describe("formatSearchResultsSummary", () => {
     );
   });
 });
+
+describe("formatSearchResultsSummary — several towns", () => {
+  it("leaves the town out when the épiceries are in different towns", () => {
+    expect(formatSearchResultsSummary(3, 2, "")).toBe("3 résultats Click & Collect • 2 épiceries partenaires actives");
+  });
+});

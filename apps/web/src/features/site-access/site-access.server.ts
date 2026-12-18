@@ -29,7 +29,8 @@ export async function isSiteRestricted(options: { fresh?: boolean } = {}): Promi
   }
 }
 
-/** Paths a visitor still reaches while the site is restricted: the gate itself and the password-reset pages (an admin who forgot theirs). */
+/** Paths a visitor still reaches while the site is restricted: the gate itself, the password-reset pages (an admin who forgot theirs) and robots.txt (which then forbids indexing). */
 export function isReachableWhileRestricted(pathname: string): boolean {
+  if (pathname === "/robots.txt") return true;
   return ["/acces-restreint", "/auth/forgot-password", "/auth/reset-password"].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }

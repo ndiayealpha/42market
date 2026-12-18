@@ -49,9 +49,11 @@ export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, ini
   }, []);
 
   const days = useMemo(() => buildPickupDays(liveNow, store.openingHours), [liveNow, store.openingHours]);
-  const [selectedDateIso, setSelectedDateIso] = useState(() => initialDateIso ?? days[0]?.dateIso ?? "");
-
   const slotsByDay = useMemo(() => buildSlotsByDay(store, liveNow, rules), [store, liveNow, rules]);
+  // Opens on the first day that still has a bookable slot: late in the day, "Aujourd'hui" is all past slots.
+  const [selectedDateIso, setSelectedDateIso] = useState(
+    () => initialDateIso ?? days.find((day) => slotsByDay.get(day.dateIso)?.some((slot) => slot.status === "available"))?.dateIso ?? days[0]?.dateIso ?? ""
+  );
   const allSlots = useMemo(() => Array.from(slotsByDay.values()).flat(), [slotsByDay]);
   const selectedSlot = selectedSlotId ? allSlots.find((slot) => slot.id === selectedSlotId) : undefined;
   const isSelectionInvalid = selectedSlotId !== undefined && selectedSlot?.status !== "available";

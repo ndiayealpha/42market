@@ -26,6 +26,8 @@ export const routes = {
     favorites: "/main/favoris",
     /** Group preorders — hidden behind FEATURE_FLAGS.precommandesEnabled until a real reservation flow exists. */
     preorders: "/main/precommandes",
+    /** A team invitation link (merchant staff); the page itself requires a session. */
+    invitation: (token: string) => `/main/invitations/${encodeURIComponent(token)}`,
     orders: "/main/commandes",
     /** Alias for `contact` — was the app's one placeholder for every unbuilt "nous contacter" flow (checkout help, order tracking, recipe review/proposal, find-a-store, ...), pointing at a route with no page and a 404 on click. Now resolves to the real Contact page built for this mission instead of staying a second dead string. */
     support: "/main/contact",
@@ -186,6 +188,7 @@ const PROTECTED_PREFIXES: string[] = [routes.main.root, routes.commercant.root, 
  */
 const PROTECTED_EXCEPTIONS: string[] = [
   routes.main.bonsPlans,
+  routes.main.newArrivals,
   routes.main.search,
   routes.main.howItWorks,
   routes.main.faq,
@@ -239,7 +242,26 @@ export function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTES.includes(pathname);
 }
 
+/**
+ * First segments that exist under `/main` ("panier", "epiceries"…), read off
+ * `routes.main` itself. Anything else there is a dead link: it gets the 404
+ * page rather than a sign-in that would lead nowhere.
+ */
+const MAIN_SECTIONS = new Set(
+  Object.values(routes.main).flatMap((route) => {
+    const path = typeof route === "function" ? (route as (...args: string[]) => string)("x", "x") : route;
+    const section = /^\/main\/([^/?]+)/.exec(path)?.[1];
+    return section ? [section] : [];
+  })
+);
+
+function isUnknownMainPath(pathname: string): boolean {
+  const section = /^\/main\/([^/]+)/.exec(pathname)?.[1];
+  return section !== undefined && !MAIN_SECTIONS.has(section);
+}
+
 export function isProtectedRoute(pathname: string): boolean {
+  if (isUnknownMainPath(pathname)) return false;
   if (PROTECTED_EXCEPTIONS.some((exception) => pathname === exception || pathname.startsWith(`${exception}/`))) {
     return false;
   }

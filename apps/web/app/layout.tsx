@@ -7,6 +7,7 @@ import {
   APP_DESCRIPTION,
   APP_NAME,
 } from "@/src/lib/app-identity";
+import { SITE_URL } from "@/src/lib/seo/site-url";
 import { AuthApiProvider, SessionProvider } from "@/src/features/auth";
 import { defaultAuthClient, getCurrentUser } from "@/src/features/auth/server";
 import { getPlatformRules } from "@/src/lib/platform-rules.server";
@@ -35,8 +36,11 @@ const geistMono = Geist_Mono({
 // iPhone/iPad use once the site is added to the home screen. The favicon and
 // the touch icon are app/icon.png and app/apple-icon.png (generated from public/logo-mark.svg).
 export const metadata: Metadata = {
+  metadataBase: SITE_URL,
   title: APP_NAME,
   description: APP_DESCRIPTION,
+  // Share previews (WhatsApp, Facebook…): app/opengraph-image.tsx is the picture; no `openGraph` here, or its
+  // title would override every page's own (they fall back to the page's <title> and description).
   applicationName: APP_NAME,
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },

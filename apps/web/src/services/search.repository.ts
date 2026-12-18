@@ -63,6 +63,12 @@ function toSearchProduct(dto: ProductDto): SearchResultProduct {
  * by shop with each shop's real rating/distance/pickup time
  * (`GET /shops`). Recipes/articles cross-links are editorial content.
  */
+function singleCity(cities: Array<string | undefined>): string {
+  const distinct = new Set(cities);
+  const [only] = distinct;
+  return distinct.size === 1 && only ? only : "";
+}
+
 export const searchRepository: SearchRepository = {
   async search(query, filters) {
     const normalizedQuery = normalizeSearchQuery(query);
@@ -91,6 +97,7 @@ export const searchRepository: SearchRepository = {
           rating: store.rating > 0 ? { average: store.rating } : undefined,
           pickupLabel: `Express : prêt en ${store.pickupMinutes} min aux heures d'ouverture`,
           distanceLabel: formatDistance(store.distanceMeters),
+          distanceMeters: store.distanceMeters,
           highlight:
             promoCount > 0
               ? { kind: "neutral" as const, text: `${promoCount} article${promoCount > 1 ? "s" : ""} en promotion` }
@@ -106,7 +113,8 @@ export const searchRepository: SearchRepository = {
       query: normalizedQuery,
       totalResults: visible.reduce((sum, group) => sum + (group.resultsLink.kind === "catalog" ? group.resultsLink.totalCount : group.products.length), 0),
       totalStoresWithResults: visible.length,
-      cityLabel: stores[0]?.city ?? DEFAULT_CITY_LABEL,
+      // "… à Saint-Étienne" only when every listed épicerie is there: a far-away result must not be counted as local.
+      cityLabel: singleCity(visible.map((group) => stores.find((store) => store.id === group.slug)?.city)),
       groups: visible,
       crossLinks,
     };

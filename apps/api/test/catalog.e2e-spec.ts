@@ -117,7 +117,7 @@ describe("Catalog filters (e2e)", () => {
       where: { id: idOf("gombo") },
       data: { origin: "Côte d'Ivoire", catalogProductId: await sheet("gombo", "Légumes-fruits"), compareAtPrice: 5, promoEndsAt: new Date(Date.now() + 2 * hour) },
     });
-    await prisma.client.product.update({ where: { id: idOf("attieke") }, data: { origin: "Côte d'Ivoire" } });
+    await prisma.client.product.update({ where: { id: idOf("attieke") }, data: { name: "Attiéké frais", origin: "Côte d'Ivoire" } });
     await prisma.client.product.update({ where: { id: idOf("vieux") }, data: { createdAt: new Date(Date.now() - 30 * 24 * 3_600_000) } });
   });
 
@@ -143,6 +143,14 @@ describe("Catalog filters (e2e)", () => {
     expect(slugsOf(await list("q=BISSAP"))).toEqual(["bissap"]);
     expect(slugsOf(await list("filter=new"))).toEqual(["attieke", "bissap", "gombo"]);
     expect((await list("filter=best")).body.data.totalCount).toBe(0);
+  });
+
+  it("finds a product whatever the accents, a close spelling or another name for it", async () => {
+    expect(slugsOf(await list("q=atieke"))).toEqual(["attieke"]);
+    expect(slugsOf(await list(`q=${encodeURIComponent("ATTIÉKÉ")}`))).toEqual(["attieke"]);
+    expect(slugsOf(await list("q=bisap"))).toEqual(["bissap"]);
+    expect(slugsOf(await list("q=okra"))).toEqual(["gombo"]);
+    expect(slugsOf(await list("q=zzzz"))).toEqual([]);
   });
 
   it("narrows the running promotions to flash sales or short-dated (anti-gaspi) products", async () => {

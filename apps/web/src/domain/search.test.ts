@@ -6,6 +6,7 @@ import {
   parseSearchFilters,
   resolveStoreResultsLink,
   type SearchStoreGroup,
+  sortSearchGroups,
 } from "@/src/domain/search";
 
 describe("normalizeSearchQuery", () => {
@@ -69,5 +70,13 @@ describe("filterSearchGroups", () => {
 
   it("drops a group with no promo product left when promoOnly is on", () => {
     expect(filterSearchGroups(GROUPS, { promoOnly: true, storeSlug: "all", sort: "distance" }).map((g) => g.slug)).toEqual(["loirivoire"]);
+  });
+});
+
+describe("sortSearchGroups — distance", () => {
+  it("puts the nearest épicerie first and unknown distances last", () => {
+    const group = (slug: string, distanceMeters?: number) => ({ slug, distanceMeters }) as SearchStoreGroup;
+    const sorted = sortSearchGroups([group("far", 550_500), group("unknown"), group("near", 1_800)], "distance");
+    expect(sorted.map((g) => g.slug)).toEqual(["near", "far", "unknown"]);
   });
 });

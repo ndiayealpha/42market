@@ -19,6 +19,8 @@ export interface SearchStoreGroup {
   rating?: { average: number; reviewCount?: number };
   pickupLabel: string;
   distanceLabel: string;
+  /** For the "distance" sort; omitted when unknown (listed last). */
+  distanceMeters?: number;
   highlight: StoreHighlight;
   resultsLink: StoreResultsLink;
   products: SearchResultProduct[];
@@ -83,7 +85,7 @@ export function sortSearchGroups(groups: SearchStoreGroup[], sort: SearchSortOpt
   const sorted = [...groups];
   switch (sort) {
     case "distance":
-      return sorted;
+      return sorted.sort((a, b) => (a.distanceMeters ?? Infinity) - (b.distanceMeters ?? Infinity));
     case "price-asc":
       return sorted.sort((a, b) => Math.min(...a.products.map((p) => p.price), Infinity) - Math.min(...b.products.map((p) => p.price), Infinity));
     default: {
