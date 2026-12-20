@@ -1,11 +1,11 @@
 "use client";
 
+import { PRODUCT_GALLERY_MAX } from "@42markets/contracts";
 import { useState, type ReactNode } from "react";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
-import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
 import { formatEditorialTag } from "@/src/domain/catalog";
 import {
   describeExpiry,
@@ -21,6 +21,7 @@ import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
 import { MerchantPageHeader } from "./MerchantPageHeader";
+import { ProductPhotosEditor } from "./ProductPhotosEditor";
 import { MerchantStockIcon } from "./MerchantStockIcons";
 import { StockButton, StockButtonLink, StockInset, StockPanel, StockPanelTitle, StockPill } from "./MerchantStockUi";
 import { StockTabs } from "./MerchantStocksTemplate";
@@ -34,8 +35,9 @@ export interface MerchantProductSheetTemplateProps {
   isSaving: boolean;
   /** Validation message under the save button (price incoherent…). */
   saveError: string | null;
-  onChangePhoto?: (file: File) => void;
-  isUploadingPhoto?: boolean;
+  /** Main photo + the shop's extras, in order (see `ProductPhotosEditor`). */
+  onPhotosChange?: (photos: string[]) => void;
+  isSavingPhotos?: boolean;
   onDelete: () => void;
   isDeleting: boolean;
   /** False for a MEMBER or a suspended shop: everything read-only. */
@@ -71,7 +73,7 @@ const STAGES = (item: MerchantStockItem, draftActive: boolean) => [
 
 /** Figma "Fiche produit" (239-6929): every field below is a real product column, saved in one PATCH. */
 export function MerchantProductSheetTemplate(props: MerchantProductSheetTemplateProps) {
-  const { item, draft, onDraftChange, onSave, isSaving, saveError, onChangePhoto, isUploadingPhoto = false, onDelete, isDeleting, canWrite, counts, getFilterHref, now } = props;
+  const { item, draft, onDraftChange, onSave, isSaving, saveError, onPhotosChange, isSavingPhotos = false, onDelete, isDeleting, canWrite, counts, getFilterHref, now } = props;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const reference = parseAmount(draft.referencePrice);
   const price = parseAmount(draft.price);
@@ -110,11 +112,6 @@ export function MerchantProductSheetTemplate(props: MerchantProductSheetTemplate
               <ProductImage src={item.image.src} alt={item.image.alt} aspectRatio="1/1" sizes="96px" className="h-full w-full" />
               <span className="absolute bottom-1.5 left-1/2 max-w-[90px] -translate-x-1/2 truncate rounded-full bg-foreground-strong px-2 py-0.5 text-[11px] font-semibold text-white">{item.packagingLabel}</span>
             </div>
-            {onChangePhoto && canWrite && !item.catalog && (
-              <PhotoPickButton onPick={onChangePhoto} disabled={isUploadingPhoto} className="text-xs font-semibold text-foreground-strong underline underline-offset-2">
-                {isUploadingPhoto ? "Envoi…" : "Changer la photo"}
-              </PhotoPickButton>
-            )}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap gap-1.5">
@@ -164,6 +161,24 @@ export function MerchantProductSheetTemplate(props: MerchantProductSheetTemplate
           </ul>
         </StockPanel>
       </div>
+
+      {onPhotosChange && (
+        <StockPanel className="flex flex-col gap-4">
+          <StockPanelTitle
+            icon={<MerchantStockIcon name="camera" size={20} />}
+            title="Photos"
+            aside={<span className="text-xs text-ink-muted">Défilent sur la page produit, dans cet ordre</span>}
+          />
+          <ProductPhotosEditor
+            photos={[...(item.image.src ? [item.image.src] : []), ...(item.gallery ?? [])]}
+            mainLocked={Boolean(item.catalog && item.image.src)}
+            max={1 + PRODUCT_GALLERY_MAX}
+            onChange={onPhotosChange}
+            disabled={readOnly || isSavingPhotos}
+            productName={item.name}
+          />
+        </StockPanel>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">

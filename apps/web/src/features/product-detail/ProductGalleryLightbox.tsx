@@ -8,9 +8,12 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 
+import { getImageProps } from "next/image";
+
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { IconButton } from "@/src/components/atoms/IconButton/IconButton";
 import { useFocusTrap } from "@/src/components/molecules/Dialog/useFocusTrap";
+import { isOptimizableSrc } from "@/src/lib/images/image-src";
 
 export interface ProductGalleryLightboxSlide {
   kind: "photo" | "video";
@@ -39,6 +42,17 @@ function prefersReducedMotion(): boolean {
 function touchDistance(touches: React.TouchList): number {
   const [a, b] = [touches[0], touches[1]];
   return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
+/**
+ * The full-screen view gets a screen-sized copy (srcset up to 2048 px, AVIF/WebP)
+ * rather than the uploaded original, which can weigh several MB. A plain <img>
+ * is kept because the zoom/pan relies on free CSS transforms.
+ */
+function lightboxSource(src: string): { src: string; srcSet?: string; sizes?: string } {
+  if (!isOptimizableSrc(src)) return { src };
+  const { props } = getImageProps({ src, alt: "", fill: true, sizes: "100vw" });
+  return { src: props.src, srcSet: props.srcSet, sizes: props.sizes };
 }
 
 /**
@@ -196,7 +210,7 @@ export function ProductGalleryLightbox({ open, onClose, slides, activeIndex, onN
           slide && (
             // eslint-disable-next-line @next/next/no-img-element -- lightbox needs free-form CSS transform zoom/pan; next/image's fill+object-fit doesn't compose with a dynamic transform-origin the same way
             <img
-              src={slide.src}
+              {...lightboxSource(slide.src)}
               alt={slide.alt}
               onClick={handleImageClick}
               className={`max-h-full max-w-full cursor-zoom-in select-none object-contain ${transitionClass} ${scale > 1 ? "cursor-grab" : ""}`}

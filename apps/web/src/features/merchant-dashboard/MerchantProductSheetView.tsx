@@ -8,7 +8,6 @@ import { useDeleteMerchantStockItem, useMerchantStockItem, useMerchantStockPage 
 import { useUpdateMerchantStockItem } from "@/src/hooks/useUpdateMerchantStockItem";
 import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
-import { uploadsRepository } from "@/src/services/uploads.repository";
 
 import { MerchantProductSheetTemplate } from "./MerchantProductSheetTemplate";
 import { stocksHref } from "./MerchantStocksView";
@@ -31,7 +30,6 @@ export function MerchantProductSheetView({ itemId, canWrite }: MerchantProductSh
   const [now] = useState(() => new Date());
   const [draft, setDraft] = useState<MerchantProductSheetDraft | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isDeleted, setIsDeleted] = useState(false);
   // Render-time state adjustment (not an effect): seed the draft the instant the item loads.
   const [seededItemId, setSeededItemId] = useState<string | null>(null);
@@ -45,16 +43,12 @@ export function MerchantProductSheetView({ itemId, canWrite }: MerchantProductSh
   if (!item || !draft) return null;
   const stockItem = item;
 
-  async function handleChangePhoto(file: File) {
-    setIsUploadingPhoto(true);
-    try {
-      const src = await uploadsRepository.uploadShopImage(file);
-      updateItem.mutate({ id: stockItem.id, patch: { image: { src, alt: stockItem.name } } }, { onSuccess: () => toast.show("Photo mise à jour.", "success") });
-    } catch (error) {
-      toast.show(error instanceof Error ? error.message : "L'envoi a échoué.", "error");
-    } finally {
-      setIsUploadingPhoto(false);
-    }
+  /** Saved at once (like the old single photo): the first photo is the main one, unless it's the shared sheet's. */
+  function handlePhotosChange(photos: string[]) {
+    const patch = stockItem.catalog
+      ? { gallery: stockItem.image.src ? photos.slice(1) : photos }
+      : { image: { src: photos[0], alt: stockItem.name }, gallery: photos.slice(1) };
+    updateItem.mutate({ id: stockItem.id, patch }, { onSuccess: () => toast.show("Photos mises à jour.", "success") });
   }
 
   function handleSave() {
@@ -87,8 +81,8 @@ export function MerchantProductSheetView({ itemId, canWrite }: MerchantProductSh
       onSave={handleSave}
       isSaving={updateItem.isPending}
       saveError={saveError}
-      onChangePhoto={handleChangePhoto}
-      isUploadingPhoto={isUploadingPhoto}
+      onPhotosChange={handlePhotosChange}
+      isSavingPhotos={updateItem.isPending}
       onDelete={() =>
         deleteItem.mutate(stockItem.id, {
           onSuccess: () => {

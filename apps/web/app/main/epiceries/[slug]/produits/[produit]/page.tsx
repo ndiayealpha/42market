@@ -46,7 +46,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
     <>
       {/* `buildProductJsonLd` already escapes its own output against `</script>` injection — the one legitimate use of `dangerouslySetInnerHTML` on this page. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <ProductDetailView storeSlug={slug} productSlug={produit} />
+      <ProductDetailView storeSlug={slug} productSlug={produit} initialProduct={product} />
     </>
   );
 }

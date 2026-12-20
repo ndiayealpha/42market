@@ -16,8 +16,7 @@ import { useId, useState } from "react";
 import { Button } from "@/src/components/atoms/Button/Button";
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
-import { PromoSection } from "@/src/components/organisms/PromoSection/PromoSection";
-import { type DealFigures, HOME_PROMO_HINT, toHomePromoTile, toPromoSectionItem } from "@/src/domain/home-promos";
+import { type DealFigures, toHomePromoTile } from "@/src/domain/home-promos";
 import { HomePromoRail } from "@/src/features/home/HomePromoRail";
 import { useStoreDeals } from "@/src/hooks/useStoreDeals";
 import { adminApi } from "@/src/lib/backend/admin-api";
@@ -428,15 +427,15 @@ export function AdminHomePromosView() {
             </div>
             <div className="overflow-hidden rounded-2xl border border-border bg-background">
               <p className="px-4 pt-4 text-xs font-semibold text-muted-foreground">Mobile et tablette</p>
-              <PromoSection
-                title={settings.title}
-                totalCount={figures?.promoCount ?? 0}
-                seeAll={{ label: settings.seeAllLabel, href: settings.seeAllHref }}
-                items={previewPromos.map((promo) => toPromoSectionItem(promo.id, promo.content, figures))}
-                rows={1}
-                hint={HOME_PROMO_HINT}
-                autoScroll={{ enabled: settings.autoScroll, speedPxPerSecond: settings.speedPxPerSecond, pauseOnHover: settings.pauseOnHover }}
-              />
+              <div className="mk-type-native max-w-[390px] p-4">
+                <HomePromoRail
+                  title={settings.title}
+                  items={previewPromos.map((promo) => toHomePromoTile(promo.id, promo.content, figures))}
+                  autoScroll={{ enabled: settings.autoScroll, speedPxPerSecond: settings.speedPxPerSecond, pauseOnHover: settings.pauseOnHover }}
+                  scale={0.8}
+                  preview
+                />
+              </div>
             </div>
           </div>
         )}

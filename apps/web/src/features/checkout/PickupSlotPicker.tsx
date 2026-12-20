@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Section } from "@/src/components/layout/Section/Section";
-import { applySlotSelection, type PickupSlot } from "@/src/domain/checkout";
+import { Icon } from "@/src/components/atoms/Icon/Icon";
+import { applySlotSelection, formatPickupSlotLabel, type PickupSlot } from "@/src/domain/checkout";
 import type { StoreDetail } from "@/src/domain/store-detail";
 
 import { ConsigneNotice } from "./ConsigneNotice";
@@ -95,7 +96,17 @@ export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, ini
     }
   }, [isSelectionInvalid, nextAvailableSlotId, onSelectSlot]);
 
-  const activeSlots = applySlotSelection(slotsByDay.get(selectedDateIso) ?? [], selectedSlotId);
+  // Slots already over can never be picked again: listing them only pushes the bookable ones down the screen.
+  const activeSlots = applySlotSelection(slotsByDay.get(selectedDateIso) ?? [], selectedSlotId).filter(
+    (slot) => slot.kind !== "window" || new Date(slot.endIso) > liveNow
+  );
+  const selectedDay = selectedSlot
+    ? days.find((day) => slotsByDay.get(day.dateIso)?.some((slot) => slot.id === selectedSlot.id))
+    : undefined;
+  const selectionSummary =
+    selectedSlot && !isSelectionInvalid
+      ? `${selectedDay?.label ?? ""} · ${selectedSlot.kind === "window" ? formatPickupSlotLabel(selectedSlot) : `Prêt express (~${selectedSlot.readyInMinutes} min)`}`
+      : undefined;
 
   return (
     <Section id="moment-choisi" headingTabIndex={-1} title="Choisissez votre créneau de retrait">
@@ -121,6 +132,16 @@ export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, ini
             />
           )}
         </div>
+
+        <p
+          aria-live="polite"
+          className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm ${
+            selectionSummary ? "bg-catalog-badge-cream font-semibold text-foreground-strong" : "bg-catalog-chip text-muted-foreground"
+          }`}
+        >
+          <Icon name={selectionSummary ? "check-circle" : "clock"} size={16} decorative />
+          {selectionSummary ? <span>Retrait : {selectionSummary}</span> : <span>Touchez un horaire pour réserver votre retrait.</span>}
+        </p>
 
         <ConsigneNotice storeName={store.name} />
       </div>

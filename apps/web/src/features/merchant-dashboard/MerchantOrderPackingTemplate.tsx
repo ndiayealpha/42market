@@ -46,7 +46,7 @@ function formatSize(bytes: number): string {
 export function PackingPhotoPreview({ photo, order }: { photo: NonNullable<MerchantOrder["packingPhoto"]>; order: Pick<MerchantOrder, "number"> }) {
   return (
     <div className="relative aspect-[262/178] w-full overflow-hidden bg-catalog-chip">
-      <Image src={photo.src} alt={`Photo du colis de la commande ${order.number}`} fill sizes="(min-width: 1024px) 262px, 100vw" className="object-cover" unoptimized />
+      <Image src={photo.src} alt={`Photo du colis de la commande ${order.number}`} fill sizes="(min-width: 1024px) 262px, 100vw" className="object-cover" />
       <span className="absolute bottom-2 left-2 rounded-full bg-foreground-strong/70 px-3 py-1 text-xs text-white">Photo du colis • {formatTime(photo.takenAtIso)}</span>
     </div>
   );

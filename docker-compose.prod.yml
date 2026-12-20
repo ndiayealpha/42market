@@ -64,6 +64,10 @@ services:
       # Public address: share previews, robots.txt, sitemap.xml.
       SITE_URL: https://${DOMAIN}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET manquant dans .env.prod}
+    volumes:
+      # Images converted by next/image (AVIF/WebP, per width): kept across
+      # deploys so they aren't all re-encoded after each `up -d --build`.
+      - web_image_cache:/app/apps/web/.next/cache/images
     depends_on:
       api:
         condition: service_healthy
@@ -181,3 +185,4 @@ volumes:
   postgres_data:
   redis_data:
   uploads:
+  web_image_cache:

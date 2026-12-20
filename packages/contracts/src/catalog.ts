@@ -21,6 +21,8 @@ export const productDtoSchema = z.object({
   /** Best-before within 3 days — the anti-gaspi lens. */
   isShortDated: z.boolean(),
   imageUrl: z.string().nullable(),
+  /** The shop's extra photos, shown after `imageUrl` on the product page (in order). */
+  galleryImageUrls: z.array(z.string()),
   tag: productTagSchema.nullable(),
   origin: z.string().nullable(),
   aisleSlug: z.string(),

@@ -349,6 +349,8 @@ model Product {
   price             Float
   compareAtPrice    Float?          @map("compare_at_price")
   imageUrl          String?         @map("image_url")
+  /// The shop's extra photos of this listing, after `imageUrl` (public "/media/…" URLs, in display order). The shop's own, so editable even on a listing linked to the global catalog.
+  galleryImageUrls  String[]        @default([]) @map("gallery_image_urls")
   tag               ProductTag?
   origin            String?
   sku               String?

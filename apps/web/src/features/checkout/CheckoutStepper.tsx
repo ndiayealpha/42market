@@ -58,7 +58,7 @@ export function CheckoutStepper({ storeName, selectedSlotLabel, stepStates }: Ch
   }
 
   return (
-    <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <ol className="grid grid-cols-3 gap-2 sm:gap-3">
       {STEPS.map((step) => {
         const state = stepStates[step.id];
         return (
@@ -67,17 +67,17 @@ export function CheckoutStepper({ storeName, selectedSlotLabel, stepStates }: Ch
               href={`#${step.anchor}`}
               onClick={() => focusSection(step.headingId)}
               aria-current={state === "current" ? "step" : undefined}
-              className={`flex items-center gap-3 rounded-2xl p-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong ${CARD_CLASSES[state]}`}
+              className={`flex h-full flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-center transition-colors sm:flex-row sm:gap-3 sm:rounded-2xl sm:p-4 sm:text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong ${CARD_CLASSES[state]}`}
             >
               <span
                 aria-hidden
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${CIRCLE_CLASSES[state]}`}
+                className={`flex size-7 shrink-0 text-xs sm:size-9 sm:text-sm items-center justify-center rounded-full font-bold ${CIRCLE_CLASSES[state]}`}
               >
-                {step.number}
+                {state === "done" ? "✓" : step.number}
               </span>
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold uppercase tracking-wide opacity-80">{step.title}</span>
-                <span className="block truncate text-sm font-bold">{subLabel(step.id, storeName, selectedSlotLabel)}</span>
+              <span className="w-full min-w-0">
+                <span className="block text-[11px] leading-tight font-semibold tracking-wide opacity-80 sm:text-xs sm:uppercase">{step.title}</span>
+                <span className="hidden truncate text-sm font-bold sm:block">{subLabel(step.id, storeName, selectedSlotLabel)}</span>
               </span>
             </Link>
           </li>

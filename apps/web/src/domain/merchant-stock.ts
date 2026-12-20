@@ -53,6 +53,8 @@ export interface MerchantStockItem {
   catalog?: { id: string; reference: string; brand?: string; gtin?: string };
   name: string;
   image: Media;
+  /** The shop's extra photos, shown after `image` on the product page. */
+  gallery?: string[];
   category: string;
   aisleSlug: string;
   origin?: string;

@@ -31,7 +31,7 @@ export function DayTabs({ days, selectedDateIso, onChange }: DayTabsProps) {
   }
 
   return (
-    <div role="tablist" aria-label="Jour de retrait" className="inline-flex rounded-full bg-catalog-chip p-1">
+    <div role="tablist" aria-label="Jour de retrait" className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-catalog-chip p-1 [scrollbar-width:none] sm:inline-flex sm:self-start">
       {days.map((day, index) => {
         const isSelected = day.dateIso === selectedDateIso;
         return (
@@ -48,7 +48,7 @@ export function DayTabs({ days, selectedDateIso, onChange }: DayTabsProps) {
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onChange(day.dateIso)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+            className={`shrink-0 grow rounded-full px-4 py-2 text-sm whitespace-nowrap sm:grow-0 sm:py-1.5 font-semibold transition-colors ${
               isSelected ? "bg-surface text-foreground-strong shadow-card" : "text-muted-foreground hover:text-foreground-strong"
             }`}
           >

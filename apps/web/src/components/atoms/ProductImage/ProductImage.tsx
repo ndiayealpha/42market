@@ -10,8 +10,10 @@ export interface ProductImageProps {
   alt: string;
   /** e.g. "4/3", "1/1" — a CSS `aspect-ratio` value. Inline style, not a Tailwind class: it varies per consumer and isn't on a static scale, and a template-built `aspect-[...]` class wouldn't survive Tailwind's static scanner. */
   aspectRatio: string;
-  /** Above-the-fold images only (the store header photo). Everything else lazy-loads by Next's own default. */
+  /** The page's main image (LCP): preloaded from the document head and fetched first. One per page at most. */
   priority?: boolean;
+  /** Visible on arrival but not the main image (e.g. the first row of a grid): loaded at once instead of lazily, without a preload. */
+  eager?: boolean;
   sizes?: string;
   /** "contain" (deal cards on the "Bons plans par épiceries" page): the photo sits padded on a beige tile instead of filling/cropping it. Defaults to "cover" — every existing usage is unaffected. */
   fit?: "cover" | "contain";
@@ -26,12 +28,19 @@ export interface ProductImageProps {
   onError?: () => void;
 }
 
+/** Small fixed-size images ("40px" … "128px") are encoded at quality 60: the difference can't be seen at that size, the bytes can. */
+export function qualityForSizes(sizes: string): 60 | 75 {
+  const match = /^(\d+)px$/.exec(sizes.trim());
+  return match && Number(match[1]) <= 128 ? 60 : 75;
+}
+
 /** `next/image` + a neutral fallback (missing or broken `src`) + 4 overlay slots — the one image primitive for every product/store photo on this page. */
 export function ProductImage({
   src,
   alt,
   aspectRatio,
   priority,
+  eager,
   sizes = "100vw",
   fit = "cover",
   topLeft,
@@ -46,7 +55,8 @@ export function ProductImage({
   const showFallback = !src || failed;
 
   return (
-    <div className={`relative overflow-hidden ${fit === "contain" ? "bg-catalog-chip" : ""} ${className}`} style={{ aspectRatio }}>
+    // The chip background doubles as the loading placeholder: the frame keeps its size (aspect ratio) and color until the photo arrives.
+    <div className={`relative overflow-hidden bg-catalog-chip ${className}`} style={{ aspectRatio }}>
       {showFallback ? (
         <div className="flex h-full w-full items-center justify-center bg-catalog-chip">
           <Icon name="store" size={28} className="text-catalog-faint" />
@@ -57,7 +67,10 @@ export function ProductImage({
           alt={alt}
           fill
           sizes={sizes}
-          priority={priority}
+          quality={qualityForSizes(sizes)}
+          preload={priority}
+          fetchPriority={priority ? "high" : undefined}
+          loading={priority || eager ? "eager" : undefined}
           className={fit === "contain" ? "object-contain p-3" : "object-cover"}
           onError={() => {
             setFailed(true);

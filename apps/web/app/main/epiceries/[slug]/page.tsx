@@ -19,5 +19,5 @@ export default async function StoreDetailPage({ params }: { params: Promise<{ sl
     notFound();
   }
 
-  return <StorePageView slug={slug} />;
+  return <StorePageView slug={slug} initialStore={store} />;
 }

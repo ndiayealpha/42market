@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  countStoreCatalogFilters,
   DEFAULT_STORE_CATALOG_FILTERS,
   hasActiveStoreCatalogFilters,
   parseStoreCatalogView,
@@ -25,6 +26,18 @@ describe("hasActiveStoreCatalogFilters", () => {
     expect(hasActiveStoreCatalogFilters({ ...DEFAULT_STORE_CATALOG_FILTERS, origins: ["Sénégal"] })).toBe(true);
     expect(hasActiveStoreCatalogFilters({ ...DEFAULT_STORE_CATALOG_FILTERS, promoKind: "flash" })).toBe(true);
     expect(hasActiveStoreCatalogFilters({ ...DEFAULT_STORE_CATALOG_FILTERS, q: "   " })).toBe(false);
+  });
+});
+
+describe("countStoreCatalogFilters", () => {
+  it("counts nothing for the defaults (in stock only is the default, not a choice)", () => {
+    expect(countStoreCatalogFilters(DEFAULT_STORE_CATALOG_FILTERS)).toBe(0);
+  });
+
+  it("counts each change from the defaults, one per origin, and ignores the search box", () => {
+    expect(
+      countStoreCatalogFilters({ ...DEFAULT_STORE_CATALOG_FILTERS, q: "riz", inStock: false, price: "lt3", origins: ["Ghana", "Sénégal"], promoKind: "flash" })
+    ).toBe(5);
   });
 });
 

@@ -8,6 +8,7 @@ import { Divider } from "@/src/components/atoms/Divider/Divider";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { routes } from "@/src/lib/routing/routes";
 import { useSession } from "@/src/features/auth";
+import { isOptimizableSrc } from "@/src/lib/images/image-src";
 import { useMyShops } from "@/src/features/merchant-space/useMyShops";
 
 export interface UserMenuProps {
@@ -70,7 +71,9 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
         {/* Figma: a 32px square portrait with a hairline border (initials when there's no photo). */}
         <span className="sr-only">Menu du compte de {name}</span>
         <span aria-hidden className="flex size-8 shrink-0 items-center justify-center overflow-hidden border border-mk-line bg-catalog-chip text-[11px] font-bold text-foreground-strong">
-          {avatarSrc ? (
+          {avatarSrc && isOptimizableSrc(avatarSrc) ? (
+            <Image src={avatarSrc} alt="" width={32} height={32} quality={60} className="size-full object-cover" />
+          ) : avatarSrc ? (
             // Arbitrary user-provided URL: next/image would need every host declared up front.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={avatarSrc} alt="" className="size-full object-cover" />

@@ -13,6 +13,8 @@ export interface StoreFilterRailProps {
   showPromoKinds?: boolean;
   onChange: (filters: StoreCatalogFilters) => void;
   onReset: () => void;
+  /** "sheet": inside the phone bottom sheet, which has its own title and reset button. */
+  variant?: "rail" | "sheet";
 }
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown";
@@ -65,14 +67,18 @@ function Radio({ name, checked, onChange, children }: { name: string; checked: b
  * Halal, Végan, Origine certifiée) is left out: products carry no such
  * label yet, and a filter that can match nothing would only mislead.
  */
-export function StoreFilterRail({ filters, origins, showPromoKinds = false, onChange, onReset }: StoreFilterRailProps) {
+export function StoreFilterRail({ filters, origins, showPromoKinds = false, onChange, onReset, variant = "rail" }: StoreFilterRailProps) {
   const setPrice = (price: StorePriceRange) => onChange({ ...filters, price });
   const toggleOrigin = (origin: string) =>
     onChange({ ...filters, origins: filters.origins.includes(origin) ? filters.origins.filter((value) => value !== origin) : [...filters.origins, origin] });
 
   return (
-    <aside aria-labelledby="store-filters-title" className="mk-type-native flex flex-col gap-3 border border-mk-line/70 bg-white p-[13px]">
-      <div className="flex items-center justify-between pb-0.5">
+    <aside
+      aria-labelledby={variant === "rail" ? "store-filters-title" : undefined}
+      aria-label={variant === "sheet" ? "Filtres des articles" : undefined}
+      className={`mk-type-native flex flex-col gap-3 ${variant === "rail" ? "border border-mk-line/70 bg-white p-[13px]" : "text-sm [&_label]:py-1 [&_label]:text-sm [&_legend]:text-sm"}`}
+    >
+      <div className={`${variant === "sheet" ? "hidden" : "flex"} items-center justify-between pb-0.5`}>
         <h2 id="store-filters-title" className="flex items-center gap-2 text-sm leading-5 font-bold text-mk-brown">
           <Icon name="sliders" size={16} decorative />
           Filtres

@@ -2,10 +2,12 @@
 
 import type { AdminOrderDetail } from "@42markets/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { formatPrice } from "@/src/lib/format";
+import { isOptimizableSrc } from "@/src/lib/images/image-src";
 import { adminApi, AdminApiError } from "@/src/lib/backend/admin-api";
 import { routes } from "@/src/lib/routing/routes";
 import { useToast } from "@/src/providers/toast-provider";
@@ -183,8 +185,20 @@ function OrderDetailBody({ order }: { order: AdminOrderDetail }) {
             <AdminCardHeader id="photo-title" title="Photo du panier" subtitle={order.packingPhotoAtIso ? `Prise le ${formatDateTime(order.packingPhotoAtIso)}` : undefined} />
             {order.packingPhotoUrl ? (
               <a href={order.packingPhotoUrl} target="_blank" rel="noreferrer" className="block p-4">
-                {/* eslint-disable-next-line @next/next/no-img-element -- private upload served by the API */}
-                <img src={order.packingPhotoUrl} alt={`Panier préparé pour la commande ${order.reference}`} className="max-h-80 w-full rounded-lg object-cover" />
+                {isOptimizableSrc(order.packingPhotoUrl) ? (
+                  // Resized copy here; the link above still opens the original.
+                  <Image
+                    src={order.packingPhotoUrl}
+                    alt={`Panier préparé pour la commande ${order.reference}`}
+                    width={1200}
+                    height={900}
+                    sizes="(min-width: 1024px) 720px, 100vw"
+                    className="h-auto max-h-80 w-full rounded-lg object-cover"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- source next/image can't fetch
+                  <img src={order.packingPhotoUrl} alt={`Panier préparé pour la commande ${order.reference}`} loading="lazy" className="max-h-80 w-full rounded-lg object-cover" />
+                )}
               </a>
             ) : (
               <AdminEmpty title="Pas de photo" icon="package">

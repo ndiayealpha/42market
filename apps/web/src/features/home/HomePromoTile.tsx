@@ -104,7 +104,7 @@ export function HomePromoTile({ item, preview = false }: { item: HomePromoTileIt
 
   return (
     <article
-      className="relative flex border border-mk-line/70 p-[15px]"
+      className="relative flex overflow-hidden rounded-xl border border-mk-line/70 p-[15px]"
       style={{ ...HOME_PROMO_TILE_SIZE, background: colors.background }}
     >
       {media ? (
@@ -114,7 +114,7 @@ export function HomePromoTile({ item, preview = false }: { item: HomePromoTileIt
             {actions}
           </div>
           <div className="relative h-24 w-20 shrink-0 overflow-hidden border border-mk-line/60">
-            <Image src={media.src} alt={media.alt} fill sizes="80px" className="object-cover" onError={() => setImageFailed(true)} />
+            <Image src={media.src} alt={media.alt} fill sizes="80px" quality={60} className="object-cover" onError={() => setImageFailed(true)} />
           </div>
         </div>
       ) : (

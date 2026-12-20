@@ -48,6 +48,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: APP_BACKGROUND_COLOR,
+  // The site is light-only: tells the browser not to darken it in dark mode.
+  colorScheme: "only light",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

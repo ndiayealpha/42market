@@ -193,6 +193,7 @@ export class MerchantStockService {
       ...(patch.promoStartsAtIso !== undefined ? { promoStartsAt: patch.promoStartsAtIso ? new Date(patch.promoStartsAtIso) : null } : {}),
       ...(patch.promoEndsAtIso !== undefined ? { promoEndsAt: patch.promoEndsAtIso ? new Date(patch.promoEndsAtIso) : null } : {}),
       ...(patch.imageUrl !== undefined ? { imageUrl: patch.imageUrl } : {}),
+      ...(patch.galleryImageUrls !== undefined ? { galleryImageUrls: patch.galleryImageUrls } : {}),
       ...(patch.tag !== undefined ? { tag: patch.tag ? toProductTag(patch.tag) : null } : {}),
     };
     // Scoped by shopId too, so a product id from another shop can never be written.
@@ -331,6 +332,7 @@ export function toStockItemDto(row: ProductWithCategory, allocatedQuantity: numb
     gtin: row.catalogProduct?.gtin ?? null,
     name: row.name,
     imageUrl: row.imageUrl,
+    galleryImageUrls: row.galleryImageUrls,
     aisleSlug: row.category.slug,
     aisleLabel: row.category.label,
     origin: row.origin,

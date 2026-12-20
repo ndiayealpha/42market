@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 
 import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
 import { Dialog } from "@/src/components/molecules/Dialog/Dialog";
 import { paginationRange } from "@/src/domain/merchant-orders";
+import { isOptimizableSrc } from "@/src/lib/images/image-src";
 
 /**
  * The admin space's own building blocks (Figma "Admin page"): rounded
@@ -420,8 +422,15 @@ export function Initials({ name, size = 40 }: { name: string; size?: number }) {
 export function Thumb({ src, alt = "", size = 40 }: { src: string | null; alt?: string; size?: number }) {
   return (
     <span style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-(--merchant-line) bg-surface">
-      {/* eslint-disable-next-line @next/next/no-img-element -- site-relative uploads, any size */}
-      {src ? <img src={src} alt={alt} className="h-full w-full object-cover" /> : <Icon name="store" size={size / 2.2} decorative className="text-ink-muted" />}
+      {/* Resized by next/image (lazy, ~2× the box): admin lists show hundreds of these, never the multi-MB original. */}
+      {src && isOptimizableSrc(src) ? (
+        <Image src={src} alt={alt} width={size} height={size} quality={60} className="h-full w-full object-cover" />
+      ) : src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- remote or local-preview source next/image can't fetch
+        <img src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+      ) : (
+        <Icon name="store" size={size / 2.2} decorative className="text-ink-muted" />
+      )}
     </span>
   );
 }

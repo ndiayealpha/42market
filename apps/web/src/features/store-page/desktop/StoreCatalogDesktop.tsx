@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
+import { BottomSheet } from "@/src/components/molecules/BottomSheet/BottomSheet";
 import type { CatalogScope } from "@/src/domain/catalog";
 import {
+  countStoreCatalogFilters,
   DEFAULT_STORE_CATALOG_FILTERS,
   hasActiveStoreCatalogFilters,
   type StoreCatalogFilters,
@@ -27,7 +30,8 @@ import { STORE_ICONS } from "./aisle-icons";
 import { StoreFilterRail } from "./StoreFilterRail";
 import { StoreInfoDialog } from "./StoreInfoDialog";
 import { StoreProductTile } from "./StoreProductTile";
-import { StoreSidebar } from "./StoreSidebar";
+import { type StoreCatalogSelection, StoreMobileNav } from "./StoreMobileNav";
+import { StoreIdentityCard, StoreSidebar } from "./StoreSidebar";
 
 export interface StoreCatalogDesktopProps {
   store: StoreDetail;
@@ -45,9 +49,17 @@ export interface StoreCatalogDesktopProps {
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const WHOLE_CATALOG: StoreCatalogSelection = { scope: { type: "all" }, view: "tout" };
+
+/** Two columns on phones (a 160px minimum would leave one on a 360px screen), as many as fit from 640px. */
+/** Tiles visible without scrolling (2 rows on a phone, the first row on desktop) — loaded at once, the rest lazily. */
+const EAGER_TILES = 4;
+
+const PRODUCT_GRID = "grid grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]";
+
 function GridSkeleton() {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-2.5 gap-y-3">
+    <div className={PRODUCT_GRID}>
       {Array.from({ length: 10 }).map((_, index) => (
         <Skeleton key={index} height={294} />
       ))}
@@ -62,10 +74,30 @@ function GridSkeleton() {
  * aisle, sub-aisle and left-rail view come from the URL, the filters are
  * local to the page.
  */
-export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filtersPosition = "right", initialPromoKind = "all", children }: StoreCatalogDesktopProps) {
+export function StoreCatalogDesktop({
+  store,
+  now,
+  scope: urlScope,
+  subcategory: urlSubcategory,
+  view: urlView,
+  filtersPosition = "right",
+  initialPromoKind = "all",
+  children,
+}: StoreCatalogDesktopProps) {
+  // What the catalogue shows. Starts from the URL (desktop sidebar links change it); the phone chips change it in place, on the same page.
+  const [selection, setSelection] = useState<StoreCatalogSelection>({ scope: urlScope, subcategory: urlSubcategory, view: urlView });
+  const urlKey = `${urlScope.type === "rayon" ? urlScope.slug : "all"}|${urlSubcategory ?? ""}|${urlView}`;
+  const [syncedKey, setSyncedKey] = useState(urlKey);
+  if (syncedKey !== urlKey) {
+    setSyncedKey(urlKey);
+    setSelection({ scope: urlScope, subcategory: urlSubcategory, view: urlView });
+  }
+  const { scope, subcategory, view } = selection;
+  const showWholeCatalog = () => setSelection(WHOLE_CATALOG);
   const [filters, setFilters] = useState<StoreCatalogFilters>({ ...DEFAULT_STORE_CATALOG_FILTERS, promoKind: initialPromoKind });
   const [search, setSearch] = useState("");
   const [isInfoOpen, setInfoOpen] = useState(false);
+  const [isFiltersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setFilters((current) => (current.q === search ? current : { ...current, q: search })), SEARCH_DEBOUNCE_MS);
@@ -104,6 +136,7 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
 
   const filtersLeft = filtersPosition === "left";
   const filterRail = <StoreFilterRail filters={filters} origins={origins} showPromoKinds={isDeals} onChange={setFilters} onReset={resetFilters} />;
+  const activeFilterCount = countStoreCatalogFilters(filters);
 
   const crumbs = [
     { label: "Accueil", href: routes.main.home },
@@ -119,10 +152,10 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
       <nav aria-label="Fil d'Ariane" className="mk-type-native">
         <ol className="flex flex-wrap items-center gap-1.5 text-xs leading-[17px] text-mk-muted">
           {crumbs.map((crumb, index) => (
-            <li key={`${crumb.label}-${index}`} className="flex items-center gap-1.5">
+            <li key={`${crumb.label}-${index}`} className={`flex items-center gap-1.5 ${index > 2 ? "max-lg:hidden" : ""}`}>
               {index > 0 && <span aria-hidden>/</span>}
               {crumb.href ? (
-                <Link href={crumb.href} className="hover:text-mk-brown hover:underline">
+                <Link href={crumb.href} onClick={crumb.href === routes.main.epicerieDetail(store.id) ? showWholeCatalog : undefined} className="hover:text-mk-brown hover:underline">
                   {crumb.label}
                 </Link>
               ) : (
@@ -133,8 +166,23 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
         </ol>
       </nav>
 
-      <div className={`grid items-start gap-4 ${filtersLeft ? "grid-cols-[210px_minmax(0,1fr)]" : "grid-cols-[210px_minmax(0,1fr)_204px]"}`}>
-        <div className="flex flex-col gap-3">
+      {/* Below 1024px: the sidebar's identity card and its shortcuts/aisles as chips (the filters open in a bottom sheet). */}
+      <div className="flex flex-col gap-3 lg:hidden">
+        <StoreIdentityCard store={store} now={now} isFavorite={favoriteStores.has(store.id)} onOpenInfo={() => setInfoOpen(true)} className="rounded-2xl" />
+        <StoreMobileNav
+          aisles={aislesQuery.aisles}
+          isAislesLoading={aislesQuery.isLoading}
+          scope={scope}
+          subcategory={subcategory}
+          view={view}
+          dealsCount={dealsCount}
+          newCount={newCount}
+          onSelect={setSelection}
+        />
+      </div>
+
+      <div className={`grid items-start gap-4 ${filtersLeft ? "lg:grid-cols-[210px_minmax(0,1fr)]" : "lg:grid-cols-[210px_minmax(0,1fr)_204px]"}`}>
+        <div className="hidden flex-col gap-3 lg:flex">
           <StoreSidebar
             store={store}
             now={now}
@@ -154,9 +202,9 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
         <div className="flex min-w-0 flex-col">
           {/* Figma's own sizes; `children` (reviews, preorders, other stores' promos) follow the journey's scale. */}
           <div className="mk-type-native flex flex-col gap-2.5">
-            <section className="flex flex-wrap items-center justify-between gap-3 border border-mk-line/70 bg-white px-4 py-[17px]">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mk-line/70 bg-white px-4 py-[17px] max-lg:py-3">
               <div className="flex flex-col gap-1">
-                <h1 className="flex items-center gap-2.5 text-2xl leading-8 font-bold text-mk-brown">
+                <h1 className="flex items-center gap-2.5 text-xl leading-7 font-bold text-mk-brown lg:text-2xl lg:leading-8">
                   {title}
                   <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-mk-brown text-white">
                     <MaskIcon src={`${STORE_ICONS}/grid.svg`} size={14} />
@@ -166,16 +214,28 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
                   <p className="text-xs font-semibold text-mk-red">Vente flash · se termine {formatFlashDeadline(flashSale.endsAtIso, now)}</p>
                 )}
               </div>
-              <label className="w-full max-w-[344px]">
+              <div className="flex w-full items-center gap-2 lg:max-w-[344px]">
+              <label className="min-w-0 flex-1">
                 <span className="sr-only">Filtrer les produits de {store.name}</span>
                 <input
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Filtrer mes produits…"
-                  className="h-8 w-full border border-mk-line bg-white px-3 text-center text-[11px] text-mk-ink outline-none placeholder:text-mk-muted focus-visible:border-mk-brown focus-visible:text-left"
+                  className="h-8 w-full rounded-lg border border-mk-line bg-white px-3 text-center text-[11px] text-mk-ink outline-none placeholder:text-mk-muted focus-visible:border-mk-brown focus-visible:text-left max-lg:h-10 max-lg:text-left max-lg:text-sm"
                 />
               </label>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setFiltersOpen(true)}
+                className={`flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold lg:hidden ${activeFilterCount > 0 ? "border-mk-brown bg-mk-brown text-white" : "border-mk-line bg-white text-mk-brown"}`}
+              >
+                <Icon name="sliders" size={16} decorative />
+                Filtres
+                {activeFilterCount > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-white text-[11px] text-mk-brown">{activeFilterCount}</span>}
+              </button>
+              </div>
             </section>
 
             {store.acceptsOrders === false && (
@@ -194,7 +254,7 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
                   </>
                 )}
               </p>
-              <p className="flex items-center gap-1 text-[11px] text-mk-muted">
+              <p className="hidden items-center gap-1 text-[11px] text-mk-muted lg:flex">
                 Cliquez sur <MaskIcon src="/figma/home/store-heart.svg" size={12} className="text-mk-brown" />
                 <span className="sr-only">le cœur</span> pour enregistrer un article
               </p>
@@ -203,14 +263,14 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
             {productsQuery.isLoading ? (
               <GridSkeleton />
             ) : productsQuery.isError ? (
-              <div className="flex flex-col items-center gap-3 border border-mk-line/70 bg-white px-6 py-10 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-mk-line/70 bg-white px-6 py-10 text-center">
                 <p className="text-sm font-semibold text-mk-brown">Impossible de charger les articles.</p>
                 <button type="button" onClick={() => productsQuery.refetch()} className="bg-mk-cocoa px-4 py-2 text-xs font-semibold text-white">
                   Réessayer
                 </button>
               </div>
             ) : productsQuery.products.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 border border-mk-line/70 bg-white px-6 py-10 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-mk-line/70 bg-white px-6 py-10 text-center">
                 <p className="text-sm font-semibold text-mk-brown">Aucun article ne correspond.</p>
                 <p className="text-xs text-mk-muted">
                   {hasActiveStoreCatalogFilters(filters)
@@ -225,16 +285,16 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
                   </button>
                 ) : (
                   (scope.type === "rayon" || isDeals) && (
-                    <Link href={routes.main.epicerieDetail(store.id)} className="bg-mk-cocoa px-4 py-2 text-xs font-semibold text-white">
+                    <Link href={routes.main.epicerieDetail(store.id)} onClick={showWholeCatalog} className="bg-mk-cocoa px-4 py-2 text-xs font-semibold text-white">
                       Voir tous les rayons
                     </Link>
                   )
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-2.5 gap-y-3">
-                {productsQuery.products.map((product) => (
-                  <StoreProductTile key={product.id} product={product} isFavorite={favoriteProducts.has(product.id)} onAdd={addToCart} />
+              <div className={PRODUCT_GRID}>
+                {productsQuery.products.map((product, index) => (
+                  <StoreProductTile key={product.id} product={product} isFavorite={favoriteProducts.has(product.id)} onAdd={addToCart} eager={index < EAGER_TILES} />
                 ))}
               </div>
             )}
@@ -248,7 +308,7 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
                   type="button"
                   onClick={() => productsQuery.loadMore()}
                   disabled={productsQuery.isLoadingMore}
-                  className="border border-mk-brown bg-white px-5 py-2 text-xs font-semibold text-mk-brown outline-none hover:bg-mk-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown disabled:opacity-60"
+                  className="rounded-lg border border-mk-brown bg-white px-5 py-2 text-xs font-semibold text-mk-brown outline-none hover:bg-mk-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown disabled:opacity-60"
                 >
                   {productsQuery.isLoadingMore ? "Chargement…" : `Voir plus d'articles (+${formatNumber(productsQuery.totalCount - productsQuery.products.length)})`}
                 </button>
@@ -259,8 +319,35 @@ export function StoreCatalogDesktop({ store, now, scope, subcategory, view, filt
           {children}
         </div>
 
-        {!filtersLeft && filterRail}
+        {!filtersLeft && <div className="hidden lg:block">{filterRail}</div>}
       </div>
+
+      <BottomSheet
+        open={isFiltersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filtres"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={resetFilters}
+              disabled={!hasActiveStoreCatalogFilters(filters)}
+              className="h-12 rounded-xl px-4 text-sm font-semibold text-mk-brown underline-offset-2 hover:underline disabled:text-mk-muted disabled:no-underline"
+            >
+              Réinitialiser
+            </button>
+            <button type="button" onClick={() => setFiltersOpen(false)} className="h-12 flex-1 rounded-xl bg-mk-brown text-sm font-semibold text-white">
+              {productsQuery.isLoading
+                ? "Voir les articles"
+                : productsQuery.totalCount === 0
+                  ? "Aucun article"
+                  : `Voir ${formatNumber(productsQuery.totalCount)} article${productsQuery.totalCount > 1 ? "s" : ""}`}
+            </button>
+          </>
+        }
+      >
+        <StoreFilterRail filters={filters} origins={origins} showPromoKinds={isDeals} onChange={setFilters} onReset={resetFilters} variant="sheet" />
+      </BottomSheet>
 
       <StoreInfoDialog store={store} now={now} open={isInfoOpen} onClose={() => setInfoOpen(false)} />
       {cartDialog}

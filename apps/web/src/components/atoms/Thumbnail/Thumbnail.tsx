@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 
+import { qualityForSizes } from "@/src/components/atoms/ProductImage/ProductImage";
+
 export type ThumbnailSize = 64 | 80;
 export type ThumbnailRadius = "sm" | "md";
 
@@ -38,11 +40,15 @@ export interface ThumbnailProps {
   fit?: "cover" | "contain";
   /** Positioned `absolute top-1 left-1`. */
   overlay?: ReactNode;
+  /** `sizes` for the image request, when a consumer displays it larger than `size` (default `${size}px`). */
+  sizes?: string;
+  /** Visible on arrival (first cards of a list): loaded at once instead of lazily. */
+  eager?: boolean;
   className?: string;
 }
 
 /** Image with an initials fallback when `src` is missing or fails to load — never a broken image. */
-export function Thumbnail({ src, alt, size, radius, fit = "cover", overlay, className = "" }: ThumbnailProps) {
+export function Thumbnail({ src, alt, size, radius, fit = "cover", overlay, sizes, eager, className = "" }: ThumbnailProps) {
   const [failed, setFailed] = useState(false);
   const showFallback = !src || failed;
   const radiusClass = RADIUS_CLASSES[radius ?? DEFAULT_RADIUS[size]];
@@ -50,7 +56,7 @@ export function Thumbnail({ src, alt, size, radius, fit = "cover", overlay, clas
   return (
     <div
       className={`relative shrink-0 overflow-hidden ${SIZE_CLASSES[size]} ${radiusClass} ${
-        fit === "contain" ? "border border-catalog-thumb-border bg-surface p-3" : ""
+        fit === "contain" ? "border border-catalog-thumb-border bg-surface p-3" : "bg-catalog-chip"
       } ${className}`}
     >
       {showFallback ? (
@@ -62,7 +68,9 @@ export function Thumbnail({ src, alt, size, radius, fit = "cover", overlay, clas
           src={src}
           alt={alt}
           fill
-          sizes={`${size}px`}
+          sizes={sizes ?? `${size}px`}
+          quality={qualityForSizes(sizes ?? `${size}px`)}
+          loading={eager ? "eager" : undefined}
           className={fit === "contain" ? "object-contain" : "object-cover"}
           onError={() => setFailed(true)}
         />

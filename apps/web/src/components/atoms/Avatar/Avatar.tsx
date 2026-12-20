@@ -1,4 +1,7 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
+
+import { isOptimizableSrc } from "@/src/lib/images/image-src";
 
 interface AvatarProps {
   src?: string;
@@ -23,7 +26,9 @@ function getInitials(name: string): string {
 export function Avatar({ src, name, size = 36, ring = false, badge }: AvatarProps) {
   const ringClass = ring ? "ring-4 ring-store-accent-gold/60" : "";
 
-  const image = src ? (
+  const image = src && isOptimizableSrc(src) ? (
+    <Image src={src} alt={name} width={size} height={size} quality={60} className={`rounded-full object-cover ${ringClass}`} style={{ width: size, height: size }} />
+  ) : src ? (
     // next/image requires known remote hosts up front; avatar sources
     // come from arbitrary user-provided URLs, so a plain <img> is used.
     // eslint-disable-next-line @next/next/no-img-element

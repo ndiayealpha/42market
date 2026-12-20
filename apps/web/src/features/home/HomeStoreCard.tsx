@@ -36,13 +36,13 @@ export function HomeStoreCard({ store, isFavorite }: { store: Store; isFavorite:
       <div className="flex items-start gap-2.5">
         <div className="relative size-14 shrink-0 overflow-hidden border border-mk-line/60 bg-mk-page">
           {imageFailed || !store.image.src ? (
-            <Image src="/logo-mark.svg" alt="" fill sizes="56px" className="object-contain p-2" />
+            <Image src="/logo-mark.svg" alt="" fill sizes="56px" quality={60} className="object-contain p-2" />
           ) : (
             <Image
               src={store.image.src}
               alt={store.image.alt}
               fill
-              sizes="56px"
+              sizes="56px" quality={60}
               className={store.image.fit === "contain" ? "object-contain p-1" : "object-cover"}
               onError={() => setImageFailed(true)}
             />

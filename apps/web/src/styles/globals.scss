@@ -82,14 +82,17 @@
   --font-sans: var(--font-dm-sans);
   --font-heading: var(--font-bricolage-grotesque);
   --font-mono: var(--font-geist-mono);
+}
 
-  // B2 (2026-11-17 UAT): remove every scaled corner radius site-wide
-  // (rounded, rounded-md/lg/xl/2xl/3xl/4xl) — `rounded-full` is untouched,
-  // it's a fixed 9999px in Tailwind, never driven by these tokens, and
-  // stays for genuinely circular UI (avatars, dot indicators, round icon
-  // buttons). The add-to-cart CTA button is the one exception the brief
-  // calls out by name — it keeps its own radius via an inline style
-  // instead of a `rounded-*` class (see `AddToCartButton`).
+// Corner radii. B2 (2026-11-17 UAT) removed every scaled radius (rounded,
+// rounded-md … rounded-4xl) and the Figma desktop is square: from 1024px
+// they stay 0. Below 1024px (the mobile/tablet home, kept from before the
+// redesign) they come back, for a softer feel on phones. `rounded-full` is
+// a fixed 9999px, never driven by these tokens. The add-to-cart CTA keeps
+// its own inline radius (see `AddToCartButton`).
+// A plain `@theme` (not `inline`): utilities read `var(--radius-*)`, so
+// the media query below can switch them.
+@theme {
   --radius: 0px;
   --radius-xs: 0px;
   --radius-sm: 0px;
@@ -99,6 +102,20 @@
   --radius-2xl: 0px;
   --radius-3xl: 0px;
   --radius-4xl: 0px;
+}
+
+@media (max-width: 1023.98px) {
+  :root {
+    --radius: 0.25rem;
+    --radius-xs: 0.125rem;
+    --radius-sm: 0.25rem;
+    --radius-md: 0.375rem;
+    --radius-lg: 0.5rem; // buttons, inputs
+    --radius-xl: 0.75rem; // photos, pickup bar, promo tiles
+    --radius-2xl: 1rem; // cards
+    --radius-3xl: 1.5rem;
+    --radius-4xl: 2rem;
+  }
 }
 
 body {

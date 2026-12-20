@@ -14,6 +14,11 @@ const ICONS = "/figma/home";
 const FIGMA_SERVICES: MerchantServiceDto[] = ["point-relais-colis", "transfert-argent", "envoi-colis"];
 const OTHER_SERVICES: MerchantServiceDto[] = ["boucherie-halal", "cosmetiques"];
 
+/** The service checkboxes offered (besides Click & Collect): the Figma ones, then those a shop around declares. */
+export function homeServiceOptions(declaredServices: MerchantServiceDto[]): MerchantServiceDto[] {
+  return [...FIGMA_SERVICES, ...OTHER_SERVICES.filter((service) => declaredServices.includes(service))];
+}
+
 export interface HomeRailCounts {
   all: number;
   open: number;
@@ -116,7 +121,7 @@ export function HomeRail({ filters, onChange, counts, origins, clickCollectLabel
         <Check checked={filters.services.includes("click-collect")} onToggle={() => toggleService("click-collect")}>
           {clickCollectLabel}
         </Check>
-        {[...FIGMA_SERVICES, ...OTHER_SERVICES.filter((service) => declaredServices.includes(service))].map((service) => (
+        {homeServiceOptions(declaredServices).map((service) => (
           <Check key={service} checked={filters.services.includes(service)} onToggle={() => toggleService(service)}>
             {STORE_SERVICE_SHORT_LABELS[service]}
           </Check>

@@ -17,6 +17,8 @@ export interface StoreProductTileProps {
   product: Product;
   isFavorite: boolean;
   onAdd: (item: CartProductInput) => void;
+  /** First tiles of the grid, visible on arrival: loaded at once rather than lazily. */
+  eager?: boolean;
 }
 
 /** The one badge a tile shows, most telling first: a running discount, then "Nouveau", then a fresh delivery. */
@@ -29,7 +31,7 @@ function badgeFor(product: Product): { label: string; className: string } | null
 }
 
 /** Figma "Article" of the store page's dense grid: square photo (badge, favorite, add), price + unit price, name, size · store. */
-export function StoreProductTile({ product, isFavorite, onAdd }: StoreProductTileProps) {
+export function StoreProductTile({ product, isFavorite, onAdd, eager }: StoreProductTileProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const toggleFavorite = useToggleFavorite("product");
   const badge = badgeFor(product);
@@ -46,7 +48,9 @@ export function StoreProductTile({ product, isFavorite, onAdd }: StoreProductTil
             src={product.image.src}
             alt=""
             fill
-            sizes="(min-width: 1440px) 184px, 20vw"
+            // 2 columns on phones (the mobile store page reuses this grid), ~4 on tablets, ~5 beside the sidebar.
+            sizes="(min-width: 1440px) 184px, (min-width: 1024px) 20vw, (min-width: 640px) 25vw, 50vw"
+            loading={eager ? "eager" : undefined}
             className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             onError={() => setImageFailed(true)}
           />

@@ -24,9 +24,8 @@ import { Button } from "@/src/components/atoms/Button/Button";
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
-import { PromoCard } from "@/src/components/organisms/PromoCard/PromoCard";
 import { PROMO_THEMES } from "@/src/components/organisms/PromoCard/PromoCard.themes";
-import { type DealFigures, toHomePromoTile, toPromoSectionItem } from "@/src/domain/home-promos";
+import { type DealFigures, toHomePromoTile } from "@/src/domain/home-promos";
 import { HomePromoTile } from "@/src/features/home/HomePromoTile";
 import { PROMO_DESIGNS } from "@/src/features/home/promo-designs";
 import { adminApi } from "@/src/lib/backend/admin-api";
@@ -141,7 +140,7 @@ function DesignPicker({ promoId, content, figures, onPick }: { promoId: string; 
 
 /**
  * Configures one promo: only the fields its template exposes, a live preview
- * (the real PromoCard), then save as draft / publish. Dates are in the admin's
+ * (the real home tile), then save as draft / publish. Dates are in the admin's
  * own time zone.
  */
 export function HomePromoEditor({
@@ -215,7 +214,6 @@ export function HomePromoEditor({
     }
   }
 
-  const preview = toPromoSectionItem(promo.id, content, figures);
   const designSpec = content.design ? PROMO_DESIGNS[content.design] : null;
 
   function pickDesign(design: HomePromoDesign | null) {
@@ -238,7 +236,7 @@ export function HomePromoEditor({
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${VISIBILITY_LABELS[promo.visibility].className}`}>{VISIBILITY_LABELS[promo.visibility].label}</span>
       </div>
 
-      {/* Live preview: the very cards the home page renders (computer tile ≥1024px, mobile card below). */}
+      {/* Live preview: the very tile the home page renders (full size ≥1024px, shrunk to 80% below). */}
       <div className="flex flex-col gap-4 overflow-x-auto rounded-2xl bg-mk-page p-4" aria-label="Aperçu en direct">
         <div>
           <p className="mb-2 text-xs font-semibold text-muted-foreground">Ordinateur</p>
@@ -246,8 +244,9 @@ export function HomePromoEditor({
         </div>
         <div>
           <p className="mb-2 text-xs font-semibold text-muted-foreground">Mobile et tablette</p>
-          <div className="min-h-[230px] w-max max-w-full md:max-w-none">
-            <PromoCard {...preview} href={undefined} />
+          {/* Same tile as the computer, shrunk like the home page's phone rail. */}
+          <div style={{ zoom: 0.8 }}>
+            <HomePromoTile item={toHomePromoTile(promo.id, content, figures)} preview />
           </div>
         </div>
         {content.liveFigures && (

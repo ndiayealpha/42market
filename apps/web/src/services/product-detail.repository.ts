@@ -48,7 +48,10 @@ export function toProductDetail(product: ProductDto, similar: ProductDto[]): Pro
     stockCapPerOrder: STOCK_CAP_PER_ORDER,
     isBioCertified: false,
     hasFreshnessGuarantee: false,
-    media: buildPhotoMedia({ src: product.imageUrl ?? undefined, alt: product.name }),
+    // Main photo first, then the shop's extra photos — the gallery slides through them in this order.
+    media: [product.imageUrl, ...product.galleryImageUrls].flatMap((src, index) =>
+      buildPhotoMedia({ src: src ?? undefined, alt: index === 0 ? product.name : `${product.name} — photo ${index + 1}` })
+    ),
     description: product.description ? [product.description] : [],
     characteristics: {},
     allergens: {},

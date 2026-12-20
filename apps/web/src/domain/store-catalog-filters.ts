@@ -54,6 +54,16 @@ export interface StoreCatalogFilters {
 /** Figma ticks "En stock uniquement" by default: the grid shows what can be bought now. */
 export const DEFAULT_STORE_CATALOG_FILTERS: StoreCatalogFilters = { q: "", inStock: true, price: "all", origins: [], promoKind: "all" };
 
+/** How many filters differ from the defaults (the search box aside) — the phone "Filtres" button's badge. */
+export function countStoreCatalogFilters(filters: StoreCatalogFilters): number {
+  return (
+    (filters.inStock !== DEFAULT_STORE_CATALOG_FILTERS.inStock ? 1 : 0) +
+    (filters.price !== DEFAULT_STORE_CATALOG_FILTERS.price ? 1 : 0) +
+    filters.origins.length +
+    (filters.promoKind !== DEFAULT_STORE_CATALOG_FILTERS.promoKind ? 1 : 0)
+  );
+}
+
 export function hasActiveStoreCatalogFilters(filters: StoreCatalogFilters): boolean {
   return filters.q.trim() !== "" || filters.inStock !== DEFAULT_STORE_CATALOG_FILTERS.inStock || filters.price !== "all" || filters.origins.length > 0 || filters.promoKind !== "all";
 }

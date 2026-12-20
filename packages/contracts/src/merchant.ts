@@ -51,6 +51,9 @@ export const merchantProfileDtoSchema = z.object({
 });
 export type MerchantProfileDto = z.infer<typeof merchantProfileDtoSchema>;
 
+/** Extra photos a listing can have besides its main one (8 photos in all). */
+export const PRODUCT_GALLERY_MAX = 7;
+
 const imageUrlSchema = z.string().trim().max(500).refine((value) => value.startsWith("/") || /^https:\/\//.test(value), "URL d'image invalide.");
 
 export const updateMerchantProfileSchema = z
@@ -95,6 +98,8 @@ export const merchantStockItemDtoSchema = z.object({
   gtin: z.string().nullable(),
   name: z.string(),
   imageUrl: z.string().nullable(),
+  /** The shop's extra photos, after `imageUrl`. */
+  galleryImageUrls: z.array(z.string()),
   aisleSlug: z.string(),
   aisleLabel: z.string(),
   origin: z.string().nullable(),
@@ -151,6 +156,8 @@ export const updateMerchantStockItemSchema = z
     promoEndsAtIso: z.iso.datetime().nullable(),
     /** From `POST …/images` (or null to remove the photo). */
     imageUrl: imageUrlSchema.nullable(),
+    /** The shop's extra photos, in display order — a listing field, so allowed on a listing linked to the global catalog too. */
+    galleryImageUrls: z.array(imageUrlSchema).max(PRODUCT_GALLERY_MAX, `${PRODUCT_GALLERY_MAX} photos supplémentaires au maximum.`),
     /** The one editorial badge customers see on the product ("Arrivage", "Frais"…), or null for none. */
     tag: productTagSchema.nullable(),
   })
@@ -245,6 +252,8 @@ export const createCatalogProductSchema = z.object({
   subcategory: optionalText(80),
   description: z.string().trim().max(2000).default(""),
   imageUrl: imageUrlSchema.nullable().default(null),
+  /** Extra photos, kept on this shop's listing (not on the shared sheet). */
+  galleryImageUrls: z.array(imageUrlSchema).max(PRODUCT_GALLERY_MAX, `${PRODUCT_GALLERY_MAX} photos supplémentaires au maximum.`).default([]),
   /** EAN-8/12/13/14 — spaces and dashes allowed, check digit verified by apps/api. */
   gtin: optionalText(20),
   packagingLabel: z.string().trim().min(1, "Indiquez le conditionnement.").max(80),

@@ -1,12 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import {
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type TouchEvent as ReactTouchEvent,
-} from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { Badge } from "@/src/components/atoms/Badge/Badge";
 import { Chip } from "@/src/components/atoms/Chip/Chip";
@@ -14,7 +9,6 @@ import { FavoriteButton } from "@/src/components/atoms/FavoriteButton/FavoriteBu
 import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
 import { IconButton } from "@/src/components/atoms/IconButton/IconButton";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
-import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { freePickupLabel } from "@/src/domain/pickup-promise";
 import type { ProductMedia } from "@/src/domain/product-detail";
 import { useFavorites } from "@/src/hooks/useFavorites";
@@ -45,7 +39,6 @@ type GallerySlide = Extract<
 type AuxMedia = Extract<ProductMedia, { kind: "document" } | { kind: "guide" }>;
 
 const MAX_THUMBNAILS = 5;
-const FADE_MS = 90;
 
 const AUX_THUMBNAIL_ICON: Record<AuxMedia["kind"], IconName> = {
   document: "archive",
@@ -132,11 +125,10 @@ export function ProductGallery({
     firstGallerySlideIndex(media),
   );
   const [initialIndex] = useState(activeIndex);
-  const [isFading, setIsFading] = useState(false);
-  const [isPhotoLoading, setIsPhotoLoading] = useState(true);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  /** The horizontal scroll-snap track: the finger drags the photos themselves; arrows, dots and thumbnails scroll it. */
+  const trackRef = useRef<HTMLDivElement>(null);
 
   const gallerySlides = media
     .map((item, index) => ({ item, index }))
@@ -149,26 +141,40 @@ export function ProductGallery({
       0,
     ) + 1;
 
-  const activeItem = media[activeIndex];
-  const activePhoto = activeItem?.kind === "photo" ? activeItem : undefined;
 
   const thumbnails = orderThumbnails(media);
   const visibleThumbnails = thumbnails.slice(0, MAX_THUMBNAILS);
   const overflowCount = thumbnails.length - visibleThumbnails.length;
 
-  function changeActiveIndex(nextIndex: number) {
-    if (nextIndex === activeIndex) return;
-    if (media[nextIndex]?.kind === "photo") setIsPhotoLoading(true);
-    if (prefersReducedMotion()) {
-      setActiveIndex(nextIndex);
-      return;
-    }
-    setIsFading(true);
-    window.setTimeout(() => {
-      setActiveIndex(nextIndex);
-      setIsFading(false);
-    }, FADE_MS);
+  function scrollToPosition(position: number, smooth: boolean) {
+    const track = trackRef.current;
+    if (!track) return;
+    track.scrollTo({
+      left: position * track.clientWidth,
+      behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto",
+    });
   }
+
+  /** Slides to `nextIndex` (a `media` index); `activeIndex` follows from the scroll position. */
+  function changeActiveIndex(nextIndex: number, smooth = true) {
+    const position = gallerySlides.findIndex((slide) => slide.index === nextIndex);
+    if (position === -1) return;
+    setActiveIndex(nextIndex);
+    scrollToPosition(position, smooth);
+  }
+
+  function handleTrackScroll() {
+    const track = trackRef.current;
+    if (!track || track.clientWidth === 0) return;
+    const slide = gallerySlides[Math.round(track.scrollLeft / track.clientWidth)];
+    if (slide && slide.index !== activeIndex) setActiveIndex(slide.index);
+  }
+
+  // Opens on the packshot even when it isn't the first slide (e.g. a video listed first).
+  const initialPosition = gallerySlides.findIndex((slide) => slide.index === initialIndex);
+  useEffect(() => {
+    if (initialPosition > 0) scrollToPosition(initialPosition, false);
+  }, [initialPosition]);
 
   function stepSlide(direction: 1 | -1) {
     if (gallerySlides.length <= 1) return;
@@ -210,25 +216,6 @@ export function ProductGallery({
     thumbnailRefs.current[nextPosition]?.focus();
   }
 
-  function handleTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
-    touchStart.current = {
-      x: event.touches[0].clientX,
-      y: event.touches[0].clientY,
-    };
-  }
-
-  function handleTouchEnd(event: ReactTouchEvent<HTMLDivElement>) {
-    const start = touchStart.current;
-    touchStart.current = null;
-    if (!start) return;
-    const end = event.changedTouches[0];
-    const deltaX = end.clientX - start.x;
-    const deltaY = end.clientY - start.y;
-    if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
-      stepSlide(deltaX < 0 ? 1 : -1);
-    }
-  }
-
   const hasTopLeftBadges =
     isOutOfStock || isBioCertified || discountPercent != null;
   const lightboxSlides: ProductGalleryLightboxSlide[] = gallerySlides.map(
@@ -251,42 +238,47 @@ export function ProductGallery({
     >
       <div className="flex flex-col gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div
-            className="group relative"
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-          >
-            {activeItem?.kind === "video" ? (
-              <div
-                className="relative overflow-hidden rounded-2xl bg-catalog-chip"
-                style={{ aspectRatio: "4/3" }}
-              >
-                <video
-                  key={activeIndex}
-                  src={activeItem.src}
-                  poster={activeItem.poster}
-                  controls
-                  playsInline
-                  className={`h-full w-full object-cover transition-opacity duration-150 ${isFading ? "opacity-0" : "opacity-100"} motion-reduce:transition-none`}
-                />
-              </div>
-            ) : (
-              <ProductImage
-                key={activeIndex}
-                src={activePhoto?.src}
-                alt={activePhoto?.alt ?? productName}
-                aspectRatio="4/3"
-                priority={activeIndex === initialIndex}
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                className={`rounded-2xl transition-opacity duration-150 ${isFading ? "opacity-0" : "opacity-100"} motion-reduce:transition-none`}
-                onLoad={() => setIsPhotoLoading(false)}
-                onError={() => setIsPhotoLoading(false)}
-              />
-            )}
-
-            {isPhotoLoading && activePhoto?.src && (
-              <Skeleton width="100%" height="100%" radius="2xl" className="absolute inset-0" />
-            )}
+          <div className="group relative overflow-hidden rounded-2xl">
+            <div
+              ref={trackRef}
+              onScroll={handleTrackScroll}
+              className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              style={{ aspectRatio: "4/3" }}
+            >
+              {gallerySlides.length === 0 && (
+                <ProductImage src={undefined} alt={productName} aspectRatio="4/3" className="w-full shrink-0" />
+              )}
+              {gallerySlides.map(({ item, index }, position) => (
+                <div
+                  key={`${item.kind}-${index}`}
+                  role="group"
+                  aria-roledescription="diapositive"
+                  aria-label={`${position + 1} sur ${gallerySlides.length}`}
+                  aria-hidden={index !== activeIndex || undefined}
+                  className="relative w-full shrink-0 snap-center snap-always"
+                >
+                  {item.kind === "video" ? (
+                    <video
+                      src={item.src}
+                      poster={item.poster}
+                      controls
+                      playsInline
+                      preload="none"
+                      className="h-full w-full bg-catalog-chip object-cover"
+                    />
+                  ) : (
+                    <ProductImage
+                      src={item.src}
+                      alt={item.alt}
+                      aspectRatio="4/3"
+                      // Only the photo the page opens on is the LCP; the others load lazily as the visitor slides.
+                      priority={index === initialIndex}
+                      sizes="(min-width: 1024px) 50vw, 100vw"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
 
             {hasTopLeftBadges && (
               <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1.5">
@@ -341,7 +333,7 @@ export function ProductGallery({
                 >
                   {slidePosition}/{gallerySlides.length}
                 </span>
-                <div className="absolute left-2 top-1/2 hidden -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none lg:block">
+                <div className="absolute left-2 top-1/2 hidden -translate-y-1/2 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none sm:block lg:opacity-0">
                   <IconButton
                     icon="chevron-left"
                     size="md"
@@ -352,7 +344,7 @@ export function ProductGallery({
                     className="shadow-[0_2px_6px_rgba(0,0,0,0.12)]"
                   />
                 </div>
-                <div className="absolute right-2 top-1/2 hidden -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none lg:block">
+                <div className="absolute right-2 top-1/2 hidden -translate-y-1/2 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none sm:block lg:opacity-0">
                   <IconButton
                     icon="chevron-right"
                     size="md"
@@ -440,7 +432,7 @@ export function ProductGallery({
                       alt=""
                       aria-hidden
                       fill
-                      sizes="72px"
+                      sizes="72px" quality={60}
                       className="object-cover"
                     />
                   )}
@@ -451,7 +443,7 @@ export function ProductGallery({
                         alt=""
                         aria-hidden
                         fill
-                        sizes="72px"
+                        sizes="72px" quality={60}
                         className="object-cover"
                       />
                       <span className="absolute inset-0 flex items-center justify-center bg-foreground-strong/30">
@@ -502,7 +494,7 @@ export function ProductGallery({
         onClose={() => setLightboxOpen(false)}
         slides={lightboxSlides}
         activeIndex={lightboxActiveIndex}
-        onNavigate={(index) => setActiveIndex(gallerySlides[index].index)}
+        onNavigate={(index) => changeActiveIndex(gallerySlides[index].index, false)}
         productName={productName}
       />
     </div>

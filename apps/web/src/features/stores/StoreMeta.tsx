@@ -14,7 +14,7 @@ export function StoreMeta({ distanceMeters, status, description }: StoreMetaProp
 
   return (
     <div className="min-w-0">
-      <div className="mt-1.5 flex items-center text-xs">
+      <div className="mt-1.5 flex flex-wrap items-center text-xs">
         <Icon name="location" size={14} className="text-foreground-strong" />
         <span className="ml-0.5 font-semibold text-ink-muted">{formatDistance(distanceMeters)}</span>
         <span aria-hidden className="mx-2 text-ink-muted">

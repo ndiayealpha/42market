@@ -73,6 +73,7 @@ describe("toStockItem", () => {
       gtin: null,
       name: "Mangue",
       imageUrl: null,
+      galleryImageUrls: [],
       aisleSlug: "fruits",
       aisleLabel: "Fruits",
       origin: null,

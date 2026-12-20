@@ -17,10 +17,12 @@ export interface HomePromoRailProps {
   autoScroll?: AutoScrollOptions;
   /** Admin preview: tiles are not links. */
   preview?: boolean;
+  /** Uniform shrink of the whole rail (tiles, text, dots), e.g. 0.8 on phones: same look as desktop, smaller. */
+  scale?: number;
 }
 
 /** Figma "Carrousel Promos": a row of 332×166 tiles 10px apart, page dots centered 8px below. */
-export function HomePromoRail({ title, items, loading, autoScroll = NO_AUTO_SCROLL, preview = false }: HomePromoRailProps) {
+export function HomePromoRail({ title, items, loading, autoScroll = NO_AUTO_SCROLL, preview = false, scale }: HomePromoRailProps) {
   const carousel = useCarousel();
   const { containerRef, page, pageCount, goTo } = carousel;
   const { loop, holdForManualScroll } = useAutoScroll(containerRef, autoScroll, items.length);
@@ -32,11 +34,11 @@ export function HomePromoRail({ title, items, loading, autoScroll = NO_AUTO_SCRO
   if (!loading && items.length === 0) return null;
 
   return (
-    <section aria-label={title} className="w-full">
+    <section aria-label={title} className="w-full" style={scale ? { zoom: scale } : undefined}>
       {loading ? (
         <div className="flex gap-2.5 overflow-hidden" aria-hidden>
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="shrink-0 animate-pulse bg-mk-line/40 motion-reduce:animate-none" style={HOME_PROMO_TILE_SIZE} />
+            <div key={index} className="shrink-0 animate-pulse rounded-xl bg-mk-line/40 motion-reduce:animate-none" style={HOME_PROMO_TILE_SIZE} />
           ))}
         </div>
       ) : (

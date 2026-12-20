@@ -4,20 +4,17 @@ import {
   catalogCategorySlugSchema,
   isValidGtin,
   normalizeGtin,
+  PRODUCT_GALLERY_MAX,
   STANDARD_AISLES,
   type CatalogCategorySlug,
   type CreateCatalogProductInput,
 } from "@42markets/contracts";
 import { useState, type FormEvent } from "react";
 
-import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
-import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
-import { useToast } from "@/src/providers/toast-provider";
-import { uploadsRepository } from "@/src/services/uploads.repository";
 
 import type { CreatePrefill } from "./MerchantCatalogSearch";
 import { Field, FIELD_INPUT, FIELD_SELECT, invalidProps, parseOptionalQuantity, parsePriceCents } from "./MerchantProductFormFields";
-import { MerchantStockIcon } from "./MerchantStockIcons";
+import { ProductPhotosEditor } from "./ProductPhotosEditor";
 
 const AISLES = STANDARD_AISLES.filter((aisle) => catalogCategorySlugSchema.safeParse(aisle.slug).success);
 /** Quick picks for the packaging; anything else can be typed. */
@@ -52,29 +49,15 @@ export function MerchantCatalogCreateForm({ formId, prefill, onSubmit, serverErr
     origin: "",
     sku: "",
   });
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  /** Main photo first, then the extras (`galleryImageUrls`). */
+  const [photos, setPhotos] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const toast = useToast();
   const allErrors = { ...serverErrors, ...errors };
   type Key = keyof typeof values;
 
   function update(key: Key, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: "" }));
-  }
-
-  async function pickPhoto(file: File) {
-    setIsUploading(true);
-    onUploadingChange?.(true);
-    try {
-      setImageUrl(await uploadsRepository.uploadShopImage(file));
-    } catch (error) {
-      toast.show(error instanceof Error ? error.message : "L'envoi a échoué.", "error");
-    } finally {
-      setIsUploading(false);
-      onUploadingChange?.(false);
-    }
   }
 
   function submit(event: FormEvent) {
@@ -104,7 +87,8 @@ export function MerchantCatalogCreateForm({ formId, prefill, onSubmit, serverErr
       description: values.description.trim(),
       origin: values.origin.trim() || null,
       sku: values.sku.trim() || null,
-      imageUrl,
+      imageUrl: photos[0] ?? null,
+      galleryImageUrls: photos.slice(1),
     });
   }
 
@@ -237,30 +221,16 @@ export function MerchantCatalogCreateForm({ formId, prefill, onSubmit, serverErr
 
       <details className="group bg-surface p-4">
         <summary className="cursor-pointer text-[13px] font-bold text-(--merchant-ink,var(--foreground-strong)) marker:text-ink-muted">
-          Photo, description et autres détails (facultatif)
+          Photos, description et autres détails (facultatif)
         </summary>
         <div className="mt-4 flex flex-col gap-4">
-          <div className="flex items-center gap-4">
-            <div className="h-20 w-20 shrink-0 overflow-hidden border border-auth-input-border bg-auth-input-tint">
-              {imageUrl ? (
-                <ProductImage src={imageUrl} alt="Photo du produit" aspectRatio="1/1" sizes="80px" />
-              ) : (
-                <div className="flex h-full items-center justify-center text-ink-muted">
-                  <MerchantStockIcon name="camera" size={26} />
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <p className="text-xs text-ink-muted">JPEG, PNG ou WebP, 5 Mo maximum.</p>
-              <PhotoPickButton
-                onPick={pickPhoto}
-                disabled={isUploading}
-                className="w-fit border border-catalog-line-strong bg-surface px-3 py-1.5 text-[13px] font-semibold text-foreground-strong hover:bg-catalog-chip"
-              >
-                {isUploading ? "Envoi…" : imageUrl ? "Changer la photo" : "Ajouter une photo"}
-              </PhotoPickButton>
-            </div>
-          </div>
+          <ProductPhotosEditor
+            photos={photos}
+            max={1 + PRODUCT_GALLERY_MAX}
+            onChange={setPhotos}
+            onUploadingChange={onUploadingChange}
+            productName={values.name.trim() || "ce produit"}
+          />
           <Field label="Description" htmlFor={id("description")} error={allErrors.description}>
             <textarea
               id={id("description")}

@@ -37,6 +37,10 @@ RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 COPY --from=builder --chown=appuser:appgroup /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=appuser:appgroup /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=appuser:appgroup /app/apps/web/public ./apps/web/public
+# next/image keeps its converted images here; created up front with the right
+# owner so the `web_image_cache` volume (docker-compose.prod.yml) starts
+# writable by appuser instead of root.
+RUN mkdir -p apps/web/.next/cache/images && chown -R appuser:appgroup apps/web/.next/cache
 USER appuser
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \

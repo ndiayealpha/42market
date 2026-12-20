@@ -5,6 +5,7 @@ import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Container } from "@/src/components/layout/Container/Container";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
+import type { ProductDetail } from "@/src/domain/product-detail";
 import { useProductDetail } from "@/src/hooks/useProductDetail";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -14,6 +15,8 @@ import { ProductDetailTemplate } from "./ProductDetailTemplate";
 export interface ProductDetailViewProps {
   storeSlug: string;
   productSlug: string;
+  /** Already loaded by the route: shown straight away instead of the skeleton. */
+  initialProduct?: ProductDetail;
 }
 
 function ProductDetailSkeleton() {
@@ -41,8 +44,8 @@ function ProductDetailSkeleton() {
  * it's missing, so the error/empty state below is a defensive fallback for
  * the client-side re-fetch, not the primary 404 path.
  */
-export function ProductDetailView({ storeSlug, productSlug }: ProductDetailViewProps) {
-  const { product, isLoading, isError, refetch } = useProductDetail(storeSlug, productSlug);
+export function ProductDetailView({ storeSlug, productSlug, initialProduct }: ProductDetailViewProps) {
+  const { product, isLoading, isError, refetch } = useProductDetail(storeSlug, productSlug, initialProduct);
 
   if (isLoading) {
     return <ProductDetailSkeleton />;

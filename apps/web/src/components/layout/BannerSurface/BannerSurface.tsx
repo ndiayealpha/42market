@@ -30,7 +30,7 @@ export function BannerSurface({ tone, children, className = "", id, backgroundIm
     <div id={id} className={`relative overflow-hidden rounded-2xl ${TONE_CLASSES[tone]} ${className}`}>
       {backgroundImage && (
         <>
-          <Image src={backgroundImage.src} alt={backgroundImage.alt} fill sizes="100vw" className="object-cover opacity-25" />
+          <Image src={backgroundImage.src} alt={backgroundImage.alt} fill sizes="100vw" quality={60} className="object-cover opacity-25" />
           <div className={`absolute inset-0 ${OVERLAY_CLASSES[tone]}`} aria-hidden />
         </>
       )}

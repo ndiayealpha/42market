@@ -86,6 +86,7 @@ export function toStockItem(dto: MerchantStockItemDto): MerchantStockItem {
     catalog: dto.catalogProductId && dto.reference ? { id: dto.catalogProductId, reference: dto.reference, brand: dto.brand ?? undefined, gtin: dto.gtin ?? undefined } : undefined,
     name: dto.name,
     image: { src: dto.imageUrl ?? undefined, alt: dto.name },
+    gallery: dto.galleryImageUrls,
     category: dto.aisleLabel,
     aisleSlug: dto.aisleSlug,
     origin: dto.origin ?? undefined,
@@ -130,6 +131,7 @@ export function toStockPatch(current: MerchantStockItem, patch: Partial<Merchant
   if (patch.price !== undefined) body.price = patch.price;
   if ("compareAtPrice" in patch) body.compareAtPrice = patch.compareAtPrice ?? null;
   if (patch.image !== undefined) body.imageUrl = patch.image.src ?? null;
+  if (patch.gallery !== undefined) body.galleryImageUrls = patch.gallery;
   if ("expirationDateIso" in patch) body.expiresAtIso = patch.expirationDateIso ? new Date(patch.expirationDateIso).toISOString() : null;
   if ("tag" in patch) body.tag = patch.tag ?? null;
 

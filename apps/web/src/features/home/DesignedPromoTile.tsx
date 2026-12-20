@@ -38,7 +38,7 @@ export function DesignedPromoTile({ item, design, size, preview }: { item: HomeP
   );
 
   return (
-    <article className="relative flex overflow-hidden border" style={{ ...size, background: spec.background, borderColor: spec.border }}>
+    <article className="relative flex overflow-hidden rounded-xl border" style={{ ...size, background: spec.background, borderColor: spec.border }}>
       <div className="flex min-w-0 flex-1 flex-col justify-between py-[13px] pl-[13px] pr-2.5">
         <div className="flex min-w-0 flex-col items-start gap-0.5">
           {spec.shape ? (
@@ -94,7 +94,7 @@ export function DesignedPromoTile({ item, design, size, preview }: { item: HomeP
 
       {media && (
         <div className="relative w-[92px] shrink-0">
-          <Image src={media.src} alt={media.alt} fill sizes="92px" className="object-cover" onError={() => setImageFailed(true)} />
+          <Image src={media.src} alt={media.alt} fill sizes="92px" quality={60} className="object-cover" onError={() => setImageFailed(true)} />
         </div>
       )}
       {spec.shape && hasShape && (

@@ -34,6 +34,8 @@ interface ListingTerms {
   stockQuantity: number;
   isActive: boolean;
   sku: string | null;
+  /** The shop's extra photos (only from "Ajouter un nouveau produit"; none when listing an existing sheet). */
+  galleryImageUrls?: string[];
 }
 
 /** No 0/O, 1/I/L: a reference read aloud or copied by hand stays unambiguous. */
@@ -280,6 +282,7 @@ export class MerchantCatalogService {
         stockQuantity: terms.stockQuantity,
         isActive: terms.isActive,
         sku: terms.sku,
+        galleryImageUrls: terms.galleryImageUrls ?? [],
       },
     });
     return id;

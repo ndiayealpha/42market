@@ -55,6 +55,7 @@ export function toProductDto(product: ProductWithRelations, now: Date): ProductD
     promoEndsAtIso: promo && product.promoEndsAt ? product.promoEndsAt.toISOString() : null,
     isShortDated: isShortDated(product, now),
     imageUrl: product.imageUrl,
+    galleryImageUrls: product.galleryImageUrls,
     tag: toTagDto(product.tag),
     origin: product.origin,
     aisleSlug: product.category.slug,
