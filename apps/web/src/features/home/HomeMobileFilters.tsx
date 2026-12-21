@@ -12,11 +12,11 @@ import {
   type HomeQuickFilter,
   type HomeServiceFilter,
   type HomeStoreFilters,
+  homeServiceOptions,
   toggleValue,
 } from "@/src/domain/home-store-filters";
 import { STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
 
-import { homeServiceOptions } from "./HomeRail";
 
 export interface HomeMobileFiltersProps {
   filters: HomeStoreFilters;
@@ -44,7 +44,7 @@ function Check({ checked, onToggle, children }: { checked: boolean; onToggle: ()
 }
 
 /**
- * The desktop rail's filters (≥1024px, `HomeRail`), for phones: quick filters
+ * The desktop filter bar's filters (≥1024px, `HomeStoreFilterBar`), for phones: quick filters
  * as a scrolling row of chips, origins and services in a bottom sheet. Same
  * state and rules as the rail (`home-store-filters`).
  */
@@ -54,6 +54,8 @@ export function HomeMobileFilters({ filters, onChange, counts, origins, clickCol
   const activeCount = filters.origins.length + filters.services.length;
   const quickChip = (value: HomeQuickFilter, label: string, count: number) => {
     const on = filters.quick === value;
+    // A shortcut to nothing ("Promos 0") only makes the page look empty: shown again once it has results (or while selected).
+    if (count === 0 && !on && value !== "all") return null;
     return (
       <button key={value} type="button" aria-pressed={on} onClick={() => onChange({ ...filters, quick: value })} className={`${CHIP} ${on ? CHIP_ON : CHIP_OFF}`}>
         {label}

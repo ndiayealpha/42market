@@ -8,6 +8,7 @@ import type { Store } from "@/src/domain/store";
 
 import { PickupBar } from "./PickupBar";
 import { StoreMeta } from "./StoreMeta";
+import { Shopfront } from "@/src/features/home/illustrations";
 
 export interface StoreCardProps {
   store: Store;
@@ -17,12 +18,26 @@ export interface StoreCardProps {
   eager?: boolean;
 }
 
+/** What a shop without its own photo is given (shops mapping). */
+const BRAND_MARK = "/logo-mark.svg";
+
 /** One card for both "Épiceries près de vous" and "Épiceries de la ville" — only the data differs. The whole card is a stretched link via the name's `after:absolute after:inset-0`. */
 export function StoreCard({ store, compactOnPhone = false, eager }: StoreCardProps) {
   const compact = compactOnPhone;
   return (
     <Card variant="elevated" className={`group relative flex h-full flex-col ${compact ? "max-sm:!p-3" : ""}`}>
       <div className={`flex min-w-0 items-center gap-4 ${compact ? "max-sm:flex-col max-sm:items-stretch max-sm:gap-3" : ""}`}>
+        {store.image.src === BRAND_MARK ? (
+          // No photo from the shop: the illustrated shopfront on butter rather than a giant logo.
+          <div
+            aria-hidden
+            className={`flex shrink-0 items-end justify-center overflow-hidden rounded-xl bg-mk-butter pt-2 ${
+              compact ? "max-sm:aspect-[4/3] max-sm:w-full sm:size-20" : "size-16 sm:size-20"
+            }`}
+          >
+            <Shopfront className="h-[85%] w-auto" />
+          </div>
+        ) : (
         <Thumbnail
           src={store.image.src}
           alt={store.image.alt}
@@ -37,6 +52,7 @@ export function StoreCard({ store, compactOnPhone = false, eager }: StoreCardPro
           }
           overlay={compact && store.rating > 0 ? <RatingBadge value={store.rating} className="shadow-sm sm:hidden" /> : undefined}
         />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-3">
             <Link

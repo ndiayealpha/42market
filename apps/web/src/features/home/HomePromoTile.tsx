@@ -61,7 +61,7 @@ export function HomePromoTile({ item, preview = false }: { item: HomePromoTileIt
   );
   const actions =
     item.href || item.tag ? (
-      <div className="flex min-w-0 items-center gap-1.5 pt-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pt-2">
         {item.href &&
           (href ? (
             // The whole tile is the link's hit area (::after), the visible button stays the label.
@@ -73,7 +73,7 @@ export function HomePromoTile({ item, preview = false }: { item: HomePromoTileIt
           ))}
         {item.tag && (
           <span
-            className="truncate border border-mk-line/60 bg-white px-[7px] py-[5px] text-[10px] leading-[15px] font-medium"
+            className="max-w-full truncate border border-mk-line/60 bg-white px-[7px] py-[5px] text-[10px] leading-[15px] font-medium"
             style={{ color: colors.chip }}
           >
             {item.tag}

@@ -64,7 +64,7 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
   return (
     <>
       {/* ≥1024px: the store page's three-column layout with "Bons plans" active; below, the mobile page as it was. */}
-      <div className="hidden bg-mk-page lg:block">
+      <div className="hidden bg-white lg:block">
         <StoreCatalogDesktop
           store={store}
           now={now}

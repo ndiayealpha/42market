@@ -5,9 +5,12 @@ import {
   formatRecipeCountLabel,
   getAvailableIngredientProducts,
   getRecipeTotalPages,
+  hasRecipePhoto,
   parseRecipePage,
   parseRecipeRegionFilter,
   parseRecipeSort,
+  RECIPE_PLACEHOLDER_IMAGE,
+  recipesWithPhotoFirst,
   toRecipeRegionCounts,
   type Recipe,
   type RecipeIngredientProduct,
@@ -150,5 +153,22 @@ describe("buildRecipeJsonLd", () => {
       "Sel (1 pincée)",
     ]);
     expect(parsed.aggregateRating).toBeUndefined();
+  });
+});
+
+describe("recipesWithPhotoFirst", () => {
+  const photo = (id: string) => makeRecipe({ id, image: { src: `/recipes/${id}.jpg`, alt: id } });
+  const placeholder = (id: string) => makeRecipe({ id, image: { src: RECIPE_PLACEHOLDER_IMAGE, alt: id } });
+  const none = (id: string) => makeRecipe({ id, image: { src: undefined, alt: id } as Recipe["image"] });
+
+  it("puts recipes with a photo of their dish first, keeping each group's order", () => {
+    const ordered = recipesWithPhotoFirst([placeholder("a"), photo("b"), none("c"), photo("d"), placeholder("e")]);
+    expect(ordered.map((recipe) => recipe.id)).toEqual(["b", "d", "a", "c", "e"]);
+  });
+
+  it("does not count the seed stand-in or a missing image as a photo", () => {
+    expect(hasRecipePhoto(photo("a"))).toBe(true);
+    expect(hasRecipePhoto(placeholder("a"))).toBe(false);
+    expect(hasRecipePhoto(none("a"))).toBe(false);
   });
 });

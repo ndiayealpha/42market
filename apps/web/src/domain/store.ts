@@ -52,3 +52,11 @@ export function getStatusLabel(status: StoreStatus): string {
   if (status.kind === "open") return "Ouvert";
   return status.opensAt ? `Fermé (Ouvre à ${status.opensAt})` : "Fermé";
 }
+
+/**
+ * Filler text a shop left in its description ("Lorem ipsum…"): not shown to
+ * customers, so a card says nothing rather than something meaningless.
+ */
+export function isPlaceholderText(text: string): boolean {
+  return /\blorem\s+ipsum\b/i.test(text);
+}

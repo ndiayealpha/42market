@@ -1,5 +1,5 @@
 import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { getStatusLabel, type StoreStatus } from "@/src/domain/store";
+import { getStatusLabel, isPlaceholderText, type StoreStatus } from "@/src/domain/store";
 import { formatDistance } from "@/src/lib/format";
 
 export interface StoreMetaProps {
@@ -22,8 +22,9 @@ export function StoreMeta({ distanceMeters, status, description }: StoreMetaProp
         </span>
         <span className={`font-bold ${isOpen ? "text-catalog-success" : "text-catalog-danger"}`}>{getStatusLabel(status)}</span>
       </div>
-      <p className="mt-0.5 truncate text-xs font-medium text-ink-muted" title={description}>
-        {description}
+      {/* Filler text ("Lorem ipsum") stays out; the empty line keeps the cards of a row aligned. */}
+      <p className="mt-0.5 truncate text-xs font-medium text-ink-muted" title={isPlaceholderText(description) ? undefined : description}>
+        {isPlaceholderText(description) ? "\u00a0" : description}
       </p>
     </div>
   );

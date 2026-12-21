@@ -43,7 +43,7 @@ export function SettingsListItem(props: SettingsListItemProps) {
     return (
       <Link
         href={props.href}
-        className={`flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-background ${className}`}
+        className={`flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-mk-page ${className}`}
       >
         {content}
         <Icon name="chevron-right" size={18} className="shrink-0 text-muted-foreground" decorative />

@@ -98,7 +98,7 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
             href={routes.main.profile}
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-background"
+            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-mk-page"
           >
             Mon profil
           </Link>
@@ -106,7 +106,7 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
             href={routes.main.security}
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-background"
+            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-mk-page"
           >
             Sécurité et données
           </Link>
@@ -117,7 +117,7 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
                 href={routes.commercant.root}
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground-strong hover:bg-background"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground-strong hover:bg-mk-page"
               >
                 <Icon name="store" size={16} decorative />
                 Espace épicier
@@ -131,7 +131,7 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
                 href={routes.admin.root}
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground-strong hover:bg-background"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground-strong hover:bg-mk-page"
               >
                 <Icon name="shield" size={16} decorative />
                 Administration
@@ -146,7 +146,7 @@ export function UserMenu({ name, tier, avatarSrc }: UserMenuProps) {
               setOpen(false);
               session.logout();
             }}
-            className="block w-full rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-background"
+            className="block w-full rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-mk-page"
           >
             Déconnexion
           </button>

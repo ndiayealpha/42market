@@ -28,3 +28,8 @@ www.{$DOMAIN} {
 		-Server
 	}
 }
+
+# Extra sites, one file each, kept on the server only (not committed): e.g.
+# the pre-production site (template: docker/caddy/preprod.caddy.example).
+# No file there = nothing more is served.
+import /etc/caddy/sites/*.caddy

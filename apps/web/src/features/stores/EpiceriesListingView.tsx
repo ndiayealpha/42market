@@ -26,7 +26,8 @@ import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 import { routes } from "@/src/lib/routing/routes";
 
 import { FindStoreCta } from "./FindStoreCta";
-import { StoreCard } from "./StoreCard";
+import { HomeStoreCard } from "@/src/features/home/HomeStoreCard";
+import { useFavorites } from "@/src/hooks/useFavorites";
 import { StoreCardSkeleton } from "./StoreCardSkeleton";
 import { StoreListingFilters, type StoreListingViewMode } from "./StoreListingFilters";
 import { StoreListingResultBar } from "./StoreListingResultBar";
@@ -54,6 +55,7 @@ export function EpiceriesListingView({ neighborhoods, filters, sort, view }: Epi
   const { stores: allStores, isLoading, isError, refetch } = useAllStores();
   const reassurance = useCatalogReassuranceCards();
   const { place, radiusKm } = useUserLocationState();
+  const { favoriteIds: favoriteStoreIds } = useFavorites("store");
 
   const nearbyStores = storesNear(allStores, place.coordinates, radiusKm);
   const visibleStores = sortStores(filterStores(nearbyStores, filters), sort);
@@ -131,13 +133,14 @@ export function EpiceriesListingView({ neighborhoods, filters, sort, view }: Epi
             description="Essayez d'élargir votre recherche ou de réinitialiser les filtres."
           />
         ) : (
-          <CardGrid columns={3}>
-            {visibleStores.map((store) => (
+          // The home's shop card, in the home's grid: one look for a shop wherever it's listed.
+          <ul role="list" className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {visibleStores.map((store, index) => (
               <li key={store.id}>
-                <StoreCard store={store} />
+                <HomeStoreCard store={store} isFavorite={favoriteStoreIds.has(store.id)} eager={index < 3} />
               </li>
             ))}
-          </CardGrid>
+          </ul>
         )}
       </AsyncSection>
 

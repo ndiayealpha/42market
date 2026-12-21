@@ -21,6 +21,10 @@ import { useUserLocationState } from "@/src/lib/location/location.store";
 import { routes } from "@/src/lib/routing/routes";
 import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 import { HomeDesktop } from "@/src/features/home/HomeDesktop";
+import { scrollToVisibleStores } from "@/src/features/home/scroll-to-stores";
+import { HomeWelcomeModal } from "@/src/features/home/HomeWelcomeModal";
+import { HomeHowItWorks } from "@/src/features/home/HomeHowItWorks";
+import { HomeProductRail } from "@/src/features/home/HomeProductRail";
 import { HomePromoRail } from "@/src/features/home/HomePromoRail";
 import { HomeMobileFilters } from "@/src/features/home/HomeMobileFilters";
 import {
@@ -29,11 +33,19 @@ import {
   filterHomeStores,
   type HomeStoreFilters,
   matchesQuickFilter,
+  storeSlugsOf,
   topStoreOrigins,
 } from "@/src/domain/home-store-filters";
 import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
-export function DashboardView() {
+/** "15–20 min": from express preparation to the standard lead time (platform rules). */
+function readyLabel(expressReadyMinutes: number, pickupLeadMinutes: number): string {
+  const low = Math.min(expressReadyMinutes, pickupLeadMinutes);
+  const high = Math.max(expressReadyMinutes, pickupLeadMinutes);
+  return low === high ? `${low} min` : `${low}–${high} min`;
+}
+
+export function DashboardView({ title }: { title: string }) {
   const { stores, isLoading: storesLoading } = useAllStores();
   const { place, radiusKm } = useUserLocationState();
   const preorders = usePreorderCampaigns();
@@ -50,7 +62,8 @@ export function DashboardView() {
 
   // Real distances from the visitor's chosen place (header picker), within their radius.
   const sortedStores = sortStores(storesNear(stores, place.coordinates, radiusKm), "distance");
-  // Below 1024px: the desktop rail's filters as chips + a bottom sheet (HomeDesktop keeps its own state).
+  const storeSlugs = storeSlugsOf(sortedStores);
+  // Below 1024px: the desktop filter bar as chips + a bottom sheet (HomeDesktop keeps its own state).
   const rules = usePlatformRules();
   const [mobileFilters, setMobileFilters] = useState<HomeStoreFilters>(DEFAULT_HOME_STORE_FILTERS);
   const filteredStores = filterHomeStores(sortedStores, mobileFilters);
@@ -58,24 +71,31 @@ export function DashboardView() {
   const noShopNearby = !storesLoading && sortedStores.length === 0;
 
   return (
-    <>
+    // The home is on white (the rest of the site keeps its warm background): the photos and illustrations carry the color.
+    <div className="mk-rounded bg-white">
+      <HomeWelcomeModal readyLabel={readyLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)} onDiscover={scrollToVisibleStores} />
       {FEATURE_FLAGS.countdownEnabled && (
         <div className="px-3 sm:px-4">
           <CountdownBar className="mx-auto w-full sm:w-1/2" />
         </div>
       )}
 
-      {/* ≥1024px: the Figma home. Below, the mobile home is kept as it was. */}
-      <div className="hidden bg-mk-page lg:block">
-        <HomeDesktop
-          nearbyStores={sortedStores}
-          storesLoading={storesLoading}
-          place={place}
-          radiusKm={radiusKm}
-          dealFigures={dealFigures}
-          homePromos={homePromos}
-          preorders={preorders}
-        />
+      {/* No hero: the welcome modal introduces the service on a first visit; the title stays for screen readers and search engines. */}
+      <h1 className="sr-only">{title}</h1>
+
+      <div>
+        {/* ≥1024px: the full-width home. Below, the mobile home keeps its own cards and filters. */}
+        <div className="mx-auto hidden w-full max-w-[1440px] px-10 pt-8 pb-14 lg:block">
+          <HomeDesktop
+            nearbyStores={sortedStores}
+            storesLoading={storesLoading}
+            place={place}
+            radiusKm={radiusKm}
+            dealFigures={dealFigures}
+            homePromos={homePromos}
+            preorders={preorders}
+          />
+        </div>
       </div>
 
       <div className="lg:hidden">
@@ -99,9 +119,11 @@ export function DashboardView() {
           </section>
         )}
 
-        <div className="mx-auto max-w-[1280px] space-y-12 px-4 pt-6 pb-12 sm:px-6 xl:px-0">
+        <div className="mx-auto max-w-[1280px] space-y-10 px-4 pt-6 pb-12 sm:px-6 xl:px-0">
           {noShopNearby ? (
-            <WaitlistCard place={place} radiusKm={radiusKm} />
+            <div id="nearby-stores" className="scroll-mt-24">
+              <WaitlistCard place={place} radiusKm={radiusKm} />
+            </div>
           ) : (
             <StoreGridSection
               id="nearby-stores"
@@ -120,6 +142,7 @@ export function DashboardView() {
                 filteredStores.length === sortedStores.length ? "Aucune épicerie à afficher pour l'instant." : "Aucune épicerie ne correspond à ces filtres."
               }
               twoPerRowOnPhone
+              pageSize={6}
               toolbar={
                 <HomeMobileFilters
                   filters={mobileFilters}
@@ -139,11 +162,29 @@ export function DashboardView() {
             />
           )}
 
+          <HomeProductRail
+            kind="promo"
+            title="Les promos du moment"
+            subtitle="Prix barrés en cours près de chez vous."
+            storeSlugs={storeSlugs}
+            seeAll={{ href: routes.main.bonsPlans, label: "Tout voir" }}
+          />
+          <HomeProductRail kind="best" title="Les plus commandés" subtitle="Ce que les clients de vos épiceries achètent le plus." storeSlugs={storeSlugs} />
+          {/* Between two product rows, so the shelves don't run into each other. */}
+          <HomeHowItWorks />
+          <HomeProductRail
+            kind="new"
+            title="Tout juste arrivés"
+            subtitle="Ajoutés ces 14 derniers jours."
+            storeSlugs={storeSlugs}
+            seeAll={{ href: routes.main.newArrivals, label: "Tout voir" }}
+          />
+
           <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
 
           <RecipesSection />
         </div>
       </div>
-    </>
+    </div>
   );
 }

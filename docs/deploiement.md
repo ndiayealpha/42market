@@ -179,6 +179,72 @@ Faites un essai de restauration sur une autre machine avant d'en avoir besoin.
 
 **Limites de débit** : l'API limite les requêtes par IP de client. Cela couvre la connexion, l'inscription, le formulaire de contact, etc. Caddy transmet l'IP réelle du client au front, qui la relaie à l'API. L'API ne lit cette IP que si la requête vient du réseau privé (`TRUST_PROXY=uniquelocal`).
 
+## 8. Pré-production
+
+Une deuxième stack sur le **même serveur**, totalement séparée de la production ([docker-compose.preprod.yml](../docker-compose.preprod.yml)). Elle sert à tester une branche avec des données de travail (par exemple tes données locales) avant de la mettre en prod.
+
+```
+Internet ─▶ caddy (celui de la PROD) ─┬─▶ DOMAIN          ─▶ web ─▶ api …            (prod)
+                                      └─▶ preprod.DOMAIN  ─▶ preprod-web ─▶ preprod-api ─▶ postgres, redis de la pré-prod
+```
+
+| | Production | Pré-production |
+|---|---|---|
+| Dossier | `/opt/42markets` | `/opt/42markets-preprod` (un 2ᵉ clone, sur la branche à tester) |
+| Projet Compose | `42markets` | `42markets-preprod` |
+| Base, Redis, fichiers envoyés | volumes `42markets_*` | volumes `42markets-preprod_*` |
+| Images | `…:latest` | `…:preprod` (un build de pré-prod ne remplace jamais celui de la prod) |
+| Secrets | `.env.prod` | `.env.preprod`, avec des valeurs **différentes** |
+| Accès | public | mot de passe (Caddy) + `noindex` |
+| Stripe / e-mails | clés live, vrai SMTP | clés **test**, SMTP de test (ou aucun) |
+
+Mémoire : compter environ 1 à 1,5 Go de plus. Avec 8 Go, elle peut tourner en permanence. Sinon, `./scripts/preprod.sh stop` quand elle ne sert pas.
+
+### Mise en place (une fois)
+
+1. **DNS** : un enregistrement `A` `preprod` vers l'IP du serveur.
+2. **Clone** :
+   ```bash
+   git clone <dépôt> /opt/42markets-preprod && cd /opt/42markets-preprod
+   git checkout <branche à tester>
+   cp .env.preprod.example .env.preprod && chmod 600 .env.preprod   # puis tout remplir, secrets NOUVEAUX
+   mkdir -p data/geoip   # facultatif : cp /opt/42markets/data/geoip/* data/geoip/
+   ```
+3. **Site Caddy**, dans le dossier de la **production** (fichier jamais commité) :
+   ```bash
+   cd /opt/42markets && git pull
+   cp docker/caddy/preprod.caddy.example docker/caddy/sites/preprod.caddy
+   ./scripts/prod.sh exec caddy caddy hash-password     # tape le mot de passe choisi, copie le hash
+   nano docker/caddy/sites/preprod.caddy                 # domaine, utilisateur, hash
+   ```
+4. **Démarrer la pré-prod**, puis recharger la prod pour qu'elle serve le nouveau site :
+   ```bash
+   cd /opt/42markets-preprod && ./scripts/preprod.sh up -d --build
+   cd /opt/42markets && ./scripts/prod.sh up -d caddy       # recrée caddy avec le dossier sites/
+   ```
+   Ensuite, après chaque modification de `preprod.caddy` : `./scripts/prod.sh exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+
+Si la pré-prod est arrêtée, son adresse répond « 502 » ; la production n'est pas affectée.
+
+### Copier tes données locales dans la pré-prod
+
+Depuis ta machine, à la racine du dépôt (ta base locale doit tourner) :
+
+```bash
+./scripts/preprod-push-data.sh ubuntu@<ip-du-serveur>
+```
+
+Le script lit ta base locale sans la modifier, l'envoie avec `.data/uploads` par SSH, puis lance [preprod-restore.sh](../scripts/preprod-restore.sh) sur le serveur. Celui-ci **remplace** la base et les fichiers de la pré-prod (jamais ceux de la prod), vide son Redis, puis redémarre la stack ; les migrations en attente s'appliquent au démarrage. Les images fixes (`apps/web/public/…`) arrivent avec le code.
+
+Les comptes de test du seed (et leur mot de passe connu) arrivent avec les données : c'est pour ça que le site est protégé par mot de passe.
+
+### Mettre à jour la pré-prod
+
+```bash
+cd /opt/42markets-preprod && git fetch && git checkout <branche> && git pull
+./scripts/preprod.sh up -d --build
+```
+
 ## Recette après la mise en ligne
 
 1. Inscription, puis réception de l'e-mail de vérification.

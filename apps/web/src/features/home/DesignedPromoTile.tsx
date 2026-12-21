@@ -70,7 +70,7 @@ export function DesignedPromoTile({ item, design, size, preview }: { item: HomeP
           )}
         </div>
         {(item.href || item.tag) && (
-          <div className="flex min-w-0 items-center gap-1.5 pt-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pt-1.5">
             {item.href &&
               (href ? (
                 // The whole tile is the link's hit area (::after), the visible button stays the label.
@@ -82,7 +82,7 @@ export function DesignedPromoTile({ item, design, size, preview }: { item: HomeP
               ))}
             {item.tag && (
               <span
-                className={`min-w-0 truncate text-[10px] leading-[15px] font-semibold ${spec.tagBg === "transparent" ? "" : "px-2 py-1"}`}
+                className={`max-w-full truncate text-[10px] leading-[15px] font-semibold ${spec.tagBg === "transparent" ? "" : "px-2 py-1"}`}
                 style={{ background: spec.tagBg, color: spec.tagFg }}
               >
                 {item.tag}

@@ -38,7 +38,7 @@ export function StoreCatalogView({ store, now, scope, initialSort, view = "tout"
   return (
     <>
       {/* ≥1024px: the Figma "Home page épicerie" layout; below, the mobile catalogue as it was. */}
-      <div className="hidden bg-mk-page lg:block">
+      <div className="hidden bg-white lg:block">
         <StoreCatalogDesktop store={store} now={now} scope={scope} view={scope.type === "all" ? view : "tout"} subcategory={subcategory} />
       </div>
       <div className="lg:hidden">
