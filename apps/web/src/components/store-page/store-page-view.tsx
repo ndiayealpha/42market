@@ -34,7 +34,7 @@ export function StorePageView({ slug, initialStore }: StorePageViewProps) {
   const store = storeQuery.store;
 
   return (
-    <div className="bg-mk-page">
+    <div className="bg-white">
       <StoreCatalogDesktop store={store} now={now} scope={{ type: "all" }} view="tout">
         <div className="mt-4 flex flex-col gap-8 rounded-2xl border border-mk-line/70 bg-surface p-5 empty:hidden">
           <ShopReviewsSection slug={slug} shopName={store.name} anchorId={REVIEWS_ANCHOR} />

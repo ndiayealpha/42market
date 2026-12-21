@@ -32,7 +32,7 @@ export function StoreMap({ embedUrl, directionsUrl, caption, className = "" }: S
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="absolute right-2 top-2 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-foreground-strong shadow-card hover:bg-background"
+          className="absolute right-2 top-2 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-foreground-strong shadow-card hover:bg-mk-page"
         >
           Itinéraire
         </a>

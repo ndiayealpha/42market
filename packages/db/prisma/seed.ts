@@ -198,6 +198,7 @@ async function main() {
       name: "Saveurs d'Afrique",
       status: "PENDING",
       description: "Poissons fumés, saka-saka & riz jasmin",
+      imageUrl: "/shops/saveurs-dafrique.jpg",
       street: "14 rue du Général Leclerc",
       postalCode: "42000",
       city: "Saint-Étienne",

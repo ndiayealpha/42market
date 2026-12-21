@@ -8,7 +8,7 @@ export function PrintReceiptButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-foreground-strong hover:bg-background"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-foreground-strong hover:bg-mk-page"
     >
       <Icon name="printer" size={16} decorative />
       Imprimer le reçu

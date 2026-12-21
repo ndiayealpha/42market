@@ -18,8 +18,8 @@ export interface HomeStoreFilters {
 
 export const DEFAULT_HOME_STORE_FILTERS: HomeStoreFilters = { quick: "all", origins: [], services: [] };
 
-/** Grid page size, and the "Voir plus" step (Figma: "Affichage de 9 sur 18"). */
-export const HOME_STORES_PAGE_SIZE = 9;
+/** Grid page size, and the "Voir plus" step: two full rows of 4 (or four of 2). */
+export const HOME_STORES_PAGE_SIZE = 8;
 
 /** How many origins the rail offers (Figma lists 5). */
 export const HOME_ORIGINS_LIMIT = 5;
@@ -64,4 +64,21 @@ export function clickCollectLabel(expressReadyMinutes: number, pickupLeadMinutes
   const low = Math.min(expressReadyMinutes, pickupLeadMinutes);
   const high = Math.max(expressReadyMinutes, pickupLeadMinutes);
   return low === high ? `Click & Collect ${low} min` : `Click & Collect ${low}–${high} min`;
+}
+
+/** The services always offered as filters; the others only once a shop around declares them. */
+const ALWAYS_OFFERED_SERVICES: MerchantServiceDto[] = ["point-relais-colis", "transfert-argent", "envoi-colis"];
+const OTHER_SERVICES: MerchantServiceDto[] = ["boucherie-halal", "cosmetiques"];
+
+/** The service checkboxes offered (besides Click & Collect): the usual ones, then those a shop around declares. */
+export function homeServiceOptions(declaredServices: MerchantServiceDto[]): MerchantServiceDto[] {
+  return [...ALWAYS_OFFERED_SERVICES, ...OTHER_SERVICES.filter((service) => declaredServices.includes(service))];
+}
+
+/** The shops' slugs, from their page link ("/main/epiceries/{slug}"): what the product listings filter on. */
+export function storeSlugsOf(stores: Store[]): string[] {
+  return stores.flatMap((store) => {
+    const slug = store.href.split("/").filter(Boolean).pop();
+    return slug ? [decodeURIComponent(slug)] : [];
+  });
 }

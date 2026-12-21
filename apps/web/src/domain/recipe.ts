@@ -77,6 +77,19 @@ export interface Recipe {
   detail: RecipeDetail;
 }
 
+/** The stand-in picture the demo recipes were seeded with before they had a photo of the dish. */
+export const RECIPE_PLACEHOLDER_IMAGE = "/login-visual.jpg";
+
+/** Whether the recipe shows a photo of its own dish (not missing, not the seed stand-in). */
+export function hasRecipePhoto(recipe: Pick<Recipe, "image">): boolean {
+  return Boolean(recipe.image.src) && recipe.image.src !== RECIPE_PLACEHOLDER_IMAGE;
+}
+
+/** The home showcase: recipes with a photo of their dish first, each group keeping its order (latest first). */
+export function recipesWithPhotoFirst<T extends Pick<Recipe, "image">>(recipes: readonly T[]): T[] {
+  return [...recipes.filter(hasRecipePhoto), ...recipes.filter((recipe) => !hasRecipePhoto(recipe))];
+}
+
 /** Ingredients a customer can put in the cart right now: linked to a real product, in stock. */
 export function getAvailableIngredientProducts(
   recipe: Recipe,

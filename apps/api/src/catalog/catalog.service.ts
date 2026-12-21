@@ -112,7 +112,7 @@ export class CatalogService {
     });
   }
 
-  /** Cross-shop listing: text search, running promotions, or recent arrivals. */
+  /** Cross-shop listing: text search, running promotions, recent arrivals or best sellers, optionally within some shops. */
   async search(query: ProductSearchQuery): Promise<ProductDto[]> {
     const now = new Date();
     const matches = query.q ? await this.matchingProducts(query.q) : null;
@@ -122,6 +122,9 @@ export class CatalogService {
       ...(matches ? { id: { in: query.ids ? query.ids.filter((id) => matches.has(id)) : [...matches.keys()] } } : {}),
       ...(query.filter === "promo" ? this.runningPromo(now) : {}),
       ...(query.filter === "new" ? { createdAt: { gte: new Date(now.getTime() - NEW_PRODUCT_DAYS * 24 * 60 * 60 * 1000) } } : {}),
+      ...(query.filter === "best" ? { orderItems: { some: { order: { status: { in: [...SOLD_ORDER_STATUSES] } } } } } : {}),
+      // Still within the listed shops (VISIBLE): the slugs only narrow, they never reveal a hidden shop.
+      ...(query.shops ? { shop: { ...LISTED_SHOP, slug: { in: query.shops } } } : {}),
     };
     const rows = await this.db.product.findMany({
       where,

@@ -180,7 +180,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     difficulty: "facile",
     description:
       "Poulet mariné au jus de citron vert et à la moutarde forte de Dijon, braisé puis mijoté sur un lit d'oignons fondus.",
-    imageUrl: "/login-visual.jpg",
+    imageUrl: "/recipes/poulet-yassa.jpg",
     imageAlt: "Poulet Yassa aux oignons caramélisés",
     originTag: "Classique Revisité",
     originBadge: null,
@@ -262,7 +262,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     difficulty: "facile",
     description:
       "Mijoté réconfortant à la sauce arachide dorée, patates douces fondantes et morceaux de bœuf marinés aux épices du Sahel.",
-    imageUrl: "/login-visual.jpg",
+    imageUrl: "/recipes/mafe-boeuf.jpg",
     imageAlt: "Mafé onctueux au bœuf",
     originTag: null,
     originBadge: null,
@@ -344,7 +344,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     difficulty: "facile",
     description:
       "Riz party au coulis de poivrons rouges fumés, tomates fraîches, épices secrètes et bananes pesées.",
-    imageUrl: "/login-visual.jpg",
+    imageUrl: "/recipes/jollof-rice-poulet.jpg",
     imageAlt: "Jollof Rice au poulet",
     originTag: null,
     originBadge: null,
@@ -420,7 +420,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     difficulty: "facile",
     description:
       "Semoule de manioc fermentée ultra légère servie avec tilapia entier braisé aux épices douces et oignons.",
-    imageUrl: "/login-visual.jpg",
+    imageUrl: "/recipes/attieke-poisson-braise.jpg",
     imageAlt: "Attiéké de Grand-Lahou et poisson braisé",
     originTag: null,
     originBadge: null,

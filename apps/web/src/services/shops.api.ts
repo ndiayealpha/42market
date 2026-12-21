@@ -136,8 +136,8 @@ export const productsApi = {
     return data?.bestSellers ?? [];
   },
 
-  /** `ids` is comma-separated on the wire (the API splits it). */
-  async search(query: { q?: string; ids?: string; filter?: ProductSearchQuery["filter"]; limit?: number }): Promise<ProductDto[]> {
+  /** `ids` and `shops` (slugs) are comma-separated on the wire (the API splits them). */
+  async search(query: { q?: string; ids?: string; filter?: ProductSearchQuery["filter"]; shops?: string; limit?: number }): Promise<ProductDto[]> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
     const data = await getJson<{ products: ProductDto[] }>(`/products?${params}`);

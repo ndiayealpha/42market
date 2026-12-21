@@ -13,7 +13,7 @@
   // Light only, like the Figma mockups: the OS dark mode (and Chrome's forced dark) never restyles the site.
   color-scheme: only light;
   // Brand surfaces
-  --background: #fff8f6;
+  --background: #ffffff;
   --surface: #ffffff;
   --foreground: #39211f;
   --foreground-strong: #210d0b;
@@ -22,7 +22,7 @@
   --muted-foreground: #8a726d;
 
   // Borders
-  --border: #efe2dd;
+  --border: #ebe4df;
 
   // Semantic / status
   --success: #16a34a;
@@ -42,7 +42,7 @@
   // bottom nav and footer, none of which are auth screens. Also doubles
   // as the promo section's "surface-soft" (#FAF2F0 in that spec — a
   // 3-unit-per-channel rounding of the same measured color).
-  --surface-subtle: #fdf1ee;
+  --surface-subtle: #f8f3ef; // 2026-12-20: warm neutral (was pale pink #fdf1ee), same as --mk-page, white-site redesign
 
   // Promo carousel ("Offres en cours & Arrivages"): the handful of
   // chrome colors shared by every card regardless of theme (dots, hint
@@ -97,8 +97,8 @@
   // kept separate so this feature's palette can't shift under an
   // unrelated one, same reasoning as the auth tokens above.
   --catalog-faint: #7e7271; // "84% réservé", struck price
-  --catalog-chip: #f4ecea; // header buttons, rating pill, progress track
-  --catalog-chip-hover: #ede2df;
+  --catalog-chip: #f3eeea; // header buttons, rating pill, progress track
+  --catalog-chip-hover: #ebe4de;
   --catalog-promo: #ffe4de; // preorders panel background
   --catalog-cta-hover: #2a1715;
   --catalog-line: #f2edec; // preorder card border + internal divider

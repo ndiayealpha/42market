@@ -88,7 +88,13 @@ export const productSearchQuerySchema = z.object({
     .string()
     .optional()
     .transform((value) => (value ? value.split(",").filter(Boolean).slice(0, 100) : undefined)),
-  filter: z.enum(["promo", "new"]).optional(),
+  /** "promo" → running promotions, "new" → listed within the last 14 days, "best" → sold at least once (most sold first). */
+  filter: z.enum(["promo", "new", "best"]).optional(),
+  /** Comma-separated shop slugs (e.g. the shops around the visitor) — max 50; omitted = every listed shop. */
+  shops: z
+    .string()
+    .optional()
+    .transform((value) => (value ? value.split(",").filter(Boolean).slice(0, 50) : undefined)),
   limit: z.coerce.number().int().min(1).max(100).default(24),
 });
 export type ProductSearchQuery = z.infer<typeof productSearchQuerySchema>;

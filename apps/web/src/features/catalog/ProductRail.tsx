@@ -42,7 +42,8 @@ export function ProductRail(props: ProductRailProps) {
           ref={containerRef}
           items={props.products}
           rows={1}
-          rowHeights={[320, 320]}
+          rowHeights={[300, 300]}
+          gapClassName="gap-3 md:gap-4"
           getKey={(product) => product.id}
           renderItem={(product) => (
             <div className="w-[160px] sm:w-[190px]">
@@ -61,7 +62,8 @@ export function ProductRail(props: ProductRailProps) {
         ref={containerRef}
         items={props.products}
         rows={1}
-        rowHeights={[320, 320]}
+        rowHeights={[300, 300]}
+          gapClassName="gap-3 md:gap-4"
         getKey={(product) => product.id}
         renderItem={(product) => (
           <div className="w-[160px] sm:w-[190px]">

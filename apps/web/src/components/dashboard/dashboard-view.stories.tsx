@@ -7,7 +7,7 @@ const meta = {
   component: DashboardView,
   tags: ['autodocs'],
   args: {
-    user: { id: '1', name: 'Jane Doe', email: 'jane@example.com' },
+    title: 'Les saveurs du monde, chez les épiceries de votre quartier',
   },
 } satisfies Meta<typeof DashboardView>
 

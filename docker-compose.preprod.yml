@@ -1,0 +1,146 @@
+# Pre-production stack — same server as production, fully separate from it
+# (see docs/deploiement.md, "Pré-production"):
+#
+#   Internet ─▶ caddy (PROD stack, site docker/caddy/sites/preprod.caddy:
+#               password + noindex) ─┬─▶ preprod-web ─▶ preprod-api ─▶ postgres, redis (preprod's own)
+#                                    └─▶ preprod-api: Stripe (test) webhook only
+#
+# Own database, Redis, uploads volume, secrets (.env.preprod) and image tags
+# (":preprod", so a pre-prod build never replaces a production image). Only
+# preprod-web and preprod-api join the production network, under names the
+# production services don't use, so production's Caddy can reach them; the
+# pre-prod database and Redis stay on the pre-prod network only.
+#
+# Run from a SEPARATE checkout (e.g. /opt/42markets-preprod), on the branch
+# to test:
+#
+#   ./scripts/preprod.sh up -d --build
+#
+# Data: ./scripts/preprod-push-data.sh (from a dev machine) copies the local
+# database and uploads in. No backup service: pre-prod data is disposable.
+
+name: 42markets-preprod
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  REDIS_URL: redis://redis:6379
+  API_PORT: "4000"
+  FRONTEND_URL: https://${DOMAIN}
+  BACKEND_URL: https://${DOMAIN}
+  TRUST_PROXY: uniquelocal
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+  STORAGE_LOCAL_DIR: /data/uploads
+  GEOIP_DB_PATH: /data/geoip/dbip-city-lite.mmdb
+
+services:
+  preprod-web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    image: ${IMAGE_REGISTRY:-42markets}/web:${IMAGE_TAG:-preprod}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      BACKEND_URL: http://preprod-api:4000
+      SITE_URL: https://${DOMAIN}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET manquant dans .env.preprod}
+    volumes:
+      - web_image_cache:/app/apps/web/.next/cache/images
+    networks: [default, prod]
+    depends_on:
+      preprod-api:
+        condition: service_healthy
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+      target: migrate
+    image: ${IMAGE_REGISTRY:-42markets}/migrate:${IMAGE_TAG:-preprod}
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  preprod-api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+      target: runner
+    image: ${IMAGE_REGISTRY:-42markets}/api:${IMAGE_TAG:-preprod}
+    restart: unless-stopped
+    env_file: .env.preprod
+    environment: *backend-env
+    volumes:
+      - uploads:/data/uploads
+      - ./data/geoip:/data/geoip:ro
+    networks: [default, prod]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:4000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ${IMAGE_REGISTRY:-42markets}/api:${IMAGE_TAG:-preprod}
+    command: ["node", "apps/worker/dist/main.js"]
+    restart: unless-stopped
+    env_file: .env.preprod
+    environment: *backend-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      preprod-api:
+        condition: service_healthy
+
+  postgres:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env.preprod}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+networks:
+  # The production stack's network (project "42markets"), where its Caddy runs.
+  prod:
+    external: true
+    name: 42markets_default
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:
+  web_image_cache:

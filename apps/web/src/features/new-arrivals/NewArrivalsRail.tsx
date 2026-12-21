@@ -20,7 +20,8 @@ export function NewArrivalsRail({ products, stores, ariaLabel }: NewArrivalsRail
       <Carousel
         items={products}
         rows={1}
-        rowHeights={[320, 320]}
+        rowHeights={[300, 300]}
+          gapClassName="gap-3 md:gap-4"
         getKey={(product) => product.id}
         renderItem={(product) => (
           <div className="w-[160px] sm:w-[190px]">

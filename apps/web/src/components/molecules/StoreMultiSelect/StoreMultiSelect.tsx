@@ -65,7 +65,7 @@ export function StoreMultiSelect({ options, selectedSlugs, onChange, primaryStor
           <ul role="list" className="flex flex-col">
             {options.map((option) => (
               <li key={option.slug}>
-                <label className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-foreground-strong hover:bg-background">
+                <label className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-foreground-strong hover:bg-mk-page">
                   <Checkbox checked={selectedSlugs.includes(option.slug)} onChange={() => toggleOption(option.slug)} />
                   {option.name}
                 </label>
