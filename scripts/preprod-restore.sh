@@ -43,6 +43,9 @@ if [ -n "$UPLOADS" ]; then
   docker volume inspect "$volume" >/dev/null 2>&1 || docker volume create "$volume" >/dev/null
   docker run --rm -v "$volume":/data -v "$(cd "$(dirname "$UPLOADS")" && pwd)":/in:ro alpine \
     sh -c "find /data -mindepth 1 -delete && tar -xzf /in/$(basename "$UPLOADS") -C /data"
+  # The archive keeps the Mac's owner ids: hand the files back to the API's
+  # non-root user, or every new upload fails (500) on a read-only directory.
+  compose run --rm --no-deps -T -u 0 --entrypoint sh preprod-api -c "chown -R appuser:appgroup /data/uploads"
 fi
 
 echo "==> starting the pre-prod app (pending migrations apply first)"
