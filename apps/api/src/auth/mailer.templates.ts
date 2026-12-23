@@ -183,3 +183,56 @@ ${request.message}
 
 Référence : ${request.id}`;
 }
+
+export interface StoreRecommendationEmail {
+  id: string;
+  shopName: string;
+  area: string;
+  address: string | null;
+  /** Already turned into French labels by the caller. */
+  specialties: string[];
+  reason: string | null;
+  shopContact: string | null;
+  email: string | null;
+  notifyWhenJoined: boolean;
+  createdAt: Date;
+}
+
+/** Sent to the team inbox — every field is user input, so every field is escaped. */
+export function storeRecommendationEmailHtml(appName: string, recommendation: StoreRecommendationEmail): string {
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:4px 12px 4px 0;font-size:13px;color:#777;white-space:nowrap;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:4px 0;font-size:14px;color:#1a1a1a;">${escapeHtml(value)}</td></tr>`;
+  return layout(
+    appName,
+    `Recommandation d'épicerie ${recommendation.id}`,
+    `
+      <p style="margin:0 0 16px;font-size:15px;color:#1a1a1a;">Nouvelle épicerie recommandée par un visiteur.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">
+        ${row("Épicerie", recommendation.shopName)}
+        ${row("Quartier / commune", recommendation.area)}
+        ${row("Adresse", recommendation.address ?? "Non précisée")}
+        ${row("Spécialités", recommendation.specialties.join(", ") || "Non précisées")}
+        ${row("Contact boutique", recommendation.shopContact ?? "Non précisé")}
+        ${row("Email du visiteur", recommendation.email ?? "Non communiqué")}
+        ${row("À prévenir à l'ouverture", recommendation.notifyWhenJoined ? "Oui" : "Non")}
+        ${row("Reçue le", contactDateFormatter.format(recommendation.createdAt))}
+      </table>
+      ${recommendation.reason ? `<p style="margin:0 0 24px;padding:16px;background:#f4f4f5;border-radius:8px;font-size:14px;line-height:1.5;color:#1a1a1a;white-space:pre-wrap;">${escapeHtml(recommendation.reason)}</p>` : ""}
+    `
+  );
+}
+
+export function storeRecommendationEmailText(appName: string, recommendation: StoreRecommendationEmail): string {
+  return `Nouvelle épicerie recommandée via ${appName}.
+
+Épicerie : ${recommendation.shopName}
+Quartier / commune : ${recommendation.area}
+Adresse : ${recommendation.address ?? "Non précisée"}
+Spécialités : ${recommendation.specialties.join(", ") || "Non précisées"}
+Contact boutique : ${recommendation.shopContact ?? "Non précisé"}
+Email du visiteur : ${recommendation.email ?? "Non communiqué"}
+À prévenir à l'ouverture : ${recommendation.notifyWhenJoined ? "Oui" : "Non"}
+Reçue le : ${contactDateFormatter.format(recommendation.createdAt)}
+${recommendation.reason ? `\n${recommendation.reason}\n` : ""}
+Référence : ${recommendation.id}`;
+}

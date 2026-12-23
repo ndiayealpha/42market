@@ -618,6 +618,28 @@ model ContactRequest {
   @@map("contact_requests")
 }
 
+/// "Recommander une épicerie de quartier" — a visitor suggests a shop to bring onto 42 Markets. Read by the team (future admin page), emailed to the contact inbox.
+model StoreRecommendation {
+  id               String               @id
+  shopName         String               @map("shop_name")
+  /// Quartier or commune, free text.
+  area             String
+  address          String?
+  specialties      String[]             @default([])
+  reason           String?
+  /// The shop's phone number or Instagram handle, if known.
+  shopContact      String?              @map("shop_contact")
+  /// The visitor's address, kept only to tell them when the shop joins.
+  email            String?
+  notifyWhenJoined Boolean              @default(false) @map("notify_when_joined")
+  status           ContactRequestStatus @default(NEW)
+  handledAt        DateTime?            @map("handled_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("store_recommendations")
+}
+
 /// "Newsletter Bons Plans" sign-ups from the public footer. Kept apart from
 /// `User.newsletterOptIn` (visitors need no account). Unsubscribing keeps the
 /// row with `unsubscribedAt` set, as proof of the withdrawal. Never confirmed

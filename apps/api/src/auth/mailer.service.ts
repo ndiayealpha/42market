@@ -5,6 +5,9 @@ import {
   contactRequestEmailHtml,
   contactRequestEmailText,
   type ContactRequestEmail,
+  storeRecommendationEmailHtml,
+  storeRecommendationEmailText,
+  type StoreRecommendationEmail,
   passwordResetEmailHtml,
   passwordResetEmailText,
   verificationEmailHtml,
@@ -199,6 +202,16 @@ export class MailerService {
       subject: `[Contact] ${request.motifLabel} — ${request.fullName.replace(/\s+/g, " ")}`,
       html: contactRequestEmailHtml(this.appName, request),
       text: contactRequestEmailText(this.appName, request),
+    });
+  }
+
+  async sendStoreRecommendation(recommendation: StoreRecommendationEmail): Promise<boolean> {
+    return this.send({
+      to: this.contactInbox,
+      // User input in a header: collapse any line break so it can never add a header.
+      subject: `[Recommandation] ${recommendation.shopName.replace(/\s+/g, " ")} — ${recommendation.area.replace(/\s+/g, " ")}`,
+      html: storeRecommendationEmailHtml(this.appName, recommendation),
+      text: storeRecommendationEmailText(this.appName, recommendation),
     });
   }
 

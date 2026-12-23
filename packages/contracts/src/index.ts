@@ -11,6 +11,7 @@ export * from "./catalog.js";
 export * from "./catalog-products.js";
 export * from "./merchant.js";
 export * from "./contact.js";
+export * from "./store-recommendation.js";
 export * from "./pickup.js";
 export * from "./admin.js";
 export * from "./admin-platform.js";

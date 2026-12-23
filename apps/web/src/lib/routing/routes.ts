@@ -68,6 +68,8 @@ export const routes = {
     about: "/main/a-propos",
     /** Public contact form; accepts `?motif=` and `?epicerie=` to prefill from a deep link. */
     contact: "/main/contact",
+    /** "Recommander une épicerie de quartier" — public form (no account needed), its own section so it never collides with an épicerie slug. */
+    recommendStore: "/main/recommander-une-epicerie",
     /** The waitlist's e-mailed links (double opt-in, unsubscribe) — public, no account. */
     waitlist: "/main/liste-attente",
     waitlistConfirm: "/main/liste-attente/confirmer",
@@ -202,6 +204,7 @@ const PROTECTED_EXCEPTIONS: string[] = [
   routes.main.carnet,
   routes.main.about,
   routes.main.contact,
+  routes.main.recommendStore,
   routes.main.waitlist,
   routes.main.newsletter,
   routes.main.merchantOnboarding,

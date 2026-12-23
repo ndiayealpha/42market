@@ -38,6 +38,7 @@ describe("routes", () => {
   it("carves out the new marketing/support pages (About, Contact, Commerçants, legal) as public", () => {
     expect(isProtectedRoute(routes.main.about)).toBe(false);
     expect(isProtectedRoute(routes.main.contact)).toBe(false);
+    expect(isProtectedRoute(routes.main.recommendStore)).toBe(false);
     expect(isProtectedRoute(routes.main.support)).toBe(false);
     expect(isProtectedRoute(routes.main.merchantOnboarding)).toBe(false);
     expect(isProtectedRoute(routes.main.epiceries)).toBe(false);
