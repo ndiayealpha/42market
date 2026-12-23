@@ -44,6 +44,7 @@ export function toProductDetail(product: ProductDto, similar: ProductDto[]): Pro
     compareAtPrice: product.compareAtPrice ?? undefined,
     vatRatePercent: VAT_RATE_PERCENT,
     packagingLabel: product.packagingLabel,
+    origin: product.origin ?? undefined,
     stockCount: product.stockQuantity,
     stockCapPerOrder: STOCK_CAP_PER_ORDER,
     isBioCertified: false,

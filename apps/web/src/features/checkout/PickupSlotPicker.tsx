@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { Section } from "@/src/components/layout/Section/Section";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { applySlotSelection, formatPickupSlotLabel, type PickupSlot } from "@/src/domain/checkout";
 import type { StoreDetail } from "@/src/domain/store-detail";
 
+import { CheckoutPanel } from "./CheckoutPanel";
 import { ConsigneNotice } from "./ConsigneNotice";
 import { DayTabs } from "./DayTabs";
 import { buildPickupDays } from "./pickup-schedule";
@@ -35,7 +35,8 @@ function findNextAvailableSlotId(daySlots: PickupSlot[], afterStartIso: string |
 }
 
 /**
- * K4 (`id="moment-choisi"`) — `DayTabs` + `SlotGrid` composed together.
+ * K4 (`id="moment-choisi"`, Figma "Choix du créneau de retrait") —
+ * `DayTabs` + `SlotGrid` composed together.
  * `now` ticks every minute (M3: "recalcul automatique toutes les
  * minutes") so a slot that quietly expires mid-session (its end passes,
  * or there's no longer enough lead time to prepare it) is re-evaluated
@@ -108,20 +109,29 @@ export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, ini
       ? `${selectedDay?.label ?? ""} · ${selectedSlot.kind === "window" ? formatPickupSlotLabel(selectedSlot) : `Prêt express (~${selectedSlot.readyInMinutes} min)`}`
       : undefined;
 
+  // Real count for the day tab bar's "N créneaux dispos" (bookable slots only, express included).
+  const availableCount = activeSlots.filter((slot) => slot.status !== "unavailable").length;
+
   return (
-    <Section id="moment-choisi" headingTabIndex={-1} title="Choisissez votre créneau de retrait">
+    <CheckoutPanel id="moment-choisi" number={2} title="Choix du créneau de retrait">
       <div className="flex flex-col gap-4">
-        <DayTabs days={days} selectedDateIso={selectedDateIso} onChange={setSelectedDateIso} />
+        <div className="flex flex-col gap-2 border border-mk-line/70 bg-mk-page p-1 sm:flex-row sm:items-center sm:justify-between">
+          <DayTabs days={days} selectedDateIso={selectedDateIso} onChange={setSelectedDateIso} />
+          <p className="flex items-center gap-1.5 px-3 pb-1 text-xs text-mk-muted sm:pb-0">
+            <Icon name="check-circle" size={14} decorative />
+            {availableCount === 0 ? "Aucun créneau dispo" : availableCount === 1 ? "1 créneau dispo" : `${availableCount} créneaux dispos`}
+          </p>
+        </div>
 
         {invalidationMessage && (
-          <p role="alert" aria-live="polite" className="text-sm font-semibold text-danger">
+          <p role="alert" aria-live="polite" className="text-sm font-semibold text-mk-red">
             {invalidationMessage}
           </p>
         )}
 
         <div role="tabpanel" id={`day-panel-${selectedDateIso}`} aria-labelledby={`day-tab-${selectedDateIso}`}>
           {activeSlots.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucun créneau disponible pour ce jour.</p>
+            <p className="text-sm text-mk-muted">Aucun créneau disponible pour ce jour.</p>
           ) : (
             <SlotGrid
               slots={activeSlots}
@@ -135,8 +145,8 @@ export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, ini
 
         <p
           aria-live="polite"
-          className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm ${
-            selectionSummary ? "bg-catalog-badge-cream font-semibold text-foreground-strong" : "bg-catalog-chip text-muted-foreground"
+          className={`flex items-center gap-2 px-3 py-2.5 text-sm ${
+            selectionSummary ? "bg-mk-butter font-semibold text-mk-brown" : "border border-dashed border-mk-line text-mk-muted"
           }`}
         >
           <Icon name={selectionSummary ? "check-circle" : "clock"} size={16} decorative />
@@ -145,6 +155,6 @@ export function PickupSlotPicker({ now, store, selectedSlotId, onSelectSlot, ini
 
         <ConsigneNotice storeName={store.name} />
       </div>
-    </Section>
+    </CheckoutPanel>
   );
 }

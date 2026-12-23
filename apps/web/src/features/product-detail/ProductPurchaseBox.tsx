@@ -7,11 +7,13 @@ import { AddToCartButton } from "@/src/components/atoms/AddToCartButton/AddToCar
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { QuantityStepper } from "@/src/components/atoms/QuantityStepper/QuantityStepper";
 import { StoreSwitchConfirmDialog } from "@/src/components/molecules/StoreSwitchConfirmDialog/StoreSwitchConfirmDialog";
+import { freePickupLabel } from "@/src/domain/pickup-promise";
 import type { Media } from "@/src/domain/store-merchandising";
 import { clampQuantity } from "@/src/domain/product-detail";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
 import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 import { useToast } from "@/src/providers/toast-provider";
 
 export interface ProductPurchaseBoxProps {
@@ -51,6 +53,7 @@ export function ProductPurchaseBox({
   const cart = useCartLinesState();
   const { addLine, clear } = useCartLinesActions();
   const toast = useToast();
+  const rules = usePlatformRules();
 
   const total = price * quantity;
   // Read from the cabas itself, so the follow-up actions also show after a reload or when coming back to the product.
@@ -87,15 +90,22 @@ export function ProductPurchaseBox({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <QuantityStepper value={quantity} max={maxQuantity} onChange={setQuantity} disabled={isOutOfStock} />
+      <div className="flex items-stretch gap-3 sm:gap-4">
+        <QuantityStepper
+          value={quantity}
+          max={maxQuantity}
+          onChange={setQuantity}
+          disabled={isOutOfStock}
+          className="min-h-12 w-[120px] shrink-0 justify-between border-mk-line px-4 sm:w-[136px] sm:px-5"
+        />
         <AddToCartButton
           productName={productName}
           onAdd={handleAdd}
           unavailable={isOutOfStock}
           variant="cta"
           ctaLabel={formatPrice(total)}
-          className="flex-1"
+          bg="var(--color-mk-cocoa)"
+          className="min-h-12 flex-1 hover:brightness-110"
         />
       </div>
 
@@ -123,10 +133,14 @@ export function ProductPurchaseBox({
         </div>
       )}
 
-      {/* "Retrait en boutique" moved next to the gallery's thumbnails (cahier de recette) — not duplicated here. */}
-      <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+      {/* Figma "Détail produit": the reassurance row under the CTA — only promises the platform really keeps (free pickup from the platform rules; no home delivery line). */}
+      <ul className="flex flex-col gap-x-6 gap-y-1.5 text-[13px] text-mk-cocoa sm:flex-row sm:flex-wrap sm:justify-between">
         <li className="flex items-center gap-1.5">
-          <Icon name="shield" size={14} className="text-success" decorative />
+          <Icon name="check-circle" size={14} className="shrink-0 text-mk-forest" decorative />
+          {freePickupLabel(rules)}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <Icon name="shield" size={14} className="shrink-0 text-mk-forest" decorative />
           Paiement sécurisé en boutique, au retrait
         </li>
       </ul>

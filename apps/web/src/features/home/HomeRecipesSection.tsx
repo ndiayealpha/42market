@@ -29,7 +29,7 @@ function HomeRecipeCard({ recipe }: { recipe: Recipe }) {
   const href = routes.main.recipeDetail(recipe.slug);
 
   return (
-    <article className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(33,13,11,0.06),0_4px_14px_rgba(33,13,11,0.08)]">
+    <article className="relative flex min-w-0 flex-1 flex-col overflow-hidden border border-mk-line/60 bg-white p-px">
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-mk-page">
         {imageFailed || !recipe.image.src ? (
           <div className="flex size-full items-center justify-center">
@@ -42,7 +42,7 @@ function HomeRecipeCard({ recipe }: { recipe: Recipe }) {
           <Flag code={recipe.flag} size={10} />
           {recipe.countries.join(" · ")}
         </span>
-        <span className="absolute right-2 bottom-2 rounded-md bg-mk-brown/85 px-1.5 py-0.5 text-[10px] leading-[15px] text-white">
+        <span className="absolute right-2 bottom-2 bg-mk-brown/85 px-1.5 py-0.5 text-[10px] leading-[15px] text-white">
           {formatDuration(recipe.durationMinutes)} · {RECIPE_DIFFICULTY_CONFIG[recipe.difficulty].label}
         </span>
       </div>
@@ -65,7 +65,7 @@ function HomeRecipeCard({ recipe }: { recipe: Recipe }) {
               <p className="text-xs leading-4 font-bold text-mk-brown">{recipe.detail.ingredients.length}</p>
             </div>
           )}
-          <span aria-hidden className="rounded-full bg-mk-cocoa px-2.5 py-1 text-[11px] leading-[16.5px] font-semibold whitespace-nowrap text-white">
+          <span aria-hidden className="bg-mk-cocoa px-2.5 py-1 text-[11px] leading-[16.5px] font-semibold whitespace-nowrap text-white">
             Voir le panier →
           </span>
         </div>
@@ -86,7 +86,7 @@ export function HomeRecipesSection() {
         <h2 id="home-recipes-title" className="font-heading text-lg leading-7 font-bold text-mk-brown">
           Les recettes du terroir à cuisiner chez vous
         </h2>
-        <Link href={routes.main.recipes} className="shrink-0 rounded-full border border-mk-line bg-white px-[11px] py-[5px] text-[11px] leading-[16.5px] font-semibold text-mk-brown hover:bg-mk-page">
+        <Link href={routes.main.recipes} className="shrink-0 border border-mk-line bg-white px-[11px] py-[5px] text-[11px] leading-[16.5px] font-semibold text-mk-brown hover:bg-mk-page">
           Voir tout ({totalCount}) →
         </Link>
       </div>

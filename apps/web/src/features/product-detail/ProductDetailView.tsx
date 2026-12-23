@@ -5,9 +5,11 @@ import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Container } from "@/src/components/layout/Container/Container";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
+import { readyLabel } from "@/src/domain/home-store-filters";
 import type { ProductDetail } from "@/src/domain/product-detail";
 import { useProductDetail } from "@/src/hooks/useProductDetail";
 import { routes } from "@/src/lib/routing/routes";
+import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
 import { buildProductDetailViewModel } from "./productDetailViewModel";
 import { ProductDetailTemplate } from "./ProductDetailTemplate";
@@ -21,7 +23,7 @@ export interface ProductDetailViewProps {
 
 function ProductDetailSkeleton() {
   return (
-    <Container className="flex flex-col gap-8 py-6">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 pt-3 pb-10">
       <Skeleton height={16} width={280} />
       <div className="grid gap-8 lg:grid-cols-2">
         <Skeleton height={360} radius="2xl" />
@@ -32,7 +34,7 @@ function ProductDetailSkeleton() {
           <Skeleton height={56} radius="xl" />
         </div>
       </div>
-    </Container>
+    </div>
   );
 }
 
@@ -46,6 +48,7 @@ function ProductDetailSkeleton() {
  */
 export function ProductDetailView({ storeSlug, productSlug, initialProduct }: ProductDetailViewProps) {
   const { product, isLoading, isError, refetch } = useProductDetail(storeSlug, productSlug, initialProduct);
+  const rules = usePlatformRules();
 
   if (isLoading) {
     return <ProductDetailSkeleton />;
@@ -74,5 +77,11 @@ export function ProductDetailView({ storeSlug, productSlug, initialProduct }: Pr
     );
   }
 
-  return <ProductDetailTemplate viewModel={buildProductDetailViewModel(product)} />;
+  return (
+    <ProductDetailTemplate
+      viewModel={buildProductDetailViewModel(product, {
+        pickupReadyLabel: readyLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes),
+      })}
+    />
+  );
 }

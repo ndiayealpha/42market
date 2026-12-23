@@ -21,8 +21,6 @@ import { useUserLocationState } from "@/src/lib/location/location.store";
 import { routes } from "@/src/lib/routing/routes";
 import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 import { HomeDesktop } from "@/src/features/home/HomeDesktop";
-import { scrollToVisibleStores } from "@/src/features/home/scroll-to-stores";
-import { HomeWelcomeModal } from "@/src/features/home/HomeWelcomeModal";
 import { HomeHowItWorks } from "@/src/features/home/HomeHowItWorks";
 import { HomeProductRail } from "@/src/features/home/HomeProductRail";
 import { HomePromoRail } from "@/src/features/home/HomePromoRail";
@@ -37,13 +35,6 @@ import {
   topStoreOrigins,
 } from "@/src/domain/home-store-filters";
 import { usePlatformRules } from "@/src/providers/platform-rules-provider";
-
-/** "15–20 min": from express preparation to the standard lead time (platform rules). */
-function readyLabel(expressReadyMinutes: number, pickupLeadMinutes: number): string {
-  const low = Math.min(expressReadyMinutes, pickupLeadMinutes);
-  const high = Math.max(expressReadyMinutes, pickupLeadMinutes);
-  return low === high ? `${low} min` : `${low}–${high} min`;
-}
 
 export function DashboardView({ title }: { title: string }) {
   const { stores, isLoading: storesLoading } = useAllStores();
@@ -63,7 +54,7 @@ export function DashboardView({ title }: { title: string }) {
   // Real distances from the visitor's chosen place (header picker), within their radius.
   const sortedStores = sortStores(storesNear(stores, place.coordinates, radiusKm), "distance");
   const storeSlugs = storeSlugsOf(sortedStores);
-  // Below 1024px: the desktop filter bar as chips + a bottom sheet (HomeDesktop keeps its own state).
+  // Below 1024px: the filters as chips + a bottom sheet (HomeDesktop keeps its own state, in its left rail).
   const rules = usePlatformRules();
   const [mobileFilters, setMobileFilters] = useState<HomeStoreFilters>(DEFAULT_HOME_STORE_FILTERS);
   const filteredStores = filterHomeStores(sortedStores, mobileFilters);
@@ -73,19 +64,18 @@ export function DashboardView({ title }: { title: string }) {
   return (
     // The home is on white (the rest of the site keeps its warm background): the photos and illustrations carry the color.
     <div className="mk-rounded bg-white">
-      <HomeWelcomeModal readyLabel={readyLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)} onDiscover={scrollToVisibleStores} />
       {FEATURE_FLAGS.countdownEnabled && (
         <div className="px-3 sm:px-4">
           <CountdownBar className="mx-auto w-full sm:w-1/2" />
         </div>
       )}
 
-      {/* No hero: the welcome modal introduces the service on a first visit; the title stays for screen readers and search engines. */}
+      {/* No visible title: the desktop banner introduces the service; the title stays for screen readers and search engines. */}
       <h1 className="sr-only">{title}</h1>
 
       <div>
-        {/* ≥1024px: the full-width home. Below, the mobile home keeps its own cards and filters. */}
-        <div className="mx-auto hidden w-full max-w-[1440px] px-10 pt-8 pb-14 lg:block">
+        {/* ≥1024px: the Figma home, square like its mockup. Below, the mobile home keeps its own (rounded) cards and filters. */}
+        <div className="mk-square mx-auto hidden w-full max-w-[1440px] px-4 pt-3 pb-10 lg:block">
           <HomeDesktop
             nearbyStores={sortedStores}
             storesLoading={storesLoading}

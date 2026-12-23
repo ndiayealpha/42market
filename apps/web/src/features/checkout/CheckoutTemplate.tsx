@@ -3,6 +3,7 @@ import type { CheckoutStepId, CheckoutStepState, PaymentMethodId, PlaceOrderErro
 import type { StoreDetailWithContact } from "@/src/domain/store-detail";
 
 import { CheckoutHeader } from "./CheckoutHeader";
+import { CheckoutHelpCard } from "./CheckoutHelpCard";
 import { CheckoutReassuranceRow } from "./CheckoutReassuranceRow";
 import { CheckoutStepper } from "./CheckoutStepper";
 import { CheckoutStoreSection } from "./CheckoutStoreSection";
@@ -38,8 +39,9 @@ export interface CheckoutTemplateProps {
 
 /**
  * Pure composition of K1→K10 — no hooks, no state, everything comes from
- * props (`CheckoutView` owns all the stateful wiring). Layout: K2 full
- * width, then a 7/12 (K3, K4, K5) + 5/12 (K6 with K7/K8 nested, K9) split
+ * props (`CheckoutView` owns all the stateful wiring). Layout (Figma
+ * "Parcours retrait 1", square): K2 full width, then a fluid left column
+ * (K3, K4, K5) + a 455px right column (K6 with K7/K8 nested, help card)
  * on `lg` that collapses to one stacked column — because the right
  * column's children come after the left column's in the DOM, the mobile
  * stack naturally reads K3, K4, K5, K6, K7, K8, K9 in order.
@@ -60,22 +62,23 @@ export function CheckoutTemplate({
   confirmOrder,
 }: CheckoutTemplateProps) {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8">
+    <div className="mk-square mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 pt-3 pb-10 sm:gap-5">
       <CheckoutHeader hasExpressPromise={hasExpressPromiseToday} />
       <CheckoutStepper storeName={store.name} selectedSlotLabel={selectedSlotLabel} stepStates={stepStates} />
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="flex flex-col gap-8 lg:col-span-7">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_455px]">
+        <div className="flex min-w-0 flex-col gap-5">
           <CheckoutStoreSection store={store} now={now} />
           <PickupSlotPicker now={now} store={store} selectedSlotId={selectedSlotId} onSelectSlot={onSelectSlot} />
-          <CheckoutReassuranceRow isPhoneVerified={isPhoneVerified} />
+          <CheckoutReassuranceRow isPhoneVerified={isPhoneVerified} paymentMethod={paymentMethod} />
         </div>
 
-        <div className="flex flex-col gap-6 lg:col-span-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <OrderRecapSection lines={cartLines}>
             <PaymentMethodSelector storeName={store.name} cardPaymentEnabled={cardPaymentEnabled} value={paymentMethod} onChange={onChangePaymentMethod} />
             <ConfirmOrderButton {...confirmOrder} />
           </OrderRecapSection>
+          <CheckoutHelpCard />
         </div>
       </div>
     </div>

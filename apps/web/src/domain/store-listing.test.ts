@@ -5,6 +5,10 @@ import type { Store } from "@/src/domain/store";
 import {
   DEFAULT_STORE_LISTING_FILTERS,
   filterStores,
+  getDeclaredStoreServices,
+  getStoreOrigins,
+  parseStoreListingOrigins,
+  parseStoreListingServices,
   filterStoresByRadius,
   storesNear,
   formatStoreCountLabel,
@@ -172,5 +176,37 @@ describe("storesNear", () => {
     const result = storesNear([near, far], base, 5);
     expect(result.map((store) => store.id)).toEqual(["near"]);
     expect(result[0].distanceMeters).toBeLessThan(2_000);
+  });
+});
+
+describe("origin and service filters", () => {
+  const stores = [
+    makeStore({ id: "a", origins: ["Sénégal", "Mali"], services: ["envoi-colis", "transfert-argent"] }),
+    makeStore({ id: "b", origins: ["Mali"], services: ["envoi-colis"] }),
+    makeStore({ id: "c", origins: ["Liban"] }),
+  ];
+
+  it("keeps shops carrying any picked origin", () => {
+    const result = filterStores(stores, { ...DEFAULT_STORE_LISTING_FILTERS, origins: ["Sénégal", "Liban"] });
+    expect(result.map((store) => store.id)).toEqual(["a", "c"]);
+  });
+
+  it("keeps shops declaring every picked service", () => {
+    const result = filterStores(stores, { ...DEFAULT_STORE_LISTING_FILTERS, services: ["envoi-colis", "transfert-argent"] });
+    expect(result.map((store) => store.id)).toEqual(["a"]);
+  });
+
+  it("lists origins by number of shops, then alphabetically", () => {
+    expect(getStoreOrigins(stores)).toEqual(["Mali", "Liban", "Sénégal"]);
+  });
+
+  it("lists only declared services, in schema order", () => {
+    expect(getDeclaredStoreServices(stores)).toEqual(["transfert-argent", "envoi-colis"]);
+  });
+
+  it("parses comma lists and drops unknown values", () => {
+    expect(parseStoreListingOrigins("Mali,Atlantide,Mali", ["Mali", "Liban"])).toEqual(["Mali"]);
+    expect(parseStoreListingOrigins(undefined, ["Mali"])).toEqual([]);
+    expect(parseStoreListingServices("envoi-colis,inconnu")).toEqual(["envoi-colis"]);
   });
 });

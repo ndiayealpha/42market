@@ -1,5 +1,4 @@
 import { Breadcrumb } from "@/src/components/atoms/Breadcrumb/Breadcrumb";
-import { Container } from "@/src/components/layout/Container/Container";
 import type { Notification, NotificationCategory, NotificationCategoryCount, NotificationStatusFilter } from "@/src/domain/notifications";
 import type { ReferenceStore } from "@/src/domain/reference-store";
 import { routes } from "@/src/lib/routing/routes";
@@ -41,7 +40,7 @@ export interface NotificationsTemplateProps {
   averageNotificationsPerDay: number;
 }
 
-/** Pure template — `NotificationsView` wires every hook. 2/3 feed + 1/3 sidebar from `lg`, stacked (feed first) below it. */
+/** Pure template — `NotificationsView` wires every hook. Square Figma layout: feed + 340px sidebar from `lg`, stacked (feed first) below it. */
 export function NotificationsTemplate({
   userId,
   now,
@@ -68,7 +67,7 @@ export function NotificationsTemplate({
   averageNotificationsPerDay,
 }: NotificationsTemplateProps) {
   return (
-    <Container className="flex flex-col gap-6 py-6">
+    <div className="mk-square mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pt-3 pb-10">
       <Breadcrumb
         items={[
           { label: "Accueil", href: routes.main.home },
@@ -87,8 +86,8 @@ export function NotificationsTemplate({
 
       <NotificationCategoryChips active={categoryFilter} totalCount={totalCountForFilter} byCategory={byCategory} getCategoryHref={getCategoryHref} />
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
           <NotificationFeed
             notifications={notifications}
             totalCount={totalCount}
@@ -103,7 +102,7 @@ export function NotificationsTemplate({
           />
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           {!isReferenceStoreLoading && (
             <ReferenceStoreCard store={referenceStore} now={now} changeStoreHref={`${routes.main.favorites}?onglet=epiceries`} />
           )}
@@ -111,6 +110,6 @@ export function NotificationsTemplate({
           <ZeroSpamCard averagePerDay={averageNotificationsPerDay} />
         </div>
       </div>
-    </Container>
+    </div>
   );
 }

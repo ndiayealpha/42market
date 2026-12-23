@@ -10,7 +10,7 @@ const meta = {
   title: "ProductDetail/SimilarProductsSection",
   component: SimilarProductsSection,
   tags: ["autodocs"],
-  args: { products: RIZ.similar },
+  args: { products: RIZ.similar, storeSlug: RIZ.storeSlug, aisleSlug: RIZ.aisleSlug },
 } satisfies Meta<typeof SimilarProductsSection>;
 
 export default meta;

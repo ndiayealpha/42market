@@ -17,15 +17,15 @@ const STEPS: { id: CheckoutStepId; number: number; title: string; anchor: string
 ];
 
 const CARD_CLASSES: Record<CheckoutStepState, string> = {
-  done: "bg-surface border border-catalog-line text-foreground-strong",
-  current: "bg-foreground-strong text-white",
-  upcoming: "bg-surface border border-dashed border-catalog-line text-muted-foreground",
+  done: "bg-white text-mk-brown hover:bg-mk-page",
+  current: "bg-mk-cocoa text-white",
+  upcoming: "bg-white text-mk-brown hover:bg-mk-page",
 };
 
-const CIRCLE_CLASSES: Record<CheckoutStepState, string> = {
-  done: "bg-foreground-strong text-white",
-  current: "bg-catalog-badge-cream text-foreground-strong",
-  upcoming: "bg-catalog-chip text-muted-foreground",
+const NUMBER_CLASSES: Record<CheckoutStepState, string> = {
+  done: "bg-mk-cocoa text-white",
+  current: "bg-white text-mk-brown",
+  upcoming: "border border-mk-line bg-mk-page text-mk-brown",
 };
 
 function subLabel(step: CheckoutStepId, storeName: string, selectedSlotLabel?: string): string {
@@ -58,26 +58,23 @@ export function CheckoutStepper({ storeName, selectedSlotLabel, stepStates }: Ch
   }
 
   return (
-    <ol className="grid grid-cols-3 gap-2 sm:gap-3">
-      {STEPS.map((step) => {
+    <ol className="grid grid-cols-3 border border-mk-line">
+      {STEPS.map((step, index) => {
         const state = stepStates[step.id];
         return (
-          <li key={step.id}>
+          <li key={step.id} className={index > 0 ? "border-l border-mk-line" : undefined}>
             <Link
               href={`#${step.anchor}`}
               onClick={() => focusSection(step.headingId)}
               aria-current={state === "current" ? "step" : undefined}
-              className={`flex h-full flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-center transition-colors sm:flex-row sm:gap-3 sm:rounded-2xl sm:p-4 sm:text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong ${CARD_CLASSES[state]}`}
+              className={`flex h-full flex-col items-center gap-1.5 px-1.5 py-2.5 text-center transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-mk-butter sm:flex-row sm:gap-4 sm:px-4 sm:py-4 sm:text-left ${CARD_CLASSES[state]}`}
             >
-              <span
-                aria-hidden
-                className={`flex size-7 shrink-0 text-xs sm:size-9 sm:text-sm items-center justify-center rounded-full font-bold ${CIRCLE_CLASSES[state]}`}
-              >
+              <span aria-hidden className={`flex size-[26px] shrink-0 items-center justify-center text-xs font-bold ${NUMBER_CLASSES[state]}`}>
                 {state === "done" ? "✓" : step.number}
               </span>
               <span className="w-full min-w-0">
-                <span className="block text-[11px] leading-tight font-semibold tracking-wide opacity-80 sm:text-xs sm:uppercase">{step.title}</span>
-                <span className="hidden truncate text-sm font-bold sm:block">{subLabel(step.id, storeName, selectedSlotLabel)}</span>
+                <span className={`block text-[11px] leading-tight sm:text-xs ${state === "current" ? "text-white/75" : "text-mk-muted"}`}>{step.title}</span>
+                <span className="hidden truncate font-heading text-[15px] font-bold sm:block">{subLabel(step.id, storeName, selectedSlotLabel)}</span>
               </span>
             </Link>
           </li>

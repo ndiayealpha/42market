@@ -1,5 +1,3 @@
-import { Badge } from "@/src/components/atoms/Badge/Badge";
-import { Button } from "@/src/components/atoms/Button/Button";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import type { NotificationStatusFilter } from "@/src/domain/notifications";
 
@@ -16,39 +14,45 @@ const STATUS_OPTIONS: { value: NotificationStatusFilter; label: string }[] = [
   { value: "unread", label: "Non lues" },
 ];
 
-/** N2 — the unread pastille is hidden entirely at 0 (not shown as "0 non lues") and announced via `aria-live`. */
+/** N2 — the unread pastille is hidden entirely at 0 (not shown as "0 non lues") and announced via `aria-live`. Square Figma header, ruled underneath. */
 export function NotificationsHeader({ unreadCount, statusFilter, getStatusHref, onMarkAllAsRead, isMarkingAllAsRead }: NotificationsHeaderProps) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-[28px] font-extrabold text-foreground-strong">Notifications</h1>
+    <div className="flex flex-col gap-4 border-b border-mk-line pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-heading text-[28px] leading-tight font-bold text-mk-brown sm:text-[34px]">Notifications</h1>
           <span aria-live="polite">
             {unreadCount > 0 && (
-              <Badge variant="label" color="danger" uppercase={false}>
+              <span className="inline-flex items-center bg-mk-red-soft px-2.5 py-1 text-xs font-bold text-mk-red">
                 {unreadCount} non lue{unreadCount > 1 ? "s" : ""}
-              </Badge>
+              </span>
             )}
           </span>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-2 text-sm text-mk-cocoa sm:text-base">
           Suivi direct des arrivages, réservations Click &amp; Collect et actualités de vos épiceries de quartier.
         </p>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-stretch gap-2">
         <nav aria-label="Filtrer par statut">
           <SegmentedControlLinks statusFilter={statusFilter} getStatusHref={getStatusHref} />
         </nav>
-        <Button variant="soft" icon={<Icon name="check-circle" size={16} decorative />} onClick={onMarkAllAsRead} disabled={unreadCount === 0 || isMarkingAllAsRead}>
+        <button
+          type="button"
+          onClick={onMarkAllAsRead}
+          disabled={unreadCount === 0 || isMarkingAllAsRead}
+          className="inline-flex h-9 items-center gap-2 border border-mk-line bg-white px-4 text-sm font-bold text-mk-brown transition-colors hover:bg-mk-page disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Icon name="check-circle" size={15} />
           Tout marquer comme lu
-        </Button>
+        </button>
       </div>
     </div>
   );
 }
 
-/** `SegmentedControl` filters content in place via `onChange`, but this control must be a real URL-driven link (rule 3) — same `role="radiogroup"` shape, built from `<Link>`s instead. */
+/** `SegmentedControl` filters content in place via `onChange`, but this control must be a real URL-driven link (rule 3) — same `role="radiogroup"` shape, built from `<a>`s instead. */
 function SegmentedControlLinks({
   statusFilter,
   getStatusHref,
@@ -57,7 +61,7 @@ function SegmentedControlLinks({
   getStatusHref: (status: NotificationStatusFilter) => string;
 }) {
   return (
-    <div role="radiogroup" aria-label="Statut des notifications" className="inline-flex rounded-full bg-catalog-chip p-1">
+    <div role="radiogroup" aria-label="Statut des notifications" className="inline-flex h-9 border border-mk-line bg-white">
       {STATUS_OPTIONS.map((option) => {
         const isSelected = option.value === statusFilter;
         return (
@@ -66,8 +70,8 @@ function SegmentedControlLinks({
             href={getStatusHref(option.value)}
             role="radio"
             aria-checked={isSelected}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
-              isSelected ? "bg-surface text-foreground-strong shadow-card" : "text-muted-foreground hover:text-foreground-strong"
+            className={`flex items-center px-4 text-sm transition-colors ${
+              isSelected ? "bg-mk-page font-bold text-mk-brown" : "text-mk-muted hover:text-mk-brown"
             }`}
           >
             {option.label}

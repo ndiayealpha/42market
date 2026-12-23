@@ -18,8 +18,8 @@ export interface HomeStoreFilters {
 
 export const DEFAULT_HOME_STORE_FILTERS: HomeStoreFilters = { quick: "all", origins: [], services: [] };
 
-/** Grid page size, and the "Voir plus" step: two full rows of 4 (or four of 2). */
-export const HOME_STORES_PAGE_SIZE = 8;
+/** Grid page size, and the "Voir plus" step (Figma: "Affichage de 9 sur 18"): three full rows of 3. */
+export const HOME_STORES_PAGE_SIZE = 9;
 
 /** How many origins the rail offers (Figma lists 5). */
 export const HOME_ORIGINS_LIMIT = 5;
@@ -59,11 +59,16 @@ export function toggleValue<T>(values: T[], value: T): T[] {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 }
 
-/** "Click & Collect 15–20 min" from the platform rules (express preparation → standard lead time). */
-export function clickCollectLabel(expressReadyMinutes: number, pickupLeadMinutes: number): string {
+/** "15–20 min": from express preparation to the standard lead time (platform rules). */
+export function readyLabel(expressReadyMinutes: number, pickupLeadMinutes: number): string {
   const low = Math.min(expressReadyMinutes, pickupLeadMinutes);
   const high = Math.max(expressReadyMinutes, pickupLeadMinutes);
-  return low === high ? `Click & Collect ${low} min` : `Click & Collect ${low}–${high} min`;
+  return low === high ? `${low} min` : `${low}–${high} min`;
+}
+
+/** "Click & Collect 15–20 min" from the platform rules (express preparation → standard lead time). */
+export function clickCollectLabel(expressReadyMinutes: number, pickupLeadMinutes: number): string {
+  return `Click & Collect ${readyLabel(expressReadyMinutes, pickupLeadMinutes)}`;
 }
 
 /** The services always offered as filters; the others only once a shop around declares them. */

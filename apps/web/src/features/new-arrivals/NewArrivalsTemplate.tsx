@@ -1,14 +1,15 @@
+import { Breadcrumb } from "@/src/components/atoms/Breadcrumb/Breadcrumb";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
-import { Container } from "@/src/components/layout/Container/Container";
 import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
 import type { NewArrivalCategory, NewArrivalsBlock } from "@/src/domain/new-arrival";
 import { ExclusiveOrderBanner } from "@/src/features/store-deals/ExclusiveOrderBanner";
+import { routes } from "@/src/lib/routing/routes";
 
 import { FleetAlertBanner } from "./FleetAlertBanner";
 import { NewArrivalCategoryFilters } from "./NewArrivalCategoryFilters";
-import { NewArrivalsHero } from "./NewArrivalsHero";
 import { NewArrivalsSection } from "./NewArrivalsSection";
+import { NewArrivalsSidebar } from "./NewArrivalsSidebar";
 import { NewArrivalsStoreSelector } from "./NewArrivalsStoreSelector";
 import { PickupStoresSection } from "./PickupStoresSection";
 
@@ -17,6 +18,8 @@ export interface NewArrivalsTemplateProps {
   categories: NewArrivalCategory[];
   activeCategorySlug: string;
   totalCount: number;
+  /** New arrivals per category slug, whatever the active filter (the left rail's counts). */
+  categoryCounts: Map<string, number>;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -24,63 +27,104 @@ export interface NewArrivalsTemplateProps {
 
 function NewArrivalsSkeleton() {
   return (
-    <div className="flex flex-col gap-6">
-      <Skeleton height={88} radius="2xl" />
-      <Skeleton height={48} radius="full" />
-      <Skeleton height={320} radius="2xl" />
-      <Skeleton height={320} radius="2xl" />
+    <div className="flex flex-col gap-5">
+      <Skeleton height={50} />
+      <Skeleton height={300} />
+      <Skeleton height={300} />
     </div>
   );
 }
 
-/** Pure template — `NewArrivalsView` wires the data; a `NewArrivalsBlock` union rendered by an exhaustive switch, same rule as `StoreDealsTemplate`. */
+function shopsLabel(count: number) {
+  return count === 1 ? "1 épicerie avec des nouveautés" : `${count} épiceries avec des nouveautés`;
+}
+
+/**
+ * Pure template of the Figma "Nouveautés par épiceries" page (square, like
+ * the desktop home): the left rail (types, shops) beside the pickup rule, the
+ * shop chips, one rail per shop with the alert band after the 2nd, then where
+ * to pick up. Below 1024px the rail gives way to the category chips.
+ * `NewArrivalsView` wires the data; blocks rendered by an exhaustive switch.
+ */
 export function NewArrivalsTemplate({
   blocks,
   categories,
   activeCategorySlug,
   totalCount,
+  categoryCounts,
   isLoading,
   isError,
   onRetry,
 }: NewArrivalsTemplateProps) {
   const sections = blocks.flatMap((block) => (block.kind === "section" ? [block.section] : []));
+  const nonEmpty = sections.filter((section) => section.products.length > 0);
 
   return (
-    <Container className="flex flex-col gap-8 py-6">
-      <NewArrivalsHero />
-      <ExclusiveOrderBanner />
-      <NewArrivalCategoryFilters categories={categories} activeCategorySlug={activeCategorySlug} totalCount={totalCount} />
+    <div className="mk-square mx-auto w-full max-w-[1440px] px-4 pt-3 pb-10">
+      <Breadcrumb
+        items={[
+          { label: "Accueil", href: routes.main.home },
+          { label: "Saint-Étienne" },
+          { label: "Nouveaux Arrivages & Débarquements de la Semaine" },
+        ]}
+      />
 
-      <AsyncSection isLoading={isLoading} isError={isError} onRetry={onRetry} skeleton={<NewArrivalsSkeleton />}>
-        {sections.length === 0 ? (
-          <EmptyState
-            icon="truck"
-            title="Aucun nouvel arrivage pour cette catégorie."
-            description="Essayez une autre catégorie ou revenez plus tard."
+      <div className="mt-3 flex items-start gap-4">
+        <div className="mk-type-native hidden w-[210px] shrink-0 lg:block">
+          <NewArrivalsSidebar
+            categories={categories}
+            activeCategorySlug={activeCategorySlug}
+            totalCount={totalCount}
+            categoryCounts={categoryCounts}
+            sections={isLoading ? [] : nonEmpty}
           />
-        ) : (
-          <>
-            <NewArrivalsStoreSelector sections={sections} />
+        </div>
 
-            {blocks.map((block, index) => {
-              switch (block.kind) {
-                case "section":
-                  return block.section.products.length > 0 ? (
-                    <NewArrivalsSection key={block.section.stores.map((store) => store.slug).join("-")} section={block.section} />
-                  ) : null;
-                case "fleet-alert-banner":
-                  return <FleetAlertBanner key={`fleet-alert-${index}`} />;
-                default: {
-                  const exhaustive: never = block;
-                  throw new Error(`Unhandled new-arrivals block: ${JSON.stringify(exhaustive)}`);
-                }
-              }
-            })}
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <ExclusiveOrderBanner />
 
-            <PickupStoresSection sections={sections} />
-          </>
-        )}
-      </AsyncSection>
-    </Container>
+          <div className="mk-type-native flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h1 className="font-heading text-xl leading-7 font-bold text-mk-brown">Nouveautés par épiceries</h1>
+              {!isLoading && nonEmpty.length > 0 && <p className="text-[11px] leading-4 text-mk-muted">{shopsLabel(nonEmpty.length)}</p>}
+            </div>
+            <div className="lg:hidden">
+              <NewArrivalCategoryFilters categories={categories} activeCategorySlug={activeCategorySlug} totalCount={totalCount} />
+            </div>
+          </div>
+
+          <AsyncSection isLoading={isLoading} isError={isError} onRetry={onRetry} skeleton={<NewArrivalsSkeleton />}>
+            {nonEmpty.length === 0 ? (
+              <EmptyState icon="truck" title="Aucun nouvel arrivage pour cette catégorie." description="Essayez une autre catégorie ou revenez plus tard." />
+            ) : (
+              <div className="mk-type-native flex flex-col gap-6">
+                <NewArrivalsStoreSelector sections={nonEmpty} />
+
+                {blocks.map((block, index) => {
+                  switch (block.kind) {
+                    case "section":
+                      return block.section.products.length > 0 ? (
+                        <NewArrivalsSection
+                          key={block.section.stores.map((store) => store.slug).join("-")}
+                          section={block.section}
+                          index={nonEmpty.indexOf(block.section)}
+                        />
+                      ) : null;
+                    case "fleet-alert-banner":
+                      return <FleetAlertBanner key={`fleet-alert-${index}`} />;
+                    default: {
+                      const exhaustive: never = block;
+                      throw new Error(`Unhandled new-arrivals block: ${JSON.stringify(exhaustive)}`);
+                    }
+                  }
+                })}
+
+                <PickupStoresSection sections={nonEmpty} />
+              </div>
+            )}
+          </AsyncSection>
+        </div>
+      </div>
+    </div>
   );
 }

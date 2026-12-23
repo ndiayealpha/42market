@@ -24,8 +24,8 @@ function toNewArrival(dto: ProductDto): NewArrivalProduct {
     unit: `/ ${dto.packagingLabel}`,
     origin: dto.origin ?? "",
     detail: dto.description || dto.aisleLabel,
-    badge: dto.isLowStock ? { label: `Stock limité : ${dto.stockQuantity} restants`, tone: "danger" } : undefined,
-    status: dto.isOutOfStock ? { label: "Épuisé", tone: "danger" } : { label: "En rayon", tone: "success" },
+    badge: dto.isLowStock ? { label: `Stock limité · ${dto.stockQuantity}`, tone: "danger" } : undefined,
+    status: dto.isOutOfStock ? { label: "Épuisé", tone: "danger" } : { label: "En stock", tone: "success" },
     categorySlug: dto.aisleSlug,
   };
 }
@@ -45,7 +45,7 @@ export const newArrivalsRepository: NewArrivalsRepository = {
       return [
         {
           stores: [{ slug: shop.slug, name: shop.name }],
-          address: shop.city,
+          address: shop.neighborhood ? `${shop.city} (${shop.neighborhood})` : shop.city,
           pickupLabel: `Retrait en ${shop.pickupMinutes} min`,
           closesAt: closesAtToday(shop, now),
           tagline: shop.description,

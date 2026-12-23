@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { NewArrivalCategory, NewArrivalProduct, NewArrivalSection } from "./new-arrival";
 import {
   assembleNewArrivalBlocks,
+  countNewArrivalsByCategory,
   filterNewArrivalSectionsByCategory,
   formatNewArrivalCountLabel,
   getNewArrivalsAnchorId,
@@ -103,5 +104,16 @@ describe("formatNewArrivalCountLabel", () => {
     expect(formatNewArrivalCountLabel(0)).toBe("0 nouveautés");
     expect(formatNewArrivalCountLabel(1)).toBe("1 nouveauté");
     expect(formatNewArrivalCountLabel(24)).toBe("24 nouveautés");
+  });
+});
+
+describe("countNewArrivalsByCategory", () => {
+  it("counts every section's products by category, and nothing for an empty page", () => {
+    const sections = [
+      makeSection({ products: [makeProduct({ id: "a", categorySlug: "fruits" }), makeProduct({ id: "b", categorySlug: "epices" })] }),
+      makeSection({ products: [makeProduct({ id: "c", categorySlug: "fruits" })] }),
+    ];
+    expect(Object.fromEntries(countNewArrivalsByCategory(sections))).toEqual({ fruits: 2, epices: 1 });
+    expect(countNewArrivalsByCategory([]).size).toBe(0);
   });
 });

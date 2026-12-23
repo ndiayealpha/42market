@@ -1,4 +1,4 @@
-import { IconTile } from "@/src/components/atoms/IconTile/IconTile";
+import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { TextLink } from "@/src/components/atoms/Link/Link";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -13,28 +13,31 @@ function formatFrequencyLabel(averagePerDay: number): string {
 }
 
 /**
- * N7 — beige, no shadow, text spans the card's full width (the maquette
- * squeezes it into a narrow column — rule 4.0/12 #4: fixed here).
- * "En savoir plus" points at Support: no dedicated privacy-policy route
- * exists yet (compte-rendu écart), Support is the nearest real page.
+ * N7 — square, ruled card. Only claims the product actually backs: what the
+ * feed contains (orders, neighbourhood stores, chosen alerts), no third-party ads, and
+ * the channel switches above. The mockup's compliance wording isn't repeated here —
+ * "En savoir plus" leads to the real privacy policy instead. The frequency is
+ * the user's own measured average, not a marketing figure.
  */
 export function ZeroSpamCard({ averagePerDay }: ZeroSpamCardProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-catalog-chip p-5">
-      <div className="flex items-center gap-3">
-        <IconTile icon="shield" tone="dark" />
-        <p className="font-heading text-base font-bold text-foreground-strong">Engagement Zéro Spam</p>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Vos notifications proviennent uniquement de vos commerçants de quartier favoris. Pas de publicités tierces, données protégées et conformes RGPD
-        en France.
+    <section aria-labelledby="zero-spam-title" className="flex flex-col gap-3 border border-mk-line bg-white p-4">
+      <h2 id="zero-spam-title" className="flex items-center gap-2.5 font-heading text-lg font-bold text-mk-brown">
+        <Icon name="shield" size={17} className="text-mk-forest" />
+        Engagement Zéro Spam
+      </h2>
+      <p className="text-sm leading-relaxed text-mk-cocoa">
+        Vos notifications parlent de vos commandes, de vos épiceries de quartier et des alertes que vous avez choisies. Aucune publicité de tiers, et
+        vos canaux se règlent juste au-dessus.
       </p>
-      <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-        <span className="font-semibold text-foreground-strong">Fréquence moyenne : {formatFrequencyLabel(averagePerDay)}</span>
-        <TextLink href={routes.main.support} variant="default">
+      <div className="flex items-center justify-between gap-2 border-t border-mk-line pt-3 text-xs">
+        <span className="text-mk-muted">
+          Fréquence moyenne : <span className="font-bold text-mk-brown">{formatFrequencyLabel(averagePerDay)}</span>
+        </span>
+        <TextLink href={routes.main.privacyPolicy} variant="default" className="font-bold">
           En savoir plus
         </TextLink>
       </div>
-    </div>
+    </section>
   );
 }

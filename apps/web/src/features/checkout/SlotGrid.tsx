@@ -48,10 +48,10 @@ export function SlotGrid({ slots, onSelect }: SlotGridProps) {
       ))}
       {parts.map((part) => (
         <div key={part.id} role="group" aria-labelledby={`slot-part-${part.id}`} className="flex flex-col gap-2">
-          <p id={`slot-part-${part.id}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p id={`slot-part-${part.id}`} className="text-xs font-semibold tracking-wide text-mk-muted uppercase">
             {part.label}
           </p>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
             {part.slots.map((slot) => (
               <SlotCard key={slot.id} slot={slot} onSelect={onSelect} />
             ))}

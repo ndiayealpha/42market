@@ -1,34 +1,44 @@
-import { InfoTile, type InfoTileProps } from "@/src/components/molecules/InfoTile/InfoTile";
+import { Icon } from "@/src/components/atoms/Icon/Icon";
 import type { ProductFact } from "@/src/domain/product-detail";
 
-/** `ProductFact.tone` has a "warning"/"danger" `IconTile` has no matching color for — mapped to the closest neutral/cream tone instead of widening `IconTile`'s own enum for this one page. */
-const FACT_TONE_TO_TILE_TONE: Record<NonNullable<ProductFact["tone"]> | "none", NonNullable<InfoTileProps["tone"]>> = {
-  success: "success",
-  warning: "cream",
-  danger: "neutral",
-  none: "neutral",
+const ICON_TONE: Record<NonNullable<ProductFact["tone"]> | "none", string> = {
+  success: "text-mk-forest",
+  warning: "text-mk-red",
+  danger: "text-mk-red",
+  none: "text-mk-red",
+};
+
+const SUBTITLE_TONE: Record<NonNullable<ProductFact["tone"]> | "none", string> = {
+  success: "font-semibold text-mk-forest",
+  warning: "font-semibold text-mk-red",
+  danger: "font-semibold text-mk-red",
+  none: "text-mk-muted",
 };
 
 export interface ProductFactsStripProps {
   facts: ProductFact[];
+  /** Display utilities (`grid` by default) — the Template shows the strip under the gallery on desktop and after the purchase box on mobile. */
+  className?: string;
 }
 
-/** P3 — up to 3 `InfoTile`s built from `buildProductFacts`'s already-filtered list; renders nothing if there's somehow none. */
-export function ProductFactsStrip({ facts }: ProductFactsStripProps) {
+/** P3 (Figma "Détail produit") — the 3 bordered fact tiles under the gallery, built from `buildProductFacts`'s already-filtered list; renders nothing if there's none. */
+export function ProductFactsStrip({ facts, className = "grid" }: ProductFactsStripProps) {
   if (facts.length === 0) return null;
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {facts.map((fact) => (
-        <InfoTile
-          key={fact.title}
-          icon={fact.icon}
-          title={fact.title}
-          subtitle={fact.subtitle}
-          layout="card"
-          tone={FACT_TONE_TO_TILE_TONE[fact.tone ?? "none"]}
-        />
-      ))}
-    </div>
+    <ul className={`grid-cols-1 gap-3 sm:grid-cols-3 ${className}`}>
+      {facts.map((fact) => {
+        const tone = fact.tone ?? "none";
+        return (
+          <li key={fact.title} className="flex min-w-0 items-center gap-3 border border-mk-line px-4 py-3">
+            <Icon name={fact.icon} size={18} className={`shrink-0 ${ICON_TONE[tone]}`} decorative />
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-mk-ink">{fact.title}</p>
+              <p className={`text-xs ${SUBTITLE_TONE[tone]}`}>{fact.subtitle}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

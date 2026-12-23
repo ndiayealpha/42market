@@ -27,11 +27,11 @@ export interface CheckoutViewProps {
   cardPaymentEnabled: boolean;
 }
 
-function findSlotById(store: StoreDetail, now: Date, slotId: string | undefined, rules: PlatformRules): PickupSlot | undefined {
+function findSlotById(store: StoreDetail, now: Date, slotId: string | undefined, rules: PlatformRules): { slot: PickupSlot; dateIso: string } | undefined {
   if (!slotId) return undefined;
-  for (const slots of buildSlotsByDay(store, now, rules).values()) {
+  for (const [dateIso, slots] of buildSlotsByDay(store, now, rules)) {
     const match = slots.find((slot) => slot.id === slotId);
-    if (match) return match;
+    if (match) return { slot: match, dateIso };
   }
   return undefined;
 }
@@ -96,12 +96,12 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
     return null;
   }
 
-  const selectedSlot = findSlotById(store, now, selectedSlotId, rules);
-  const selectedSlotLabel = selectedSlot
-    ? selectedSlot.kind === "window"
-      ? formatPickupSlotLabel(selectedSlot)
-      : "Retrait express"
-    : undefined;
+  const selectedMatch = findSlotById(store, now, selectedSlotId, rules);
+  const selectedSlot = selectedMatch?.slot;
+  const selectedDayLabel = selectedMatch ? buildPickupDays(now, store.openingHours).find((day) => day.dateIso === selectedMatch.dateIso)?.label : undefined;
+  const selectedSlotTime = selectedSlot ? (selectedSlot.kind === "window" ? formatPickupSlotLabel(selectedSlot) : "Retrait express") : undefined;
+  // Stepper's "Moment choisi": "Jeu. 24 • 9h00 - 10h00", as in the Figma.
+  const selectedSlotLabel = selectedSlotTime && selectedDayLabel ? `${selectedDayLabel} • ${selectedSlotTime}` : selectedSlotTime;
 
   const stepStates = getCheckoutStepStates(lastInteractedStep, Boolean(storeSlug));
   const totals = buildOrderTotals(lines, { vatRatePercent: VAT_RATE_PERCENT, isPaid: false });

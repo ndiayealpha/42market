@@ -1,6 +1,11 @@
 "use client";
 
-import { assembleNewArrivalBlocks, filterNewArrivalSectionsByCategory, type NewArrivalCategory } from "@/src/domain/new-arrival";
+import {
+  assembleNewArrivalBlocks,
+  countNewArrivalsByCategory,
+  filterNewArrivalSectionsByCategory,
+  type NewArrivalCategory,
+} from "@/src/domain/new-arrival";
 import { useNewArrivalSections } from "@/src/hooks/useNewArrivalSections";
 
 import { NewArrivalsTemplate } from "./NewArrivalsTemplate";
@@ -24,6 +29,7 @@ export function NewArrivalsView({ categories, activeCategorySlug }: NewArrivalsV
       categories={categories}
       activeCategorySlug={activeCategorySlug}
       totalCount={totalCount}
+      categoryCounts={countNewArrivalsByCategory(sections)}
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}

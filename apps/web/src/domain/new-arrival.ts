@@ -9,7 +9,7 @@ export interface NewArrivalProduct {
   unit: string;
   origin: string;
   detail: string;
-  /** Top-left vignette — "Avion Jeudi" (light), "Stock limité : 8 restants" (danger). Absent for a plain arrival with nothing special to call out. */
+  /** Top-left vignette — "Avion Jeudi" (light), "Stock limité · 8" (danger). Absent for a plain arrival with nothing special to call out. */
   badge?: { label: string; tone: "light" | "danger" };
   status: { label: string; tone: "success" | "danger" };
   categorySlug: string;
@@ -70,4 +70,13 @@ export function parseNewArrivalCategory(value: string | string[] | undefined, ca
 /** "12 nouveautés" / "1 nouveauté" — fr-FR treats 0 as plural, same convention as `formatPromoCountLabel`. */
 export function formatNewArrivalCountLabel(count: number): string {
   return count === 1 ? "1 nouveauté" : `${count} nouveautés`;
+}
+
+/** How many new arrivals each category holds across every section (the rail's counts), by category slug. */
+export function countNewArrivalsByCategory(sections: NewArrivalSection[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const product of sections.flatMap((section) => section.products)) {
+    counts.set(product.categorySlug, (counts.get(product.categorySlug) ?? 0) + 1);
+  }
+  return counts;
 }

@@ -12,7 +12,7 @@ import {
   HOME_STORES_PAGE_SIZE,
   type HomeStoreFilters,
   matchesQuickFilter,
-  storeSlugsOf,
+  readyLabel,
   topStoreOrigins,
 } from "@/src/domain/home-store-filters";
 import type { Store } from "@/src/domain/store";
@@ -20,19 +20,21 @@ import { sortStores, type StoreListingSort } from "@/src/domain/store-listing";
 import type { UserPlace } from "@/src/domain/user-location";
 import { PreordersSection } from "@/src/features/preorders/PreordersSection";
 import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
+import { useFavoriteCounts } from "@/src/hooks/useFavoriteCounts";
 import { useFavorites } from "@/src/hooks/useFavorites";
 import type { useHomePromos } from "@/src/hooks/useHomePromos";
+import { useNewArrivalSections } from "@/src/hooks/useNewArrivalSections";
 import type { usePreorderCampaigns } from "@/src/hooks/usePreorderCampaigns";
 import { routes } from "@/src/lib/routing/routes";
 import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
-import { HomeHowItWorks } from "./HomeHowItWorks";
+import { HomeIntroBanner } from "./HomeIntroBanner";
 import { HomeNetworkCta } from "./HomeNetworkCta";
-import { HomeProductRail } from "./HomeProductRail";
 import { HomePromoRail } from "./HomePromoRail";
+import { HomeRail } from "./HomeRail";
 import { HomeRecipesSection } from "./HomeRecipesSection";
-import { HomeStoreFilterBar } from "./HomeStoreFilterBar";
 import { HomeStoresSection } from "./HomeStoresSection";
+import { scrollToVisibleStores } from "./scroll-to-stores";
 
 export interface HomeDesktopProps {
   /** Shops within the visitor's radius, with their real distance. */
@@ -46,14 +48,16 @@ export interface HomeDesktopProps {
 }
 
 /**
- * The home from 1024px, full width (the filters moved from the old left rail
- * to chips above the stores): the promo banners, real products from the shops
- * around, the shops themselves, then how it works, recipes and the network.
- * Every section comes from real data and disappears when it has nothing.
+ * The Figma home (≥1024px, "Parcours utilisateur 16.12.2026"): the left rail
+ * (shortcuts, origins, services) beside the intro banner, the promo tiles, the
+ * stores grid, the recipes and the network banner. Every figure is real; a
+ * section without data disappears.
  */
 export function HomeDesktop({ nearbyStores, storesLoading, place, radiusKm, dealFigures, homePromos, preorders }: HomeDesktopProps) {
   const rules = usePlatformRules();
   const { favoriteIds } = useFavorites("store");
+  const favoriteCounts = useFavoriteCounts();
+  const newArrivals = useNewArrivalSections();
   const [filters, setFilters] = useState<HomeStoreFilters>(DEFAULT_HOME_STORE_FILTERS);
   const [sort, setSort] = useState<StoreListingSort>("distance");
   const [visibleCount, setVisibleCount] = useState(HOME_STORES_PAGE_SIZE);
@@ -64,7 +68,6 @@ export function HomeDesktop({ nearbyStores, storesLoading, place, radiusKm, deal
     () => Array.from(new Set(nearbyStores.flatMap((store) => store.services ?? []))) as MerchantServiceDto[],
     [nearbyStores]
   );
-  const storeSlugs = useMemo(() => storeSlugsOf(nearbyStores), [nearbyStores]);
   const shown = useMemo(() => sortStores(filterHomeStores(nearbyStores, filters), sort), [nearbyStores, filters, sort]);
   const noShopNearby = !storesLoading && nearbyStores.length === 0;
 
@@ -74,93 +77,76 @@ export function HomeDesktop({ nearbyStores, storesLoading, place, radiusKm, deal
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* Configured in the admin space; switched off (or failing to load) = no rail at all. */}
-      {(homePromos.isLoading || promoSettings?.enabled) && (
+    <div className="flex items-start gap-4">
+      <div className="mk-type-native w-[210px] shrink-0">
+        <HomeRail
+          filters={filters}
+          onChange={changeFilters}
+          counts={{
+            all: nearbyStores.length,
+            open: nearbyStores.filter((store) => matchesQuickFilter(store, "open")).length,
+            promos: nearbyStores.filter((store) => matchesQuickFilter(store, "promos")).length,
+            newProducts: newArrivals.isLoading ? null : newArrivals.sections.reduce((sum, section) => sum + section.products.length, 0),
+            favorites: favoriteCounts.isLoading ? null : favoriteCounts.counts.products + favoriteCounts.counts.stores + favoriteCounts.counts.recipes,
+          }}
+          origins={origins}
+          clickCollectLabel={clickCollectLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)}
+          declaredServices={declaredServices}
+          newArrivalsHref={routes.main.newArrivals}
+          favoritesHref={routes.main.favorites}
+        />
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="mk-type-native">
-          <HomePromoRail
-            title={promoSettings?.title ?? "Offres en cours & Arrivages"}
-            items={toHomePromoTiles(homePromos.data?.promos ?? [], dealFigures)}
-            loading={homePromos.isLoading}
-            autoScroll={
-              promoSettings
-                ? { enabled: promoSettings.autoScroll, speedPxPerSecond: promoSettings.speedPxPerSecond, pauseOnHover: promoSettings.pauseOnHover }
-                : undefined
-            }
-          />
+          <HomeIntroBanner readyLabel={readyLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)} onOrder={scrollToVisibleStores} />
         </div>
-      )}
 
-      {noShopNearby ? (
-        <div id="nearby-stores" className="scroll-mt-28">
-          <WaitlistCard place={place} radiusKm={radiusKm} />
+        {/* Configured in the admin space; switched off (or failing to load) = no rail at all. */}
+        {(homePromos.isLoading || promoSettings?.enabled) && (
+          <div className="mk-type-native">
+            <HomePromoRail
+              title={promoSettings?.title ?? "Offres en cours & Arrivages"}
+              items={toHomePromoTiles(homePromos.data?.promos ?? [], dealFigures)}
+              loading={homePromos.isLoading}
+              autoScroll={
+                promoSettings
+                  ? { enabled: promoSettings.autoScroll, speedPxPerSecond: promoSettings.speedPxPerSecond, pauseOnHover: promoSettings.pauseOnHover }
+                  : undefined
+              }
+            />
+          </div>
+        )}
+
+        {noShopNearby ? (
+          <div id="nearby-stores" className="scroll-mt-28">
+            <WaitlistCard place={place} radiusKm={radiusKm} />
+          </div>
+        ) : (
+          <div className="mk-type-native">
+            <HomeStoresSection
+              stores={shown}
+              isLoading={storesLoading}
+              favoriteIds={favoriteIds}
+              sort={sort}
+              onSortChange={(value) => {
+                setSort(value);
+                setVisibleCount(HOME_STORES_PAGE_SIZE);
+              }}
+              visibleCount={visibleCount}
+              onShowMore={() => setVisibleCount((count) => count + HOME_STORES_PAGE_SIZE)}
+              onResetFilters={() => changeFilters(DEFAULT_HOME_STORE_FILTERS)}
+            />
+          </div>
+        )}
+
+        {/* Not in the mockup: only there while a preorder campaign runs. Keeps the journey's scale (globals.scss "mk-type"). */}
+        <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
+
+        <div className="mk-type-native flex flex-col gap-5">
+          <HomeRecipesSection />
+          <HomeNetworkCta />
         </div>
-      ) : (
-        <div className="mk-type-native">
-          <HomeStoresSection
-            stores={shown}
-            isLoading={storesLoading}
-            favoriteIds={favoriteIds}
-            sort={sort}
-            onSortChange={(value) => {
-              setSort(value);
-              setVisibleCount(HOME_STORES_PAGE_SIZE);
-            }}
-            visibleCount={visibleCount}
-            onShowMore={() => setVisibleCount((count) => count + HOME_STORES_PAGE_SIZE)}
-            onResetFilters={() => changeFilters(DEFAULT_HOME_STORE_FILTERS)}
-            toolbar={
-              !storesLoading && (
-                <HomeStoreFilterBar
-                  filters={filters}
-                  onChange={changeFilters}
-                  counts={{
-                    all: nearbyStores.length,
-                    open: nearbyStores.filter((store) => matchesQuickFilter(store, "open")).length,
-                    promos: nearbyStores.filter((store) => matchesQuickFilter(store, "promos")).length,
-                  }}
-                  origins={origins}
-                  clickCollectLabel={clickCollectLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)}
-                  declaredServices={declaredServices}
-                />
-              )
-            }
-          />
-        </div>
-      )}
-
-      <HomeProductRail
-        kind="promo"
-        title="Les promos du moment"
-        subtitle="Prix barrés en cours dans les épiceries près de vous."
-        icon="/figma/home/rail-promos.svg"
-        storeSlugs={storeSlugs}
-        seeAll={{ href: routes.main.bonsPlans, label: "Tous les bons plans" }}
-      />
-      <HomeProductRail
-        kind="best"
-        title="Les plus commandés près de chez vous"
-        subtitle="Les produits que les clients de vos épiceries achètent le plus."
-        icon="/figma/home/rail-best-sellers.svg"
-        storeSlugs={storeSlugs}
-      />
-      {/* Between two product rows, so the shelves don't run into each other. */}
-      <HomeHowItWorks />
-      <HomeProductRail
-        kind="new"
-        title="Tout juste arrivés"
-        subtitle="Ajoutés ces 14 derniers jours par vos épiciers."
-        icon="/figma/home/rail-new.svg"
-        storeSlugs={storeSlugs}
-        seeAll={{ href: routes.main.newArrivals, label: "Tous les arrivages" }}
-      />
-
-      {/* The older preorders block keeps the journey's scale (globals.scss "mk-type"). */}
-      <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
-
-      <div className="mk-type-native flex flex-col gap-8">
-        <HomeRecipesSection />
-        <HomeNetworkCta />
       </div>
     </div>
   );

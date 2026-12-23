@@ -1,5 +1,5 @@
-import type { IconName } from "@/src/components/atoms/Icon/Icon";
-import { InfoTile } from "@/src/components/molecules/InfoTile/InfoTile";
+import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
+import type { PaymentMethodId } from "@/src/domain/checkout";
 
 export interface CheckoutReassuranceRowProps {
   /**
@@ -11,6 +11,8 @@ export interface CheckoutReassuranceRowProps {
    * e-mail" check instead, out of scope here.
    */
   isPhoneVerified: boolean;
+  /** The payment tile follows the selected method — same wording as the order-tracking `PickupPassCard`. */
+  paymentMethod: PaymentMethodId;
 }
 
 interface ReassuranceTile {
@@ -21,23 +23,33 @@ interface ReassuranceTile {
 
 const EMAIL_ALERT_TILE: ReassuranceTile = { icon: "bell", title: "Alerte e-mail en direct", subtitle: "Dès que le sac est prêt" };
 
-// Both backed by real rules: online payment is refused server-side (paid at
-// the counter), and the customer can cancel until the shop starts preparing
-// (apps/api OrderLifecycleService.cancelByCustomer).
-const ALWAYS_ON_TILES: ReassuranceTile[] = [
-  { icon: "package", title: "Paiement au retrait", subtitle: "Rien n'est débité en ligne" },
-  { icon: "check-circle", title: "Annulable", subtitle: "Tant que la préparation n'a pas commencé" },
-];
+// Card payments are only authorized at checkout (Stripe `capture_method:
+// "manual"`) and captured at pickup for the real amount; on-site payments
+// take nothing online.
+const PAYMENT_TILES: Record<PaymentMethodId, ReassuranceTile> = {
+  online: { icon: "package", title: "Carte autorisée", subtitle: "Débitée au retrait du montant réel" },
+  onsite: { icon: "package", title: "Paiement au retrait", subtitle: "Rien n'est débité en ligne" },
+};
 
-/** K5 — 3 `InfoTile`s (`layout="tile"`) from a small local config table. */
-export function CheckoutReassuranceRow({ isPhoneVerified }: CheckoutReassuranceRowProps) {
-  const tiles = isPhoneVerified ? [EMAIL_ALERT_TILE, ...ALWAYS_ON_TILES] : ALWAYS_ON_TILES;
+// The customer can cancel until the shop starts preparing (apps/api OrderLifecycleService.cancelByCustomer).
+const CANCEL_TILE: ReassuranceTile = { icon: "check-circle", title: "Annulable", subtitle: "Tant que la préparation n'a pas commencé" };
+
+/** K5 — Figma's row of 3 bordered tiles, from a small local config table (the e-mail tile only when `isPhoneVerified`). */
+export function CheckoutReassuranceRow({ isPhoneVerified, paymentMethod }: CheckoutReassuranceRowProps) {
+  const alwaysOn = [PAYMENT_TILES[paymentMethod], CANCEL_TILE];
+  const tiles = isPhoneVerified ? [EMAIL_ALERT_TILE, ...alwaysOn] : alwaysOn;
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {tiles.map((tile) => (
-        <InfoTile key={tile.title} layout="tile" icon={tile.icon} title={tile.title} subtitle={tile.subtitle} />
+        <li key={tile.title} className="flex items-center gap-3 border border-mk-line bg-white px-4 py-3">
+          <Icon name={tile.icon} size={18} className="shrink-0 text-mk-brown" decorative />
+          <span className="min-w-0">
+            <span className="block text-[13px] font-bold text-mk-brown">{tile.title}</span>
+            <span className="block text-xs text-mk-muted">{tile.subtitle}</span>
+          </span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

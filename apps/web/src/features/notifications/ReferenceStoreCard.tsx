@@ -1,7 +1,5 @@
 "use client";
 
-import { Card } from "@/src/components/atoms/Card/Card";
-import { IconTile } from "@/src/components/atoms/IconTile/IconTile";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { TextLink } from "@/src/components/atoms/Link/Link";
 import { PickupTimeChip } from "@/src/components/atoms/PickupTimeChip/PickupTimeChip";
@@ -23,7 +21,7 @@ export function ReferenceStoreCard({ store, now, changeStoreHref }: ReferenceSto
   const rules = usePlatformRules();
   if (!store) {
     return (
-      <Card variant="elevated">
+      <div className="border border-mk-line bg-white p-4">
         <EmptyState
           icon="store"
           title="Aucune épicerie référente"
@@ -34,36 +32,38 @@ export function ReferenceStoreCard({ store, now, changeStoreHref }: ReferenceSto
             </ButtonLink>
           }
         />
-      </Card>
+      </div>
     );
   }
 
   return (
-    <Card variant="elevated" className="flex flex-col gap-4">
+    <section aria-label="Mon épicerie référente" className="flex flex-col gap-4 border border-mk-line bg-white p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Mon épicerie référente</p>
+        <p className="text-[11px] font-bold tracking-wider text-mk-muted uppercase">Mon épicerie référente</p>
         <PickupTimeChip label={expressLabel(rules)} />
       </div>
 
       <div className="flex items-center gap-3">
-        <IconTile icon="store" tone="cream" size={44} />
+        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center border border-mk-line bg-mk-butter text-mk-brown">
+          <Icon name="store" size={20} />
+        </span>
         <div className="min-w-0">
-          <p className="truncate font-heading text-lg font-bold text-foreground-strong">{store.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{store.address}</p>
+          <p className="truncate font-heading text-lg font-bold text-mk-brown">{store.name}</p>
+          <p className="truncate text-xs text-mk-muted">{store.address}</p>
         </div>
       </div>
 
-      <div className="rounded-xl bg-catalog-chip p-3">
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-mk-line bg-mk-page px-3 py-2.5">
+        <p className="flex items-center gap-1.5 text-xs text-mk-cocoa">
           <Icon name="clock" size={13} decorative />
           Créneaux Click &amp; Collect
         </p>
-        <p className="mt-1 text-sm font-bold text-foreground-strong">{formatPickupWindow(now, store.pickupStartIso, store.pickupEndIso)}</p>
+        <p className="text-xs font-bold text-mk-brown">{formatPickupWindow(now, store.pickupStartIso, store.pickupEndIso)}</p>
       </div>
 
-      <TextLink href={changeStoreHref} variant="default" className="text-center">
+      <TextLink href={changeStoreHref} variant="default" className="text-center text-sm font-bold">
         Changer d&apos;épicerie favorite →
       </TextLink>
-    </Card>
+    </section>
   );
 }

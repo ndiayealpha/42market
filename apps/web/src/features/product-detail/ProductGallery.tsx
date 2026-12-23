@@ -100,6 +100,7 @@ function prefersReducedMotion(): boolean {
  * underneath, at every breakpoint — desktop used to flip to a
  * "miniatures a gauche, grande image a droite" split via
  * `lg:flex-row-reverse`, dropped in favor of one consistent layout.
+ * Figma "Détail produit": the thumbnails are a full-width row of bordered tiles.
  * Capped at `MAX_THUMBNAILS` so it's never a container that scrolls
  * (project rule: no list container scrolls internally).
  */
@@ -238,7 +239,7 @@ export function ProductGallery({
     >
       <div className="flex flex-col gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="group relative overflow-hidden rounded-2xl">
+          <div className="group relative overflow-hidden rounded-2xl border border-mk-line">
             <div
               ref={trackRef}
               onScroll={handleTrackScroll}
@@ -287,17 +288,17 @@ export function ProductGallery({
                     Indisponible
                   </Chip>
                 )}
-                {discountPercent != null && (
-                  <Chip tone="promo" size="sm" className="font-bold">
-                    -{discountPercent}%
-                  </Chip>
-                )}
                 {isBioCertified && (
                   <Badge color="success" uppercase={false}>
                     {bioCertificationCode
                       ? `Bio • ${bioCertificationCode}`
                       : "Bio"}
                   </Badge>
+                )}
+                {discountPercent != null && (
+                  <span className="bg-mk-red px-2 py-0.5 text-xs font-bold text-white">
+                    -{discountPercent}%
+                  </span>
                 )}
               </div>
             )}
@@ -393,7 +394,7 @@ export function ProductGallery({
               <div
                 role="group"
                 aria-label="Autres vues du produit"
-                className="flex flex-row gap-2"
+                className="grid flex-1 grid-cols-5 gap-3"
               >
                 {visibleThumbnails.map((entry, position) => {
               const { item, index } = entry;
@@ -420,11 +421,11 @@ export function ProductGallery({
                   }
                   onClick={() => handleThumbnailActivate(entry, isOverflowSlot)}
                   onKeyDown={(event) => handleThumbnailKeyDown(event, position)}
-                  className={`relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border-2 ${
+                  className={`relative h-20 w-full overflow-hidden rounded-xl border ${
                     isActivePhoto
-                      ? "border-foreground-strong"
-                      : "border-transparent"
-                  } ${!isActivePhoto ? "opacity-60" : ""}`}
+                      ? "border-2 border-mk-ink"
+                      : "border-mk-line opacity-70 hover:opacity-100"
+                  }`}
                 >
                   {item.kind === "photo" && (
                     <Image
@@ -432,7 +433,7 @@ export function ProductGallery({
                       alt=""
                       aria-hidden
                       fill
-                      sizes="72px" quality={60}
+                      sizes="140px" quality={60}
                       className="object-cover"
                     />
                   )}
@@ -443,7 +444,7 @@ export function ProductGallery({
                         alt=""
                         aria-hidden
                         fill
-                        sizes="72px" quality={60}
+                        sizes="140px" quality={60}
                         className="object-cover"
                       />
                       <span className="absolute inset-0 flex items-center justify-center bg-foreground-strong/30">

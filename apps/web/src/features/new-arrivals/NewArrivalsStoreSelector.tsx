@@ -1,41 +1,30 @@
-import Link from "next/link";
-
-import { StoreAvatarGroup } from "@/src/components/molecules/StoreAvatarGroup/StoreAvatarGroup";
 import { formatNewArrivalCountLabel, getNewArrivalsAnchorId, type NewArrivalSection } from "@/src/domain/new-arrival";
+
+import { StoreInitials } from "./StoreInitials";
 
 export interface NewArrivalsStoreSelectorProps {
   sections: NewArrivalSection[];
 }
 
-/**
- * Anchor-link tiles to each section below — same mechanism as
- * `StoreDealsTile` (no scroll-spy "active" tracking: this repo has no
- * precedent for it anywhere, so the tile is a pure nav link, not a
- * stateful toggle). `flex-col items-center` only centers each child at
- * its own content width (cross-axis sizing, not a stretch), so the title
- * needs its own `w-full` or a combined name ("Nimba Market & Elikya
- * Market") renders at its unconstrained natural width and overflows the
- * fixed-width card instead of wrapping/clamping inside it.
- */
+/** Figma "Nouveautés par épiceries" chips: one per shop (initials, name, count), anchors to its block below — 5 per row on a wide screen, a scrolling strip on a phone. */
 export function NewArrivalsStoreSelector({ sections }: NewArrivalsStoreSelectorProps) {
   return (
-    <ul role="list" className="flex gap-3 overflow-x-auto pb-1">
+    <ul role="list" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-5">
       {sections.map((section) => {
         const anchorId = getNewArrivalsAnchorId(section.stores.map((store) => store.slug));
-        const name = section.stores.map((store) => store.name).join(" & ");
+        const names = section.stores.map((store) => store.name);
         return (
-          <li key={anchorId} className="shrink-0">
-            <Link
+          <li key={anchorId} className="w-[190px] shrink-0 md:w-auto md:min-w-0">
+            <a
               href={`#${anchorId}`}
-              className="flex w-[160px] min-w-0 flex-col items-center gap-2 overflow-hidden rounded-xl bg-surface p-3 text-center shadow-card transition-colors hover:bg-catalog-chip-hover"
+              className="flex h-full items-center gap-2.5 border border-mk-line/70 bg-white p-2 outline-none hover:bg-mk-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown"
             >
-              <StoreAvatarGroup stores={section.stores} size={48} />
-              {/* min-height reserves space for the worst case (2-line title + the count line below it), so a 1-line card's row stays the same height as a 2-line one. */}
-              <span className="flex w-full min-h-[60px] flex-col items-center justify-center">
-                <span className="line-clamp-2 w-full text-sm font-bold text-foreground-strong [overflow-wrap:anywhere]">{name}</span>
-                <span className="mt-0.5 block text-xs font-medium text-muted-foreground">{formatNewArrivalCountLabel(section.products.length)}</span>
+              <StoreInitials names={names} tone="page" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-xs leading-4 font-bold text-mk-brown">{names.join(" & ")}</span>
+                <span className="text-[10px] leading-[14px] font-semibold text-mk-sky-ink">{formatNewArrivalCountLabel(section.products.length)}</span>
               </span>
-            </Link>
+            </a>
           </li>
         );
       })}

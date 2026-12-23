@@ -62,6 +62,8 @@ export interface ProductDetail {
   vatRatePercent: number;
   packagingLabel: string;
   unitBasis?: { quantity: number; unit: "g" | "ml" };
+  /** Country/region of origin as the shop entered it — absent when unknown, never guessed. */
+  origin?: string;
   stockCount: number;
   stockCapPerOrder: number;
   isBioCertified: boolean;

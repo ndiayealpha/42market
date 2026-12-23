@@ -1,6 +1,7 @@
 import type { Coordinates } from "@/src/domain/geolocation";
 import { getDistanceMeters } from "@/src/domain/geolocation";
 import type { Store } from "@/src/domain/store";
+import { merchantServiceSchema, type MerchantServiceDto } from "@42markets/contracts";
 
 /** Below this, a store counts as "Retrait < 15 min" for the quick-pickup toggle. */
 export const QUICK_PICKUP_MAX_MINUTES = 15;
@@ -19,6 +20,10 @@ export interface StoreListingFilters {
   openNow: boolean;
   quickPickup: boolean;
   activePromosOnly: boolean;
+  /** Shops carrying products from any of these origins (empty = no origin filter). */
+  origins: string[];
+  /** Shops declaring every one of these in-store services (empty = no service filter). */
+  services: MerchantServiceDto[];
 }
 
 export const DEFAULT_STORE_LISTING_FILTERS: StoreListingFilters = {
@@ -26,7 +31,35 @@ export const DEFAULT_STORE_LISTING_FILTERS: StoreListingFilters = {
   openNow: false,
   quickPickup: false,
   activePromosOnly: false,
+  origins: [],
+  services: [],
 };
+
+/** `?origine=Sénégal,Mali` → the values that are real origins of the shops (unknown ones dropped). */
+export function parseStoreListingOrigins(value: string | string[] | undefined, availableOrigins: string[]): string[] {
+  if (typeof value !== "string") return [];
+  return Array.from(new Set(value.split(",").filter((origin) => availableOrigins.includes(origin))));
+}
+
+/** `?service=envoi-colis,transfert-argent` → the known in-store services (unknown ones dropped). */
+export function parseStoreListingServices(value: string | string[] | undefined): MerchantServiceDto[] {
+  if (typeof value !== "string") return [];
+  const known = merchantServiceSchema.options as readonly string[];
+  return Array.from(new Set(value.split(",").filter((service): service is MerchantServiceDto => known.includes(service))));
+}
+
+/** Every distinct product origin across the shops, by number of shops carrying it then alphabetically. */
+export function getStoreOrigins(stores: Store[]): string[] {
+  const counts = new Map<string, number>();
+  for (const store of stores) for (const origin of new Set(store.origins ?? [])) counts.set(origin, (counts.get(origin) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([origin]) => origin);
+}
+
+/** Every in-store service declared by at least one shop, in the schema's order. */
+export function getDeclaredStoreServices(stores: Store[]): MerchantServiceDto[] {
+  const declared = new Set(stores.flatMap((store) => store.services ?? []));
+  return merchantServiceSchema.options.filter((service) => declared.has(service));
+}
 
 /** Validates a `?tri=` URL param, same convention as `parsePromoFilterType`. */
 export function parseStoreListingSort(value: string | string[] | undefined): StoreListingSort {
@@ -54,7 +87,9 @@ export function filterStores(stores: Store[], filters: StoreListingFilters): Sto
     .filter((store) => !filters.neighborhood || store.neighborhood === filters.neighborhood)
     .filter((store) => !filters.openNow || store.status.kind === "open")
     .filter((store) => !filters.quickPickup || store.pickupMinutes <= QUICK_PICKUP_MAX_MINUTES)
-    .filter((store) => !filters.activePromosOnly || Boolean(store.promo));
+    .filter((store) => !filters.activePromosOnly || Boolean(store.promo))
+    .filter((store) => filters.origins.length === 0 || filters.origins.some((origin) => store.origins?.includes(origin)))
+    .filter((store) => filters.services.every((service) => store.services?.includes(service)));
 }
 
 /** Driven by the header's location/radius picker (global, persisted state — not a URL param like the filters above, since it applies across every page). Expects distances from the visitor's place (`withComputedDistance`). */

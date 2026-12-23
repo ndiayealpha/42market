@@ -15,7 +15,7 @@ const METHOD_ORDER: PaymentMethodId[] = ["online", "onsite"];
 export function PaymentMethodSelector({ storeName, cardPaymentEnabled = false, value, onChange }: PaymentMethodSelectorProps) {
   return (
     <fieldset>
-      <legend className="mb-3 text-sm font-bold text-foreground-strong">Mode de règlement :</legend>
+      <legend className="mb-3 text-sm font-bold text-mk-brown">Mode de règlement :</legend>
       <div className="flex flex-col gap-3">
         {METHOD_ORDER.map((id) => {
           const config = PAYMENT_METHOD_CONFIG[id];
@@ -24,12 +24,12 @@ export function PaymentMethodSelector({ storeName, cardPaymentEnabled = false, v
           return (
             <label
               key={id}
-              className={`flex items-start gap-3 rounded-xl border p-4 transition-colors ${
+              className={`flex items-start gap-3 p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-mk-brown ${
                 isDisabled
-                  ? "cursor-not-allowed border-catalog-line bg-surface opacity-50"
+                  ? "cursor-not-allowed border border-mk-line bg-mk-page opacity-60"
                   : isSelected
-                    ? "cursor-pointer border-foreground-strong bg-catalog-chip"
-                    : "cursor-pointer border-catalog-line bg-surface"
+                    ? "cursor-pointer border-2 border-mk-cocoa bg-white p-[15px]"
+                    : "cursor-pointer border border-mk-line bg-mk-page hover:border-mk-brown"
               }`}
             >
               <input
@@ -39,15 +39,15 @@ export function PaymentMethodSelector({ storeName, cardPaymentEnabled = false, v
                 checked={isSelected}
                 disabled={isDisabled}
                 onChange={() => onChange(id)}
-                className="mt-1"
+                className="mt-0.5 size-4 shrink-0 accent-mk-cocoa"
               />
-              <Icon name={config.icon} size={20} className="mt-0.5 shrink-0 text-foreground-strong" decorative />
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-foreground-strong">{config.label}</span>
-                  <span className="text-xs font-semibold text-muted-foreground">{isDisabled ? "Pas encore proposé par cette épicerie" : config.mention}</span>
+              <Icon name={config.icon} size={18} className="shrink-0 text-mk-brown" decorative />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                  <span className="text-sm font-bold text-mk-brown">{config.label}</span>
+                  <span className="text-xs font-semibold text-mk-muted">{isDisabled ? "Pas encore proposé par cette épicerie" : config.mention}</span>
                 </span>
-                <span className="block text-xs text-muted-foreground">{config.description(storeName)}</span>
+                <span className="mt-1 block text-xs leading-5 text-mk-muted">{config.description(storeName)}</span>
               </span>
             </label>
           );

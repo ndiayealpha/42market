@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { ProductDetail } from "@/src/domain/product-detail";
 
-import { buildProductBreadcrumb, buildProductDetailViewModel, buildProductFacts } from "./productDetailViewModel";
+import {
+  buildProductBreadcrumb,
+  buildProductCharacteristicRows,
+  buildProductDetailViewModel,
+  buildProductFacts,
+} from "./productDetailViewModel";
 
 const BASE_PRODUCT: ProductDetail = {
   id: "riz-region-mediterraneenne",
@@ -34,41 +39,54 @@ const BASE_PRODUCT: ProductDetail = {
 };
 
 describe("buildProductFacts", () => {
-  it("leads with bio/fraîcheur then pickup, capped at 3 — no stock fact for a healthy stock level (H2)", () => {
-    const facts = buildProductFacts(BASE_PRODUCT);
-    expect(facts).toHaveLength(3);
-    expect(facts[0].title).toBe("Agriculture Biologique");
-    expect(facts[0].subtitle).toBe("FR-BIO-01");
-    expect(facts[1].title).toBe("Fraîcheur garantie");
-    expect(facts[2].title).toBe("Retrait en boutique");
+  it("follows the Figma order origine → stock → Click & Collect when the shop entered an origin", () => {
+    const facts = buildProductFacts({ ...BASE_PRODUCT, origin: "Italie" }, { pickupReadyLabel: "15–20 min" });
+    expect(facts.map((fact) => [fact.title, fact.subtitle])).toEqual([
+      ["Origine", "Italie"],
+      ["En stock local", "12 unités dispo"],
+      ["Click & Collect", "Prêt en 15–20 min chez LoirIvoire"],
+    ]);
   });
 
-  it("still leads with the stock fact when stock is low or out (noteworthy, unlike the healthy default)", () => {
-    expect(buildProductFacts({ ...BASE_PRODUCT, stockCount: 2 })[0].title).toBe("Stock bas");
-    expect(buildProductFacts({ ...BASE_PRODUCT, stockCount: 0 })[0].title).toBe("Rupture de stock");
+  it("gives the origin slot to a real bio certification when there's no origin, falling back to a generic subtitle", () => {
+    expect(buildProductFacts(BASE_PRODUCT)[0]).toMatchObject({ title: "Agriculture Biologique", subtitle: "FR-BIO-01" });
+    expect(buildProductFacts({ ...BASE_PRODUCT, bioCertificationCode: undefined })[0].subtitle).toBe("Certifié bio");
   });
 
-  it("falls back to a generic bio subtitle when no certification code is given", () => {
-    const facts = buildProductFacts({ ...BASE_PRODUCT, bioCertificationCode: undefined });
-    expect(facts.find((fact) => fact.title === "Agriculture Biologique")?.subtitle).toBe("Certifié bio");
+  it("shows only stock + pickup with neither origin nor bio, and the store-only pickup wording without platform rules", () => {
+    const facts = buildProductFacts({ ...BASE_PRODUCT, isBioCertified: false });
+    expect(facts.map((fact) => fact.title)).toEqual(["En stock local", "Click & Collect"]);
+    expect(facts[1].subtitle).toBe("Prêt en 2h chez LoirIvoire");
   });
 
-  it("omits bio/fraîcheur facts entirely when the product has neither, falling back to pickup", () => {
-    const facts = buildProductFacts({ ...BASE_PRODUCT, isBioCertified: false, hasFreshnessGuarantee: false });
-    expect(facts.map((fact) => fact.title)).toEqual(["Retrait en boutique"]);
+  it("keeps the low/out-of-stock wording and the singular unit", () => {
+    const base = { ...BASE_PRODUCT, isBioCertified: false };
+    expect(buildProductFacts({ ...base, stockCount: 2 })[0].title).toBe("Stock bas");
+    expect(buildProductFacts({ ...base, stockCount: 0 })[0].title).toBe("Rupture de stock");
+  });
+});
+
+describe("buildProductCharacteristicRows", () => {
+  it("puts the shop's origin first, then the real characteristics", () => {
+    expect(buildProductCharacteristicRows({ ...BASE_PRODUCT, origin: "Italie" })).toEqual([
+      { label: "Origine", value: "Italie" },
+      { label: "Variété", value: "Riz long grain" },
+    ]);
+    expect(buildProductCharacteristicRows(BASE_PRODUCT)).toEqual([{ label: "Variété", value: "Riz long grain" }]);
   });
 });
 
 describe("buildProductBreadcrumb", () => {
-  it("builds Accueil / Boutique / Rayon court / Produit with no href on the current page", () => {
+  it("builds Accueil / Épiceries / Boutique / Rayon court / Produit with no href on the current page", () => {
     const items = buildProductBreadcrumb(BASE_PRODUCT);
     expect(items.map((item) => item.label)).toEqual([
       "Accueil",
+      "Épiceries",
       "LoirIvoire",
       "Céréales & Féculents",
       "Riz - région méditerranéenne (4 kg)",
     ]);
-    expect(items[3].href).toBeUndefined();
+    expect(items[4].href).toBeUndefined();
   });
 });
 

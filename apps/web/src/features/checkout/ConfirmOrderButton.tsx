@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { Button } from "@/src/components/atoms/Button/Button";
+import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { formatPlaceOrderError, type PlaceOrderError } from "@/src/domain/checkout";
 import { formatPrice } from "@/src/lib/format";
 
@@ -34,26 +34,32 @@ export function ConfirmOrderButton({ totalAmount, disabled, isPending, error, on
           ref={alertRef}
           role="alert"
           tabIndex={-1}
-          className="mb-3 rounded-xl bg-danger/10 p-3 text-sm font-semibold text-danger focus:outline-none"
+          className="mb-3 border border-mk-red/30 bg-mk-red-soft p-3 text-sm font-semibold text-mk-red focus:outline-none"
         >
           {formatPlaceOrderError(error)}
         </p>
       )}
-      <Button
+      <button
         type="button"
-        variant="primary-lg"
         disabled={isDisabled}
         aria-describedby={disabled && !isPending ? HELP_TEXT_ID : undefined}
         onClick={onConfirm}
+        className="flex h-12 w-full items-center justify-center gap-3 bg-mk-cocoa px-4 text-[15px] font-bold text-white transition-colors hover:bg-mk-brown focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown disabled:cursor-not-allowed disabled:opacity-50 sm:h-[52px] sm:text-base"
       >
-        {isPending ? "Confirmation en cours…" : `Confirmer la commande ${formatPrice(totalAmount)} →`}
-      </Button>
+        {isPending ? (
+          "Confirmation en cours…"
+        ) : (
+          <>
+            <span>Confirmer la commande · {formatPrice(totalAmount)}</span>
+            <Icon name="arrow-right" size={18} decorative />
+          </>
+        )}
+      </button>
       {disabled && (
         <p id={HELP_TEXT_ID} className="sr-only">
           Choisissez un créneau de retrait pour confirmer votre commande.
         </p>
       )}
-      <p className="mt-2 text-center text-xs text-muted-foreground">🔒 Protocole SSL 256 bits • Engagement circuit-court Loire 42</p>
     </div>
   );
 }

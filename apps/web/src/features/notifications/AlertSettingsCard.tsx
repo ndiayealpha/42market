@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { Card } from "@/src/components/atoms/Card/Card";
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { SettingsListItem } from "@/src/components/molecules/SettingsListItem/SettingsListItem";
@@ -58,10 +57,12 @@ export function AlertSettingsCard({ userId, isPhoneVerified }: AlertSettingsCard
   }
 
   return (
-    <Card variant="elevated" className="flex flex-col gap-1 !p-2">
-      <div className="flex items-center justify-between gap-2 px-3 pt-2">
-        <p className="font-heading text-sm font-bold text-foreground-strong">Réglages des alertes</p>
-        <Icon name="sliders" size={16} className="text-muted-foreground" decorative />
+    <section aria-labelledby="alert-settings-title" className="flex flex-col gap-1 border border-mk-line bg-white p-2">
+      <div className="mx-2 flex items-center justify-between gap-2 border-b border-mk-line pt-2 pb-3">
+        <h2 id="alert-settings-title" className="font-heading text-lg font-bold text-mk-brown">
+          Réglages des alertes
+        </h2>
+        <Icon name="sliders" size={16} className="text-mk-muted" decorative />
       </div>
 
       <ul role="list" className="flex flex-col divide-y divide-catalog-line">
@@ -105,9 +106,13 @@ export function AlertSettingsCard({ userId, isPhoneVerified }: AlertSettingsCard
         </li>
       </ul>
 
-      <ButtonLink href={`${routes.main.profile}#${PREFERENCES_SECTION_ID}`} variant="soft" className="mx-1 mb-1 justify-center">
+      <ButtonLink
+        href={`${routes.main.profile}#${PREFERENCES_SECTION_ID}`}
+        variant="soft"
+        className="mx-2 mb-2 justify-center border border-mk-line !bg-mk-page hover:!bg-mk-sand"
+      >
         Gérer toutes mes préférences
       </ButtonLink>
-    </Card>
+    </section>
   );
 }

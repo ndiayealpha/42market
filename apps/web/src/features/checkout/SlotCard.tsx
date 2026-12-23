@@ -7,12 +7,12 @@ export interface SlotCardProps {
   onSelect: (slotId: string) => void;
 }
 
-const BASE = "relative rounded-xl text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-strong";
+const BASE = "relative text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown";
 
 function stateClasses(isUnavailable: boolean, isSelected: boolean): string {
-  if (isUnavailable) return "cursor-not-allowed border border-dashed border-catalog-line bg-transparent text-muted-foreground";
-  if (isSelected) return "bg-foreground-strong text-white shadow-card";
-  return "border border-catalog-line bg-surface text-foreground-strong hover:border-foreground-strong";
+  if (isUnavailable) return "cursor-not-allowed border border-dashed border-mk-line bg-transparent text-mk-muted";
+  if (isSelected) return "border border-mk-cocoa bg-mk-cocoa text-white";
+  return "border border-mk-line bg-mk-page text-mk-brown hover:border-mk-brown";
 }
 
 /** The visible reason stays short on a chip ("Complet" / "Indisponible"); the full domain reason goes to the accessible name. */
@@ -41,10 +41,7 @@ export function SlotCard({ slot, onSelect }: SlotCardProps) {
         onClick={select}
         className={`${BASE} flex w-full items-center gap-3 p-3 ${stateClasses(isUnavailable, isSelected)}`}
       >
-        <span
-          aria-hidden
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full ${isSelected ? "bg-white/15" : "bg-catalog-badge-cream text-foreground-strong"}`}
-        >
+        <span aria-hidden className={`flex size-9 shrink-0 items-center justify-center ${isSelected ? "bg-white/15" : "border border-mk-line bg-white text-mk-brown"}`}>
           <Icon name={isUnavailable ? "lock" : "clock"} size={18} decorative />
         </span>
         <span className="min-w-0 flex-1">
@@ -65,6 +62,8 @@ export function SlotCard({ slot, onSelect }: SlotCardProps) {
   const stateText = isUnavailable ? slot.unavailableReason : isSelected ? "sélectionné" : "disponible";
   const extras = [slot.isRecommended && "conseillé", isLastSlot && "dernier créneau"].filter(Boolean).join(", ");
 
+  const statusText = isUnavailable ? shortReason(slot.unavailableReason) : isLastSlot ? "Dernier créneau" : "Disponible";
+
   return (
     <button
       type="button"
@@ -75,25 +74,22 @@ export function SlotCard({ slot, onSelect }: SlotCardProps) {
       title={isUnavailable ? slot.unavailableReason : undefined}
       disabled={isUnavailable}
       onClick={select}
-      className={`${BASE} flex min-h-14 flex-col items-center justify-center px-1 py-2 text-center ${stateClasses(isUnavailable, isSelected)}`}
+      className={`${BASE} flex min-h-[64px] flex-col items-start justify-center gap-1 px-3 py-2.5 ${stateClasses(isUnavailable, isSelected)}`}
     >
-      {slot.isRecommended && (
-        <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-catalog-badge-cream px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-foreground-strong">
-          Conseillé
-        </span>
-      )}
       {isSelected && (
-        <span className="absolute top-1 right-1">
-          <Icon name="check-circle" size={12} decorative />
+        <span className="absolute top-2 right-2">
+          <Icon name="check-circle" size={14} decorative />
         </span>
       )}
-      <span className={`flex items-center gap-1 text-[15px] leading-tight font-bold ${isUnavailable ? "line-through decoration-1" : ""}`}>
+      <span className={`flex items-center gap-1 pr-4 text-[15px] leading-tight font-bold whitespace-nowrap ${isUnavailable ? "line-through decoration-1" : ""}`}>
         {isUnavailable && <Icon name="lock" size={12} decorative />}
-        {start}
+        {start} – {end}
       </span>
-      <span className="text-[11px] leading-tight opacity-75">
-        {isUnavailable ? shortReason(slot.unavailableReason) : isLastSlot ? "Dernier créneau" : `jusqu'à ${end}`}
-      </span>
+      {slot.isRecommended && !isUnavailable ? (
+        <span className="bg-mk-butter px-1.5 py-px text-[10px] font-bold tracking-wide text-mk-brown uppercase">Conseillé</span>
+      ) : (
+        <span className={`text-xs leading-tight ${isSelected ? "text-white/80" : isUnavailable || isLastSlot ? "text-mk-muted" : "text-mk-forest"}`}>{statusText}</span>
+      )}
     </button>
   );
 }

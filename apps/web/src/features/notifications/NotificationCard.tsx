@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Button } from "@/src/components/atoms/Button/Button";
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Chip } from "@/src/components/atoms/Chip/Chip";
-import { IconTile } from "@/src/components/atoms/IconTile/IconTile";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { Dialog } from "@/src/components/molecules/Dialog/Dialog";
 import {
@@ -27,8 +26,10 @@ export interface NotificationCardProps {
   now: Date;
 }
 
-const ACCENT_CLASSES = { default: "border-l-foreground-strong", promo: "border-l-promo-red" };
-const ICON_TILE_TONE = { neutral: "neutral", cream: "cream", success: "success" } as const;
+/** Square icon tile of the Figma card: white and ruled, cream for a flash sale. */
+const ICON_TILE_CLASSES = { default: "border-mk-line bg-white text-mk-brown", promo: "border-mk-butter bg-mk-butter text-mk-brown" };
+/** Read notifications fall back to an outlined, square secondary CTA (Figma "Voir la recette", "Utiliser le bon"…). */
+const READ_ACTION_CLASSES = "border border-mk-line !bg-white hover:!bg-mk-page";
 
 /** N4 — the one card for all 8 notification types, config-driven (rule O: no per-type `if` here). */
 export function NotificationCard({ notification, now }: NotificationCardProps) {
@@ -65,28 +66,29 @@ export function NotificationCard({ notification, now }: NotificationCardProps) {
   }
 
   function renderActionButton(variant: "primary-md" | "accent" | "soft") {
+    const extra = variant === "soft" ? READ_ACTION_CLASSES : "";
     switch (action.kind) {
       case "link":
         return (
-          <ButtonLink href={action.href} variant={variant} className="w-full justify-center sm:w-auto">
+          <ButtonLink href={action.href} variant={variant} className={`w-full justify-center sm:w-auto ${extra}`}>
             {action.label}
           </ButtonLink>
         );
       case "add-to-cart":
         return (
-          <Button variant={variant} className="w-full justify-center sm:w-auto" onClick={() => handleAddToCart(action.productName)}>
+          <Button variant={variant} className={`w-full justify-center sm:w-auto ${extra}`} onClick={() => handleAddToCart(action.productName)}>
             {action.label}
           </Button>
         );
       case "open-qr":
         return (
-          <Button variant={variant} className="w-full justify-center sm:w-auto" onClick={() => setQrOpen(true)}>
+          <Button variant={variant} className={`w-full justify-center sm:w-auto ${extra}`} onClick={() => setQrOpen(true)}>
             {action.label}
           </Button>
         );
       case "apply-voucher":
         return (
-          <Button variant={variant} className="w-full justify-center sm:w-auto" onClick={() => handleApplyVoucher(action.code)}>
+          <Button variant={variant} className={`w-full justify-center sm:w-auto ${extra}`} onClick={() => handleApplyVoucher(action.code)}>
             {action.label}
           </Button>
         );
@@ -99,25 +101,30 @@ export function NotificationCard({ notification, now }: NotificationCardProps) {
 
   return (
     <li
-      className={`relative flex flex-col gap-3 rounded-2xl border-l-4 bg-surface p-5 shadow-card sm:flex-row sm:items-start ${
-        notification.isRead ? "border-l-transparent" : ACCENT_CLASSES[config.accentTone]
+      className={`relative flex flex-col gap-3 border p-4 sm:flex-row sm:items-start sm:gap-4 sm:p-5 ${
+        notification.isRead ? "border-mk-line/70 bg-white" : "border-mk-line bg-mk-page"
       }`}
     >
       {!notification.isRead && <span className="sr-only">Non lue</span>}
 
-      <IconTile icon={config.icon} tone={ICON_TILE_TONE[config.iconTone]} />
+      <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center border ${ICON_TILE_CLASSES[config.accentTone]}`}>
+        <Icon name={config.icon} size={18} />
+      </span>
 
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-heading text-xl font-bold text-foreground-strong">{notification.title}</h3>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h3 className="flex items-center gap-2 font-heading text-base font-bold text-mk-brown sm:text-lg">
+            {!notification.isRead && <span aria-hidden className="size-2 shrink-0 bg-mk-red" />}
+            {notification.title}
+          </h3>
           {badge && (
-            <Chip tone={badge.tone} size="sm" shape="pill">
+            <Chip tone={badge.tone} size="sm" shape="rounded">
               {badge.text}
             </Chip>
           )}
         </div>
-        <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{notification.description}</p>
-        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="mt-1.5 line-clamp-3 text-sm text-mk-cocoa">{notification.description}</p>
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-mk-muted">
           <Icon name={config.icon} size={13} decorative />
           {contextLabel}
           <span aria-hidden>•</span>
@@ -126,14 +133,14 @@ export function NotificationCard({ notification, now }: NotificationCardProps) {
         </p>
       </div>
 
-      <div className="flex shrink-0 flex-col items-stretch gap-1.5 sm:items-end">
+      <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
         {renderActionButton(notification.isRead ? "soft" : config.unreadButtonVariant)}
         {!notification.isRead && (
           <button
             type="button"
-            aria-label={`Marquer « ${notification.title} » comme lue`}
+            aria-label={`Marquer lu : ${notification.title}`}
             onClick={() => markAsRead.mutate(notification.id)}
-            className="text-center text-xs font-semibold text-muted-foreground hover:text-foreground-strong hover:underline"
+            className="text-center text-xs font-bold text-mk-muted hover:text-mk-brown hover:underline"
           >
             Marquer lu
           </button>

@@ -27,6 +27,8 @@ export interface StoreListingFiltersProps {
   onToggleChange: (key: "openNow" | "quickPickup" | "activePromosOnly", value: boolean) => void;
   onSortChange: (sort: StoreListingSort) => void;
   onViewChange: (view: StoreListingViewMode) => void;
+  /** Extra classes on the 3 toggles — the listing hides them on desktop, where the left rail carries them. */
+  togglesClassName?: string;
 }
 
 /** The filter bar above the store grid — every control is URL-driven (the page reloads its data on change), never client-side-only state. */
@@ -39,6 +41,7 @@ export function StoreListingFilters({
   onToggleChange,
   onSortChange,
   onViewChange,
+  togglesClassName = "",
 }: StoreListingFiltersProps) {
   const neighborhoodOptions = [
     { value: ALL_NEIGHBORHOODS_VALUE, label: `Tous les quartiers (${neighborhoods.length})` },
@@ -57,7 +60,7 @@ export function StoreListingFilters({
         />
 
         {TOGGLES.map((toggle) => (
-          <label key={toggle.key} className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-foreground-strong">
+          <label key={toggle.key} className={`flex cursor-pointer items-center gap-2 text-sm font-semibold text-foreground-strong ${togglesClassName}`}>
             <Switch aria-label={toggle.label} checked={filters[toggle.key]} onChange={(checked) => onToggleChange(toggle.key, checked)} />
             {toggle.label}
           </label>

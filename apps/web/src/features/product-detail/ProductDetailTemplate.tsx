@@ -1,5 +1,4 @@
 import { Breadcrumb } from "@/src/components/atoms/Breadcrumb/Breadcrumb";
-import { Container } from "@/src/components/layout/Container/Container";
 
 import type { ProductDetailViewModel } from "./productDetailViewModel";
 import { ProductFactsStrip } from "./ProductFactsStrip";
@@ -17,23 +16,23 @@ export interface ProductDetailTemplateProps {
 /**
  * Pure — no data fetching of its own (`ProductDetailView` wires the
  * `useProductDetail` hook and resolves the view model, same Template/View
- * split as `StoreCatalogTemplate`/`StoreCatalogView`). P1→P9 order: left
- * column is the gallery + facts strip, right column is header → price →
- * description → purchase box → accordions; similar products run
- * full-width below. No page-level `ReassuranceBand` here (H4, 2026-11-17
- * UAT) — it duplicated the global layout's own `FooterTrustBar`, which
- * already sits directly above the Footer on every page.
+ * split as `StoreCatalogTemplate`/`StoreCatalogView`). Figma "Détail
+ * produit" (desktop 1440): square corners (`mk-square`), left column is the
+ * gallery + 3 fact tiles, right column is header → price → description →
+ * purchase box → accordions; similar products run full-width below. No
+ * page-level `ReassuranceBand` here (H4, 2026-11-17 UAT) — the global
+ * layout's `FooterTrustBar` already covers it.
  */
 export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps) {
   const { product, facts, characteristicRows, savings, discountPercent, breadcrumbItems } = viewModel;
   const firstPhoto = product.media.find((media) => media.kind === "photo");
 
   return (
-    <Container className="flex flex-col gap-10 py-6">
+    <div className="mk-square mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pt-3 pb-10">
       <Breadcrumb items={breadcrumbItems} />
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-3">
           <ProductGallery
             productId={product.id}
             productName={product.name}
@@ -42,12 +41,12 @@ export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps)
             bioCertificationCode={product.bioCertificationCode}
             discountPercent={discountPercent}
             isOutOfStock={product.stockCount <= 0}
-            showFreePickup
           />
-          <ProductFactsStrip facts={facts} />
+          {/* Desktop: under the gallery (Figma). Mobile: after the purchase box below, so the price stays near the photo. */}
+          <ProductFactsStrip facts={facts} className="hidden lg:grid" />
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <ProductHeader
             eyebrow={product.aisleLabelLong}
             name={product.name}
@@ -64,11 +63,13 @@ export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps)
             packagingLabel={product.packagingLabel}
           />
 
-          <div className="flex flex-col gap-3 text-sm text-muted-foreground">
-            {product.description.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
-          </div>
+          {product.description.length > 0 && (
+            <div className="flex flex-col gap-3 text-[15px] leading-7 text-mk-cocoa">
+              {product.description.map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
+          )}
 
           <ProductPurchaseBox
             productId={product.id}
@@ -82,11 +83,13 @@ export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps)
             storeName={product.storeName}
           />
 
+          <ProductFactsStrip facts={facts} className="grid lg:hidden" />
+
           <ProductInfoAccordions characteristicRows={characteristicRows} allergens={product.allergens} />
         </div>
       </div>
 
-      <SimilarProductsSection products={product.similar} />
-    </Container>
+      <SimilarProductsSection className="mt-4" products={product.similar} storeSlug={product.storeSlug} aisleSlug={product.aisleSlug} />
+    </div>
   );
 }
