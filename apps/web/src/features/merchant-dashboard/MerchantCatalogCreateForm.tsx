@@ -5,7 +5,7 @@ import {
   isValidGtin,
   normalizeGtin,
   PRODUCT_GALLERY_MAX,
-  STANDARD_AISLES,
+  CATALOG_AISLES,
   type CatalogCategorySlug,
   type CreateCatalogProductInput,
 } from "@42markets/contracts";
@@ -16,7 +16,7 @@ import type { CreatePrefill } from "./MerchantCatalogSearch";
 import { Field, FIELD_INPUT, FIELD_SELECT, invalidProps, parseOptionalQuantity, parsePriceCents } from "./MerchantProductFormFields";
 import { ProductPhotosEditor } from "./ProductPhotosEditor";
 
-const AISLES = STANDARD_AISLES.filter((aisle) => catalogCategorySlugSchema.safeParse(aisle.slug).success);
+const AISLES = CATALOG_AISLES.filter((aisle) => catalogCategorySlugSchema.safeParse(aisle.slug).success);
 /** Quick picks for the packaging; anything else can be typed. */
 const PACKAGING_SUGGESTIONS = ["la pièce", "le kilo", "sachet 500 g", "sachet 1 kg", "bouteille 1 L", "boîte", "botte"];
 const STOCK_UNITS = ["pièces", "kg", "sachets", "bouteilles", "boîtes", "bottes", "barquettes"];

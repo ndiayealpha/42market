@@ -29,7 +29,7 @@ export interface CatalogImportColumn {
 export const CATALOG_IMPORT_COLUMNS = [
   { header: "nom", required: true, description: "Nom du produit (2 à 120 caractères)." },
   { header: "marque", required: false, description: "Marque, si le produit en a une." },
-  { header: "categorie", required: true, description: "Rayon : fruits, epices, feculents, viandes, epicerie-fine, boissons ou legumes (le libellé « Épicerie fine » est accepté aussi)." },
+  { header: "categorie", required: true, description: "Rayon, par son code ou son libellé : fruits, epices, feculents, viandes, epicerie-fine, boissons, legumes, assaisonnements, conserves, produits-laitiers, poissons-fruits-de-mer, surgeles, snacks-confiseries, pains-patisseries, aides-culinaires, non-alimentaire ou beaute-bien-etre." },
   { header: "sous_categorie", required: false, description: "Précision libre (« Semoule de manioc », « Piments »…)." },
   { header: "conditionnement", required: true, description: "Comment il est vendu : « sachet 500 g », « le kilo », « bouteille 1 L »…" },
   { header: "unite_stock", required: false, description: "Unité dans laquelle les épiceries comptent le stock (« pièces » par défaut, ou « kg »…)." },

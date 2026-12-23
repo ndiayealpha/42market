@@ -168,6 +168,26 @@ export const STANDARD_AISLES: ReadonlyArray<{
   { slug: "legumes", label: "Légumes", hint: "Gombos, carottes" },
 ];
 
+/**
+ * Every aisle a reference sheet can be filed under: the standard ones plus
+ * the rest of the catalog tree ("Arborescence MVP"). A shop doesn't start
+ * with these — one is added to a shop the first time it lists a product
+ * from it, so a new shop never shows a row of empty aisles.
+ */
+export const CATALOG_AISLES: ReadonlyArray<{ slug: string; label: string; hint: string; promoSectionTitle?: string }> = [
+  ...STANDARD_AISLES.filter((aisle) => aisle.variant !== "DEALS"),
+  { slug: "assaisonnements", label: "Assaisonnements", hint: "Sauces, bouillons, huiles" },
+  { slug: "conserves", label: "Conserves", hint: "Tomates, poissons, plats" },
+  { slug: "produits-laitiers", label: "Laits & produits laitiers", hint: "Laits en poudre, concentrés" },
+  { slug: "poissons-fruits-de-mer", label: "Poissons & fruits de mer", hint: "Surgelés, secs et fumés" },
+  { slug: "surgeles", label: "Surgelés", hint: "Légumes, feuilles, plats" },
+  { slug: "snacks-confiseries", label: "Snacks & confiseries", hint: "Chips de plantain, bonbons" },
+  { slug: "pains-patisseries", label: "Pains & pâtisseries", hint: "Galettes, pains plats" },
+  { slug: "aides-culinaires", label: "Aides culinaires", hint: "Pâtisserie, arômes, miel" },
+  { slug: "non-alimentaire", label: "Non alimentaire", hint: "Produits du quotidien" },
+  { slug: "beaute-bien-etre", label: "Beauté & bien-être", hint: "Soins, cheveux, cosmétiques" },
+];
+
 // ── Readiness ("prête à recevoir des commandes") ────────────────────────────
 
 /** Active products in stock a shop needs before it can open. */

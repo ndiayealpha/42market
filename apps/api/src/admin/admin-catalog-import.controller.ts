@@ -17,6 +17,9 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { fileInterceptor } from "../storage/uploads.controller.js";
 import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
 import { AdminGuard } from "./admin.guard.js";
+
+// Same dynamic-import reason as app.module.ts (ts-jest + @nestjs/throttler's CJS dist).
+const { Throttle } = await import("@nestjs/throttler");
 import { AdminCatalogImportService } from "./admin-catalog-import.service.js";
 
 /** The global product base, fed by the platform team: CSV / Excel import and photos (AdminGuard: 404 for anyone else). */
@@ -60,8 +63,14 @@ export class AdminCatalogImportController {
     return { success: true, message: report.dryRun ? "Analyse terminée." : "Import terminé.", data: report };
   }
 
-  /** One photo for the base (sent before the import, or to complete a sheet). */
+  /**
+   * One photo for the base (sent before the import, or to complete a sheet).
+   * The import page sends an import's photos one by one, up to
+   * `CATALOG_IMPORT_LIMITS.maxImages`: the global 100/min would stop it
+   * halfway. Admins only, so a wider window is safe.
+   */
   @Post("images")
+  @Throttle({ default: { limit: CATALOG_IMPORT_LIMITS.maxImages + 100, ttl: 60_000 } })
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(fileInterceptor(IMAGE_UPLOAD_RULES.maxBytes))
   async image(@UploadedFile() file?: UploadedFileLike) {

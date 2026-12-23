@@ -1,4 +1,4 @@
-import { importImageKey, isImageUrl, normalizeImportHeader, parseCsv } from "@42markets/contracts";
+import { CATALOG_AISLES, catalogCategorySlugSchema, importImageKey, isImageUrl, normalizeImportHeader, parseCsv, STANDARD_AISLES } from "@42markets/contracts";
 
 import { readImportTable, zipUncompressedSize } from "../src/admin/catalog-import-file.js";
 import { buildXlsx } from "../src/common/xlsx.js";
@@ -80,5 +80,13 @@ describe("readImportTable", () => {
     const central = bomb.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
     bomb.writeUInt32LE(100 * 1024 * 1024, central + 24);
     expect(await readImportTable(bomb)).toEqual({ error: expect.stringContaining("trop volumineux") });
+  });
+});
+
+describe("catalog aisles", () => {
+  it("files a sheet under exactly the catalog aisles, standard ones included", () => {
+    expect(CATALOG_AISLES.map((aisle) => aisle.slug)).toEqual(catalogCategorySlugSchema.options);
+    const standard = STANDARD_AISLES.filter((aisle) => aisle.variant !== "DEALS").map((aisle) => aisle.slug);
+    expect(catalogCategorySlugSchema.options.slice(0, standard.length)).toEqual(standard);
   });
 });

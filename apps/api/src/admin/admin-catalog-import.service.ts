@@ -13,7 +13,7 @@ import {
   normalizeCatalogSearchText,
   normalizeGtin,
   normalizeImportHeader,
-  STANDARD_AISLES,
+  CATALOG_AISLES,
 } from "@42markets/contracts";
 import { Prisma } from "@42markets/db";
 import { Injectable, Logger } from "@nestjs/common";
@@ -46,7 +46,7 @@ interface SheetInput {
 
 /** Aisle slug or label ("Épicerie fine", "epicerie fine", "epicerie-fine") → slug. */
 const CATEGORY_BY_TEXT = new Map<string, CatalogCategorySlug>(
-  STANDARD_AISLES.filter((aisle) => catalogCategorySlugSchema.safeParse(aisle.slug).success).flatMap((aisle) => [
+  CATALOG_AISLES.filter((aisle) => catalogCategorySlugSchema.safeParse(aisle.slug).success).flatMap((aisle) => [
     [normalizeCatalogSearchText(aisle.slug).replace(/[\s-]+/g, "-"), aisle.slug as CatalogCategorySlug],
     [normalizeCatalogSearchText(aisle.label).replace(/[\s-]+/g, "-"), aisle.slug as CatalogCategorySlug],
   ])
@@ -238,7 +238,7 @@ export class AdminCatalogImportService {
       if (name.length < 2 || name.length > 120) messages.push("nom : 2 à 120 caractères.");
       const categoryText = column(cells, "categorie");
       const categorySlug = CATEGORY_BY_TEXT.get(normalizeCatalogSearchText(categoryText).replace(/[\s-]+/g, "-"));
-      if (!categorySlug) messages.push(`categorie : « ${categoryText || "vide"} » inconnue (fruits, epices, feculents, viandes, epicerie-fine, boissons, legumes).`);
+      if (!categorySlug) messages.push(`categorie : « ${categoryText || "vide"} » inconnue (${catalogCategorySlugSchema.options.join(", ")}).`);
       const packagingLabel = column(cells, "conditionnement");
       if (!packagingLabel) messages.push("conditionnement : obligatoire.");
       else if (packagingLabel.length > 80) messages.push("conditionnement : 80 caractères au plus.");

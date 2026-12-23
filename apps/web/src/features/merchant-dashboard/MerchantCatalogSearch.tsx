@@ -1,6 +1,6 @@
 "use client";
 
-import { catalogCategorySlugSchema, looksLikeGtin, normalizeGtin, STANDARD_AISLES, type CatalogProductDto } from "@42markets/contracts";
+import { catalogCategorySlugSchema, looksLikeGtin, normalizeGtin, CATALOG_AISLES, type CatalogProductDto } from "@42markets/contracts";
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
@@ -17,7 +17,7 @@ import { StockButton, StockPill } from "./MerchantStockUi";
 
 const DEBOUNCE_MS = 300;
 const PAGE_SIZE = 20;
-const AISLES = STANDARD_AISLES.filter((aisle) => catalogCategorySlugSchema.safeParse(aisle.slug).success);
+const AISLES = CATALOG_AISLES.filter((aisle) => catalogCategorySlugSchema.safeParse(aisle.slug).success);
 
 /** What "Produit introuvable ?" pre-fills: the barcode if the search was one, else the typed name. */
 export interface CreatePrefill {

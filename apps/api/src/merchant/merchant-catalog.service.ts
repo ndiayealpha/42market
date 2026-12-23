@@ -8,6 +8,7 @@ import {
   nextCursorOf,
   normalizeCatalogSearchText,
   normalizeGtin,
+  CATALOG_AISLES,
   STANDARD_AISLES,
   type AddCatalogProductRequest,
   type CatalogListingResponse,
@@ -52,7 +53,7 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-const AISLE_LABELS = new Map(STANDARD_AISLES.map((aisle) => [aisle.slug, aisle.label]));
+const AISLE_LABELS = new Map([...STANDARD_AISLES, ...CATALOG_AISLES].map((aisle) => [aisle.slug, aisle.label]));
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
@@ -288,14 +289,14 @@ export class MerchantCatalogService {
     return id;
   }
 
-  /** Every shop is created with the standard aisles; one missing (older or test shops) is added back, never invented. */
+  /** A shop starts with the standard aisles; a catalog aisle it doesn't have yet (or one an older shop lacks) is added on first use, never invented. */
   private async aisleFor(tx: Tx, shopId: string, slug: string): Promise<string> {
     const aisle = await tx.shopCategory.findUnique({
       where: { shopId_slug: { shopId, slug } },
       select: { id: true },
     });
     if (aisle) return aisle.id;
-    const standard = STANDARD_AISLES.find((candidate) => candidate.slug === slug && candidate.variant !== "DEALS");
+    const standard = CATALOG_AISLES.find((candidate) => candidate.slug === slug);
     if (!standard) throw AppError.badRequest("UNKNOWN_AISLE", "Rayon inconnu.", [{ field: "categorySlug", message: "Rayon inconnu." }]);
     const last = await tx.shopCategory.findFirst({
       where: { shopId },

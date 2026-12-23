@@ -176,8 +176,26 @@ export type UpdateMerchantStockItemRequest = z.infer<typeof updateMerchantStockI
 
 // ── Global catalog (Stocks › Ajouter des produits) ──────────────────────────
 
-/** The aisles a reference sheet can be filed under: `STANDARD_AISLES` minus "bons plans". */
-export const catalogCategorySlugSchema = z.enum(["fruits", "epices", "feculents", "viandes", "epicerie-fine", "boissons", "legumes"]);
+/** The aisles a reference sheet can be filed under: `CATALOG_AISLES` (kept in the same order). */
+export const catalogCategorySlugSchema = z.enum([
+  "fruits",
+  "epices",
+  "feculents",
+  "viandes",
+  "epicerie-fine",
+  "boissons",
+  "legumes",
+  "assaisonnements",
+  "conserves",
+  "produits-laitiers",
+  "poissons-fruits-de-mer",
+  "surgeles",
+  "snacks-confiseries",
+  "pains-patisseries",
+  "aides-culinaires",
+  "non-alimentaire",
+  "beaute-bien-etre",
+]);
 export type CatalogCategorySlug = z.infer<typeof catalogCategorySlugSchema>;
 
 /** A global reference sheet, plus this shop's listing of it if it already has one. */

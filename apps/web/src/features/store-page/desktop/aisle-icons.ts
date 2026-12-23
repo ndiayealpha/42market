@@ -19,6 +19,7 @@ const AISLE_ICONS: ReadonlyArray<[prefix: string, file: string]> = [
   ["feculent", "sweet-potato"],
   ["epicerie-fine", "salt-pepper"],
   ["bien-etre", "health"],
+  ["beaute", "health"],
   ["traiteur", "world-foods"],
 ];
 
