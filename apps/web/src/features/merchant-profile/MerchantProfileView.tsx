@@ -5,7 +5,12 @@ import { useState } from "react";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { Container } from "@/src/components/layout/Container/Container";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
-import { getOpeningStatus, type MerchantStoreProfile, validateWeeklyHours } from "@/src/domain/merchant-profile";
+import {
+  addressUpdateMessage,
+  getOpeningStatus,
+  type MerchantStoreProfile,
+  validateWeeklyHours,
+} from "@/src/domain/merchant-profile";
 import { useMerchantProfile } from "@/src/hooks/useMerchantProfile";
 import { useUpdateMerchantProfile } from "@/src/hooks/useUpdateMerchantProfile";
 import { useToast } from "@/src/providers/toast-provider";
@@ -27,7 +32,8 @@ export function MerchantProfileView() {
   const [draft, setDraft] = useState<MerchantStoreProfile | null>(null);
   // Seeds the editable draft the first time the profile query resolves — "adjusting state when a prop changes"
   // (react.dev), conditioned on identity so it only fires once, not an effect (avoids a cascading-render pass).
-  const [seededProfile, setSeededProfile] = useState<MerchantStoreProfile | null>(null);
+  const [seededProfile, setSeededProfile] =
+    useState<MerchantStoreProfile | null>(null);
   if (profile && profile !== seededProfile) {
     setSeededProfile(profile);
     setDraft(profile);
@@ -44,25 +50,54 @@ export function MerchantProfileView() {
     try {
       apply(await uploadsRepository.uploadShopImage(file));
     } catch (error) {
-      toast.show(error instanceof Error ? error.message : "L'envoi a échoué.", "error");
+      toast.show(
+        error instanceof Error ? error.message : "L'envoi a échoué.",
+        "error",
+      );
     } finally {
       setIsUploading(false);
     }
   }
 
   function handleChangeCoverPhoto(file: File) {
-    void uploadPhoto(file, (src) => setDraft((current) => (current ? { ...current, coverPhoto: { src, alt: `Photo de couverture de ${current.storeName}` } } : current)));
+    void uploadPhoto(file, (src) =>
+      setDraft((current) =>
+        current
+          ? {
+              ...current,
+              coverPhoto: {
+                src,
+                alt: `Photo de couverture de ${current.storeName}`,
+              },
+            }
+          : current,
+      ),
+    );
   }
 
   function handleAddGalleryPhoto(file: File) {
     void uploadPhoto(file, (src) =>
-      setDraft((current) => (current ? { ...current, galleryPhotos: [...current.galleryPhotos, { src, alt: `Photo de ${current.storeName}` }] } : current))
+      setDraft((current) =>
+        current
+          ? {
+              ...current,
+              galleryPhotos: [
+                ...current.galleryPhotos,
+                { src, alt: `Photo de ${current.storeName}` },
+              ],
+            }
+          : current,
+      ),
     );
   }
 
   function handleRemoveGalleryPhoto(index: number) {
     if (!draft) return;
-    patchDraft({ galleryPhotos: draft.galleryPhotos.filter((_, photoIndex) => photoIndex !== index) });
+    patchDraft({
+      galleryPhotos: draft.galleryPhotos.filter(
+        (_, photoIndex) => photoIndex !== index,
+      ),
+    });
   }
 
   function handleSubmit() {
@@ -70,22 +105,44 @@ export function MerchantProfileView() {
     const invalidHours = validateWeeklyHours(draft.weeklyHours);
     if (invalidHours) {
       setHoursError(invalidHours);
-      document.getElementById("horaires")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document
+        .getElementById("horaires")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    updateProfile.mutate(draft, { onSuccess: () => toast.show("Profil enregistré.", "success") });
+    updateProfile.mutate(draft, {
+      onSuccess: ({ addressUpdate }) => {
+        const { message, tone } = addressUpdateMessage(addressUpdate);
+        toast.show(message, tone);
+      },
+    });
   }
 
   // The header pill reads the saved hours (what customers see), not the unsaved draft.
-  const openingStatus = profile ? getOpeningStatus(profile.weeklyHours, now) : null;
-  const isPristine = Boolean(draft && seededProfile && JSON.stringify(draft) === JSON.stringify(seededProfile));
+  const openingStatus = profile
+    ? getOpeningStatus(profile.weeklyHours, now)
+    : null;
+  const isPristine = Boolean(
+    draft &&
+    seededProfile &&
+    JSON.stringify(draft) === JSON.stringify(seededProfile),
+  );
 
   return (
     <Container className="flex flex-col gap-6 py-6 pb-24 md:pb-6 xl:py-8">
       <MerchantPageHeader
         title="Profil de l'épicerie"
         backHref={null}
-        pill={openingStatus ? { label: openingStatus.isOpen ? "Boutique ouverte" : "Boutique fermée", tone: openingStatus.isOpen ? "success" : "danger" } : null}
+        pill={
+          openingStatus
+            ? {
+                label: openingStatus.isOpen
+                  ? "Boutique ouverte"
+                  : "Boutique fermée",
+                tone: openingStatus.isOpen ? "success" : "danger",
+              }
+            : null
+        }
       />
       <AsyncSection
         isLoading={isLoading || !draft}
@@ -106,6 +163,7 @@ export function MerchantProfileView() {
             draft={draft}
             savedAddress={profile.address}
             savedNeighborhood={profile.neighborhood}
+            pendingAddressChange={profile.pendingAddressChange}
             onChange={patchDraft}
             onChangeCoverPhoto={handleChangeCoverPhoto}
             onAddGalleryPhoto={handleAddGalleryPhoto}

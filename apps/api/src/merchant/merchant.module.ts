@@ -8,6 +8,7 @@ import { MerchantCatalogService } from "./merchant-catalog.service.js";
 import { MerchantDashboardService } from "./merchant-dashboard.service.js";
 import { MerchantOrdersService } from "./merchant-orders.service.js";
 import { MeController, MerchantController } from "./merchant.controller.js";
+import { GeocodingService } from "../admin/geocoding.service.js";
 import { MerchantProfileService } from "./merchant-profile.service.js";
 import { InvitationController, TeamController } from "./team.controller.js";
 import { TeamService } from "./team.service.js";
@@ -17,7 +18,22 @@ import { ShopReadinessService } from "./shop-readiness.js";
 
 @Module({
   imports: [PrismaModule, AuthModule, NotificationsModule, PushModule],
-  controllers: [MeController, MerchantController, TeamController, InvitationController],
-  providers: [MerchantProfileService, MerchantDashboardService, MerchantStockService, MerchantCatalogService, MerchantOrdersService, ShopAccessGuard, TeamService, ShopReadinessService],
+  controllers: [
+    MeController,
+    MerchantController,
+    TeamController,
+    InvitationController,
+  ],
+  providers: [
+    GeocodingService,
+    MerchantProfileService,
+    MerchantDashboardService,
+    MerchantStockService,
+    MerchantCatalogService,
+    MerchantOrdersService,
+    ShopAccessGuard,
+    TeamService,
+    ShopReadinessService,
+  ],
 })
 export class MerchantModule {}

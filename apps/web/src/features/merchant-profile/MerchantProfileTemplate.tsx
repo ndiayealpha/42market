@@ -16,11 +16,15 @@ import {
   type DayWindow,
   type MerchantStoreAddress,
   type MerchantStoreProfile,
+  type PendingAddressChange,
   WEEKDAY_LABELS,
   WEEKDAYS,
   type WeeklyHours,
 } from "@/src/domain/merchant-profile";
-import { MERCHANT_SERVICE_LABELS, type MerchantService } from "@/src/domain/merchant";
+import {
+  MERCHANT_SERVICE_LABELS,
+  type MerchantService,
+} from "@/src/domain/merchant";
 import type { ParisWeekday } from "@/src/lib/paris-time";
 
 export interface MerchantProfileTemplateProps {
@@ -28,6 +32,8 @@ export interface MerchantProfileTemplateProps {
   /** The last saved address — the map geocodes it, not every keystroke of the draft. */
   savedAddress: MerchantStoreAddress;
   savedNeighborhood?: string;
+  /** A move to another postal code waiting for the platform team. */
+  pendingAddressChange?: PendingAddressChange | null;
   onChange: (patch: Partial<MerchantStoreProfile>) => void;
   /** Receives the picked file; the view uploads it. */
   onChangeCoverPhoto: (file: File) => void;
@@ -53,11 +59,14 @@ const FALLBACK_WINDOW: DayWindow = { open: "09:00", close: "19:00" };
 /** Figma-measured surfaces (PIL on frame 218-1912); the shell's `--merchant-*` vars cover the rest. */
 const CARD = "border border-(--merchant-line) bg-surface p-5 sm:p-6";
 const CARD_TITLE = "font-heading text-xl font-semibold text-(--merchant-ink)";
-const FIELD = "h-[46px] border border-catalog-line-strong bg-[#faf2f1] px-[15px] focus-within:ring-2 focus-within:ring-info";
+const FIELD =
+  "h-[46px] border border-catalog-line-strong bg-[#faf2f1] px-[15px] focus-within:ring-2 focus-within:ring-info";
 const FIELD_INPUT = "text-base text-(--merchant-ink)";
 const LABEL = "text-xs font-semibold text-(--merchant-ink)";
-const SOFT_BUTTON = "border border-catalog-line-strong bg-[#faf2f1] font-semibold text-(--merchant-ink) transition-colors hover:bg-catalog-chip disabled:opacity-50";
-const PHOTO_CHIP = "absolute top-2.5 left-2.5 rounded-full bg-[#221412] px-2.5 py-0.5 text-xs font-medium text-white";
+const SOFT_BUTTON =
+  "border border-catalog-line-strong bg-[#faf2f1] font-semibold text-(--merchant-ink) transition-colors hover:bg-catalog-chip disabled:opacity-50";
+const PHOTO_CHIP =
+  "absolute top-2.5 left-2.5 rounded-full bg-[#221412] px-2.5 py-0.5 text-xs font-medium text-white";
 
 function DayRow({
   day,
@@ -81,7 +90,9 @@ function DayRow({
   return (
     // Phones: day + switch on one line, the two times below; from `sm` one row like the Figma.
     <li className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-b border-catalog-line py-2.5 last:border-b-0 sm:flex">
-      <span className="text-sm font-semibold text-(--merchant-ink) sm:w-24 sm:shrink-0">{label}</span>
+      <span className="text-sm font-semibold text-(--merchant-ink) sm:w-24 sm:shrink-0">
+        {label}
+      </span>
       <span className="col-span-2 row-start-2 flex items-center gap-2 sm:col-span-1 sm:row-start-auto sm:ml-auto sm:gap-3">
         <Input
           variant="plain"
@@ -89,7 +100,9 @@ function DayRow({
           aria-label={`${label} — ouverture`}
           value={shown.open}
           disabled={!isOpen}
-          onChange={(event) => onChangeWindow({ open: event.target.value, close: shown.close })}
+          onChange={(event) =>
+            onChangeWindow({ open: event.target.value, close: shown.close })
+          }
           className={timeClass}
           inputClassName={timeInputClass}
         />
@@ -100,12 +113,20 @@ function DayRow({
           aria-label={`${label} — fermeture`}
           value={shown.close}
           disabled={!isOpen}
-          onChange={(event) => onChangeWindow({ open: shown.open, close: event.target.value })}
+          onChange={(event) =>
+            onChangeWindow({ open: shown.open, close: event.target.value })
+          }
           className={timeClass}
           inputClassName={timeInputClass}
         />
       </span>
-      <Switch tone="success" checked={isOpen} onChange={onToggle} aria-label={`Ouvert le ${label.toLowerCase()}`} className="col-start-2 row-start-1 sm:ml-[88px]" />
+      <Switch
+        tone="success"
+        checked={isOpen}
+        onChange={onToggle}
+        aria-label={`Ouvert le ${label.toLowerCase()}`}
+        className="col-start-2 row-start-1 sm:ml-[88px]"
+      />
     </li>
   );
 }
@@ -115,6 +136,7 @@ export function MerchantProfileTemplate({
   draft,
   savedAddress,
   savedNeighborhood,
+  pendingAddressChange = null,
   onChange,
   onChangeCoverPhoto,
   onAddGalleryPhoto,
@@ -133,7 +155,9 @@ export function MerchantProfileTemplate({
   const canAddPhoto = draft.galleryPhotos.length < GALLERY_MAX && !isUploading;
 
   function rememberedFor(day: ParisWeekday): DayWindow {
-    const firstOpen = WEEKDAYS.map((weekday) => draft.weeklyHours[weekday]).find(Boolean);
+    const firstOpen = WEEKDAYS.map(
+      (weekday) => draft.weeklyHours[weekday],
+    ).find(Boolean);
     return rememberedWindows[day] ?? firstOpen ?? FALLBACK_WINDOW;
   }
 
@@ -146,11 +170,14 @@ export function MerchantProfileTemplate({
 
   function toggleDay(day: ParisWeekday, open: boolean) {
     const current = draft.weeklyHours[day];
-    if (!open && current) setRememberedWindows((memory) => ({ ...memory, [day]: current }));
+    if (!open && current)
+      setRememberedWindows((memory) => ({ ...memory, [day]: current }));
     setDay(day, open ? rememberedFor(day) : undefined);
   }
 
-  const saveLabel = isSaving ? "Enregistrement…" : "Enregistrer les modifications";
+  const saveLabel = isSaving
+    ? "Enregistrement…"
+    : "Enregistrer les modifications";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_304px] lg:items-start">
@@ -162,9 +189,15 @@ export function MerchantProfileTemplate({
               <h2 id="profile-photos" className={CARD_TITLE}>
                 Photos de la boutique
               </h2>
-              <p className="text-xs text-catalog-text-secondary">Visibles sur votre fiche client 42 markets</p>
+              <p className="text-xs text-catalog-text-secondary">
+                Visibles sur votre fiche client 42 markets
+              </p>
             </div>
-            <PhotoPickButton onPick={onAddGalleryPhoto} disabled={!canAddPhoto} className={`${SOFT_BUTTON} inline-flex h-[34px] items-center gap-2 px-[15px] text-xs`}>
+            <PhotoPickButton
+              onPick={onAddGalleryPhoto}
+              disabled={!canAddPhoto}
+              className={`${SOFT_BUTTON} inline-flex h-[34px] items-center gap-2 px-[15px] text-xs`}
+            >
               <Icon name="upload" size={14} decorative />
               {isUploading ? "Envoi…" : "Ajouter une photo"}
             </PhotoPickButton>
@@ -173,7 +206,12 @@ export function MerchantProfileTemplate({
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="relative">
               {draft.coverPhoto.src ? (
-                <ProductImage src={draft.coverPhoto.src} alt={draft.coverPhoto.alt} aspectRatio="283/178" sizes="(min-width: 640px) 283px, 100vw" />
+                <ProductImage
+                  src={draft.coverPhoto.src}
+                  alt={draft.coverPhoto.alt}
+                  aspectRatio="283/178"
+                  sizes="(min-width: 640px) 283px, 100vw"
+                />
               ) : (
                 <div className="flex aspect-[283/178] items-center justify-center border border-dashed border-catalog-line-strong bg-[#faf2f1] text-xs text-catalog-text-secondary">
                   Aucune photo de couverture
@@ -192,7 +230,12 @@ export function MerchantProfileTemplate({
 
             {draft.galleryPhotos.map((photo, index) => (
               <div key={`${photo.src}-${index}`} className="relative">
-                <ProductImage src={photo.src} alt={photo.alt} aspectRatio="283/178" sizes="(min-width: 640px) 283px, 100vw" />
+                <ProductImage
+                  src={photo.src}
+                  alt={photo.alt}
+                  aspectRatio="283/178"
+                  sizes="(min-width: 640px) 283px, 100vw"
+                />
                 <span className={PHOTO_CHIP}>Photo {index + 1}</span>
                 <button
                   type="button"
@@ -218,7 +261,9 @@ export function MerchantProfileTemplate({
               <FormField
                 label="Nom de la boutique"
                 value={draft.storeName}
-                onChange={(event) => onChange({ storeName: event.target.value })}
+                onChange={(event) =>
+                  onChange({ storeName: event.target.value })
+                }
                 variant="plain"
                 className={FIELD}
                 inputClassName={FIELD_INPUT}
@@ -238,11 +283,28 @@ export function MerchantProfileTemplate({
                 autoComplete="tel"
               />
             </div>
+            {pendingAddressChange && (
+              <p
+                role="status"
+                className="border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              >
+                <span className="font-semibold">
+                  Changement d&apos;adresse en attente de validation :
+                </span>{" "}
+                {formatFullAddress(pendingAddressChange)}. L&apos;adresse
+                actuelle reste affichée aux clients jusqu&apos;à la validation
+                par l&apos;équipe 42 markets.
+              </p>
+            )}
             <FormField
               label="Adresse"
               value={draft.address.street}
               placeholder="18 Rue Gambetta"
-              onChange={(event) => onChange({ address: { ...draft.address, street: event.target.value } })}
+              onChange={(event) =>
+                onChange({
+                  address: { ...draft.address, street: event.target.value },
+                })
+              }
               variant="plain"
               className={FIELD}
               inputClassName={FIELD_INPUT}
@@ -255,7 +317,14 @@ export function MerchantProfileTemplate({
                 inputMode="numeric"
                 maxLength={5}
                 value={draft.address.postalCode}
-                onChange={(event) => onChange({ address: { ...draft.address, postalCode: event.target.value } })}
+                onChange={(event) =>
+                  onChange({
+                    address: {
+                      ...draft.address,
+                      postalCode: event.target.value,
+                    },
+                  })
+                }
                 variant="plain"
                 className={FIELD}
                 inputClassName={FIELD_INPUT}
@@ -265,7 +334,11 @@ export function MerchantProfileTemplate({
               <FormField
                 label="Ville"
                 value={draft.address.city}
-                onChange={(event) => onChange({ address: { ...draft.address, city: event.target.value } })}
+                onChange={(event) =>
+                  onChange({
+                    address: { ...draft.address, city: event.target.value },
+                  })
+                }
                 variant="plain"
                 className={FIELD}
                 inputClassName={FIELD_INPUT}
@@ -297,12 +370,19 @@ export function MerchantProfileTemplate({
         </section>
 
         {/* Opening hours */}
-        <section id="horaires" aria-labelledby="profile-hours" className={`${CARD} scroll-mt-24`}>
+        <section
+          id="horaires"
+          aria-labelledby="profile-hours"
+          className={`${CARD} scroll-mt-24`}
+        >
           <div className="flex flex-col gap-0.5">
             <h2 id="profile-hours" className={CARD_TITLE}>
               Horaires d&apos;ouverture
             </h2>
-            <p className="text-xs text-catalog-text-secondary">Modifiez librement vos heures d&apos;ouverture et de fermeture pour chaque jour</p>
+            <p className="text-xs text-catalog-text-secondary">
+              Modifiez librement vos heures d&apos;ouverture et de fermeture
+              pour chaque jour
+            </p>
           </div>
           <ul className="mt-4 flex flex-col">
             {WEEKDAYS.map((day) => (
@@ -326,19 +406,34 @@ export function MerchantProfileTemplate({
 
       <aside className="flex min-w-0 flex-col gap-6">
         {/* Location */}
-        <section aria-labelledby="profile-location" className={`${CARD} sm:px-[21px]`}>
+        <section
+          aria-labelledby="profile-location"
+          className={`${CARD} sm:px-[21px]`}
+        >
           <h2 id="profile-location" className={CARD_TITLE}>
             Localisation
           </h2>
           <div className="mt-4 aspect-[262/178] overflow-hidden bg-catalog-chip">
             {savedFullAddress ? (
-              <iframe src={map.embedUrl} title="Localisation de l'épicerie" className="h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+              <iframe
+                src={map.embedUrl}
+                title="Localisation de l'épicerie"
+                className="h-full w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
             ) : (
-              <div className="flex h-full items-center justify-center p-4 text-center text-xs text-catalog-text-secondary">Renseignez votre adresse pour afficher la carte.</div>
+              <div className="flex h-full items-center justify-center p-4 text-center text-xs text-catalog-text-secondary">
+                Renseignez votre adresse pour afficher la carte.
+              </div>
             )}
           </div>
-          <p className="mt-4 text-sm font-semibold text-(--merchant-ink)">{[savedAddress.city, savedNeighborhood].filter(Boolean).join(" · ")}</p>
-          <p className="mt-0.5 text-xs text-catalog-text-secondary">{savedFullAddress || "Adresse non renseignée"}</p>
+          <p className="mt-4 text-sm font-semibold text-(--merchant-ink)">
+            {[savedAddress.city, savedNeighborhood].filter(Boolean).join(" · ")}
+          </p>
+          <p className="mt-0.5 text-xs text-catalog-text-secondary">
+            {savedFullAddress || "Adresse non renseignée"}
+          </p>
           {savedFullAddress && (
             <a
               href={map.directionsUrl}
@@ -369,15 +464,30 @@ export function MerchantProfileTemplate({
             <h2 id="profile-services" className={CARD_TITLE}>
               Services en boutique
             </h2>
-            <p className="text-xs text-catalog-text-secondary">Affichés sur votre fiche dans la liste des épiceries.</p>
+            <p className="text-xs text-catalog-text-secondary">
+              Affichés sur votre fiche dans la liste des épiceries.
+            </p>
           </div>
           <fieldset className="mt-4 flex flex-col gap-2.5">
             <legend className="sr-only">Services proposés au comptoir</legend>
-            {(Object.entries(MERCHANT_SERVICE_LABELS) as Array<[MerchantService, string]>).map(([value, label]) => (
-              <label key={value} className="flex items-center gap-2 text-sm text-(--merchant-ink)">
+            {(
+              Object.entries(MERCHANT_SERVICE_LABELS) as Array<
+                [MerchantService, string]
+              >
+            ).map(([value, label]) => (
+              <label
+                key={value}
+                className="flex items-center gap-2 text-sm text-(--merchant-ink)"
+              >
                 <Checkbox
                   checked={draft.services.includes(value)}
-                  onChange={() => onChange({ services: draft.services.includes(value) ? draft.services.filter((service) => service !== value) : [...draft.services, value] })}
+                  onChange={() =>
+                    onChange({
+                      services: draft.services.includes(value)
+                        ? draft.services.filter((service) => service !== value)
+                        : [...draft.services, value],
+                    })
+                  }
                 />
                 {label}
               </label>

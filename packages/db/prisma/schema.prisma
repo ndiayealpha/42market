@@ -177,6 +177,8 @@ model User {
   orders                  Order[]
   orderEvents             OrderEvent[]
   reviewedApplications    MerchantApplication[]    @relation("ApplicationReviewer")
+  requestedAddressChanges ShopAddressChangeRequest[] @relation("AddressChangeRequester")
+  reviewedAddressChanges  ShopAddressChangeRequest[] @relation("AddressChangeReviewer")
   sentInvitations         ShopInvitation[]         @relation("InvitationSender")
   favorites               Favorite[]
   notifications           Notification[]
@@ -492,6 +494,7 @@ model Shop {
   reviews                Review[]
   contactRequests        ContactRequest[]
   application            MerchantApplication?
+  addressChangeRequests  ShopAddressChangeRequest[]
 
   @@index([status])
   @@map("shops")
@@ -547,6 +550,42 @@ model MerchantApplication {
 
   @@index([status, createdAt])
   @@map("merchant_applications")
+}
+
+/// A shop's move to another postal code, waiting for the platform team: the
+/// shop keeps its current address (and map position) until it is approved.
+/// Same-postal-code edits apply at once (re-geocoded) and never land here.
+/// At most one PENDING request per shop (partial unique index in the migration).
+model ShopAddressChangeRequest {
+  id              String                  @id
+  shopId          String                  @map("shop_id")
+  shop            Shop                    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  street          String?
+  postalCode      String                  @map("postal_code")
+  city            String
+  status          ShopAddressChangeStatus @default(PENDING)
+  requestedById   String?                 @map("requested_by_id")
+  requestedBy     User?                   @relation("AddressChangeRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  reviewedById    String?                 @map("reviewed_by_id")
+  reviewedBy      User?                   @relation("AddressChangeReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  /// Shown to the merchant when the team turns the change down.
+  rejectionReason String?                 @map("rejection_reason")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  reviewedAt      DateTime?               @map("reviewed_at")
+
+  @@index([status, createdAt])
+  @@index([shopId, status])
+  @@map("shop_address_change_requests")
+}
+
+/// CANCELLED: replaced by a newer request from the shop before review.
+enum ShopAddressChangeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+
+  @@map("shop_address_change_status")
 }
 
 enum MerchantApplicationStatus {

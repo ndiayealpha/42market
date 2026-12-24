@@ -57,6 +57,35 @@ export const rejectApplicationSchema = z.object({
 });
 export type RejectApplicationRequest = z.infer<typeof rejectApplicationSchema>;
 
+// ── Shop address changes (move to another postal code) ──────────────────────
+
+export const shopAddressChangeStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"]);
+export type ShopAddressChangeStatusDto = z.infer<typeof shopAddressChangeStatusSchema>;
+
+const shopAddressSchema = z.object({ street: z.string().nullable(), postalCode: z.string().nullable(), city: z.string() });
+
+export const adminAddressChangeSchema = z.object({
+  id: z.string(),
+  status: shopAddressChangeStatusSchema,
+  createdAtIso: isoTimestampSchema,
+  reviewedAtIso: isoTimestampSchema.nullable(),
+  rejectionReason: z.string().nullable(),
+  /** Who asked (the merchant's name), null if their account was deleted. */
+  requestedByName: z.string().nullable(),
+  shop: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
+  /** The address customers see today. */
+  currentAddress: shopAddressSchema,
+  requestedAddress: shopAddressSchema.extend({ postalCode: z.string() }),
+});
+export type AdminAddressChangeDto = z.infer<typeof adminAddressChangeSchema>;
+
+/** Approving moves the shop on the map: geocoded from the new address unless the team gives coordinates (same rule as an application). */
+export const approveAddressChangeSchema = approveApplicationSchema;
+export type ApproveAddressChangeRequest = ApproveApplicationRequest;
+
+export const rejectAddressChangeSchema = rejectApplicationSchema;
+export type RejectAddressChangeRequest = RejectApplicationRequest;
+
 // ── Contact messages ─────────────────────────────────────────────────────────
 
 export const contactRequestStatusSchema = z.enum(["NEW", "HANDLED"]);
@@ -79,6 +108,7 @@ export type UpdateContactRequestRequest = z.infer<typeof updateContactRequestSch
 
 export const adminSummarySchema = z.object({
   pendingApplications: z.number().int(),
+  pendingAddressChanges: z.number().int(),
   newContactRequests: z.number().int(),
   /** Orders of the last 7 days that went wrong (payment failed, refused, expired, items missing). */
   orderIncidents: z.number().int(),

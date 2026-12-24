@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** Default search radius around the visitor's place. */
 export const DEFAULT_SEARCH_RADIUS_KM = 5;
-export const SEARCH_RADIUS_OPTIONS_KM = [2, 5, 10] as const;
+export const SEARCH_RADIUS_OPTIONS_KM = [2, 5, 10, 20] as const;
 
 /** Metropolitan France + Corsica — a place outside is refused rather than misplaced. */
 export const latitudeSchema = z.number().min(41).max(51.5);

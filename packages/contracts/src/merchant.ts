@@ -48,8 +48,26 @@ export const merchantProfileDtoSchema = z.object({
   galleryPhotoUrls: z.array(z.string()),
   /** In-store services shown on the listing cards ("Relais Colis"…). */
   services: z.array(merchantServiceSchema),
+  /** A move to another postal code waiting for the platform team — `address` stays the current one until it is approved. */
+  pendingAddressChange: z
+    .object({ street: z.string().nullable(), postalCode: z.string(), city: z.string(), requestedAtIso: z.string() })
+    .nullable(),
 });
 export type MerchantProfileDto = z.infer<typeof merchantProfileDtoSchema>;
+
+/**
+ * What a profile save did with the address:
+ * - `unchanged`: same address as before (nothing to do);
+ * - `located`: same postal code, applied and placed on the map again;
+ * - `not-located`: same postal code, applied, but the address couldn't be placed — the map keeps the former position;
+ * - `pending-review`: another postal code — sent to the platform team, the current address stays until approved;
+ * - `saved`: a shop not approved yet — saved as is, placed on the map when the team approves it.
+ */
+export const addressUpdateOutcomeSchema = z.enum(["unchanged", "located", "not-located", "pending-review", "saved"]);
+export type AddressUpdateOutcome = z.infer<typeof addressUpdateOutcomeSchema>;
+
+export const updateMerchantProfileResponseSchema = merchantProfileDtoSchema.extend({ addressUpdate: addressUpdateOutcomeSchema });
+export type UpdateMerchantProfileResponse = z.infer<typeof updateMerchantProfileResponseSchema>;
 
 /** Extra photos a listing can have besides its main one (8 photos in all). */
 export const PRODUCT_GALLERY_MAX = 7;
