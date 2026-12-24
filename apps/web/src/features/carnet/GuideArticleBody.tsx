@@ -22,7 +22,8 @@ const TORREFACTION_STEPS = [
 
 export interface GuideArticleBodyProps {
   linkedProducts: ArticleLinkedProduct[];
-  storeOptions: { slug: string; name: string; distanceMeters: number; pickupMinutes: number }[];
+  /** Shops within the visitor's radius, `distanceMeters` from their chosen place; `pickupTime` = "15–20 min" (platform rules). */
+  storeOptions: { slug: string; name: string; distanceMeters: number; pickupTime: string }[];
 }
 
 export function GuideArticleBody({ linkedProducts, storeOptions }: GuideArticleBodyProps) {
@@ -66,7 +67,7 @@ export function GuideArticleBody({ linkedProducts, storeOptions }: GuideArticleB
 
       {storeOptions.length > 0 && (
         <section className="flex flex-col gap-4">
-          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">Où dénicher ces épices à Saint-Étienne aujourd&apos;hui ?</h2>
+          <h2 className="font-heading text-lg font-extrabold text-foreground-strong">Où dénicher ces épices près de chez vous aujourd&apos;hui ?</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {storeOptions.map((store) => (
               <Link key={store.slug} href={routes.main.epicerieDetail(store.slug)} className="flex flex-col gap-1 rounded-xl bg-surface-subtle p-3">
@@ -75,7 +76,7 @@ export function GuideArticleBody({ linkedProducts, storeOptions }: GuideArticleB
                   <Icon name="location" size={12} /> {formatDistance(store.distanceMeters)}
                 </p>
                 <p className="flex items-center gap-1 text-xs text-success">
-                  <Icon name="zap" size={12} /> Retrait {store.pickupMinutes} min
+                  <Icon name="zap" size={12} /> Retrait {store.pickupTime}
                 </p>
               </Link>
             ))}

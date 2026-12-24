@@ -81,6 +81,7 @@ export function toRecipe(dto: RecipeDto): Recipe {
               storeSlug: ingredient.product.shopSlug,
               storeName: ingredient.product.shopName,
               isAvailable: ingredient.product.isAvailable,
+              stockQuantity: ingredient.product.stockQuantity,
             }
           : null,
       })),

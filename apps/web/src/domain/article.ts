@@ -23,6 +23,8 @@ export interface ArticleLinkedProduct {
   image: Media;
   storeSlug: string;
   storeName: string;
+  /** Units the shop has (apps/api's `stockQuantity`), so the cabas never goes above it. */
+  stockQuantity?: number;
 }
 
 export interface Article {

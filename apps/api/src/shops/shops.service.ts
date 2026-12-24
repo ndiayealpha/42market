@@ -326,7 +326,8 @@ export class ShopsService {
       // Derived from the shop's real promotions — the `promo_*` columns were
       // free text no merchant screen edits, so they are no longer published.
       promo: runningPromos > 0 ? { label: `${runningPromos} produit${runningPromos > 1 ? "s" : ""} en promo`, icon: null, tone: "danger" } : null,
-      acceptsOrders: shop.ordersPausedAt === null,
+      // No opening day at all = no pickup slot can ever be offered: not orderable, like a paused shop.
+      acceptsOrders: shop.ordersPausedAt === null && hours.success && Object.values(hours.data).some(Boolean),
       services: toShopServices(shop.services),
       origins,
     };

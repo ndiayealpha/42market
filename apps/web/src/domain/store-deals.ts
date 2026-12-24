@@ -2,9 +2,8 @@ import { computeDiscountPercent } from "@/src/domain/catalog";
 import type { LoyaltyTier } from "@/src/domain/profile";
 import type { PromoProduct } from "@/src/domain/promotions";
 
-/** The mono-store Click & Collect pickup config (D1's meta chips) — one source, not hardcoded in the component. */
+/** The mono-store Click & Collect pickup config (D1's meta chips). The delay itself comes from the platform rules (`usePickupTime`), never typed here. */
 export const EXPRESS_PICKUP_CONFIG = {
-  etaRangeLabel: "15-30 min",
   freeFeeLabel: "0 € de frais de retrait",
 };
 
@@ -41,6 +40,21 @@ export interface StoreDealsSummary {
   products: DealProduct[];
 }
 
+/**
+ * "N boutiques en promotion": a shop counts once at least one of its promos
+ * can actually be bought (in stock) — the same rule as the API's
+ * `promoCount` behind the home and /main/epiceries counters, so the three
+ * pages agree. An out-of-stock promo still shows on its card ("Rupture").
+ */
+export function countStoresWithPurchasablePromos(stores: Pick<StoreDealsSummary, "products">[]): number {
+  return stores.filter(hasPurchasablePromo).length;
+}
+
+/** Same rule, per shop: the /main/bons-plans page only lists the shops it counts (one whose every promo is out of stock is left out). An out-of-stock promo still shows among a listed shop's other promos. */
+export function hasPurchasablePromo(store: Pick<StoreDealsSummary, "products">): boolean {
+  return store.products.some((product) => !product.isOutOfStock);
+}
+
 /** "42 promos" / "1 promo" — fr-FR treats 0 as plural, same convention as the rest of the app. */
 export function formatPromoCountLabel(count: number): string {
   return count === 1 ? "1 promo" : `${count} promos`;
@@ -69,10 +83,10 @@ export function parseMinDiscountPercent(value: string | string[] | undefined): n
 
 export function filterDealsByMinDiscount(stores: StoreDealsSummary[], minDiscountPercent: number): StoreDealsSummary[] {
   return stores
-    .map((store) => ({
-      ...store,
-      products: store.products.filter((product) => computeDiscountPercent(product.price, product.compareAtPrice ?? 0) >= minDiscountPercent),
-    }))
+    .map((store) => {
+      const products = store.products.filter((product) => computeDiscountPercent(product.price, product.compareAtPrice ?? 0) >= minDiscountPercent);
+      return { ...store, products, promoCount: products.length };
+    })
     .filter((store) => store.products.length > 0);
 }
 

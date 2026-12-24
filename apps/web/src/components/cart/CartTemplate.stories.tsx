@@ -55,7 +55,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     storeName: "LoirIvoire",
-    store: { slug: "loirivoire", pickupMinutes: 15, address: { street: "32 rue des docteurs Charcot", city: "Saint-Étienne" } },
+    store: { slug: "loirivoire", pickupTime: "15–20 min", address: { street: "32 rue des docteurs Charcot", city: "Saint-Étienne" } },
     lines: LINES,
   },
 };

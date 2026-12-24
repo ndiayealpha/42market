@@ -1,6 +1,5 @@
 import type { FlashSale, PromoCategorySectionData, PromoProduct, PromoScopeOption, StorePromoSummary } from "@/src/domain/promotions";
 import type { StoreDetail } from "@/src/domain/store-detail";
-import type { TrustItemConfig } from "@/src/components/organisms/Footer/Footer.types";
 
 /** Same "one generous identical daily schedule, not a fabricated weekly rhythm" rule as `buildStaticStoreDetail` (store-detail.ts). */
 const GENERIC_OPENING_HOURS: StoreDetail["openingHours"] = {
@@ -235,24 +234,3 @@ export const STORE_PROMOS: StorePromoSummary[] = [
 ];
 
 export const STORES_OPEN_FOR_EXPRESS_PICKUP_COUNT = 5;
-
-/** Page B's cards-variant reassurance band — different copy from the footer's `TRUST_ITEMS` (not a duplicate: these are catalog-specific, the footer's are global). */
-export const CATALOG_REASSURANCE_CARDS: TrustItemConfig[] = [
-  {
-    icon: "basket",
-    title: "Garantie Prix Direct Marché",
-    description:
-      "Prix rigoureusement identiques ou inférieurs aux étals physiques des commerçants du 42. Aucune marge cachée appliquée aux promotions.",
-  },
-  {
-    icon: "zap",
-    title: "Retrait Express 15 à 30 min",
-    description: "Commandez votre panier remisé en ligne et récupérez-le au comptoir sans frais ni attente de préparation.",
-  },
-  {
-    icon: "leaf",
-    title: "Démarche Anti-Gaspillage",
-    description:
-      "En profitant des dates courtes et surstocks, vous soutenez directement les trésoreries de vos épiceries de quartier indépendantes.",
-  },
-];

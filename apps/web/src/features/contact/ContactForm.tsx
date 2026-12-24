@@ -64,7 +64,7 @@ export function ContactForm({ storeOptions, initialMotif, initialStoreSlug }: Co
         <Icon name="check-circle" size={32} className="text-success" decorative />
         <p className="text-lg font-bold text-foreground-strong">Message envoyé !</p>
         <p className="max-w-sm text-sm text-ink-muted">
-          Merci {fullName || ""}, votre message a bien été transmis. Notre équipe vous recontacte sous 24h.
+          Merci {fullName || ""}, votre message a bien été transmis. Notre équipe vous répondra par e-mail.
         </p>
       </div>
     );

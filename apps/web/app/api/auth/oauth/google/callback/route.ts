@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { authProvider } from "@/src/features/auth/api/auth-provider";
 import { GOOGLE_OAUTH_COOKIE, GOOGLE_OAUTH_COOKIE_PATH, readGoogleOAuthState } from "@/src/features/auth/api/google-oauth-state";
 import { createSession, getSecret } from "@/src/features/auth/api/session";
-import { routes } from "@/src/lib/routing/routes";
+import { resolveCallbackUrl, routes } from "@/src/lib/routing/routes";
 
 const loginWithError = (code: string) => `${routes.auth.login}?erreur=${encodeURIComponent(code)}`;
 
@@ -32,5 +32,6 @@ export async function GET(request: NextRequest) {
   if ("error" in result) redirect(loginWithError(result.error));
 
   await createSession(result.user);
-  redirect(pending.callbackUrl);
+  // Validated when the flow started (signed cookie) — checked again here as defence in depth.
+  redirect(resolveCallbackUrl(pending.callbackUrl));
 }

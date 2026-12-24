@@ -26,6 +26,7 @@ function toNewArrival(dto: ProductDto): NewArrivalProduct {
     detail: dto.description || dto.aisleLabel,
     badge: dto.isLowStock ? { label: `Stock limité · ${dto.stockQuantity}`, tone: "danger" } : undefined,
     status: dto.isOutOfStock ? { label: "Épuisé", tone: "danger" } : { label: "En stock", tone: "success" },
+    stockQuantity: dto.stockQuantity,
     categorySlug: dto.aisleSlug,
   };
 }

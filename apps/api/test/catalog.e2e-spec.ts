@@ -139,6 +139,18 @@ describe("Catalog filters (e2e)", () => {
     expect(slugsOf(await list(`origins=${encodeURIComponent("Côte d'Ivoire")}`))).toEqual(["attieke", "gombo"]);
   });
 
+  it("filters on the price a customer pays: the regular one once a promotion is over", async () => {
+    const attieke = await prisma.client.product.findFirstOrThrow({ where: { shop: { slug: FILTER_SHOP }, slug: "attieke" } });
+    // A promotion that ended yesterday: 2 € is still stored, 5,50 € applies again.
+    await prisma.client.product.update({ where: { id: attieke.id }, data: { price: 2, compareAtPrice: 5.5, promoEndsAt: new Date(Date.now() - 24 * 3_600_000) } });
+    try {
+      expect([...slugsOf(await list("minPrice=3&maxPrice=6"))].sort()).toEqual(["attieke", "gombo", "vieux"]);
+      expect(slugsOf(await list("maxPrice=4"))).toEqual(["bissap"]);
+    } finally {
+      await prisma.client.product.update({ where: { id: attieke.id }, data: { price: attieke.price, compareAtPrice: attieke.compareAtPrice, promoEndsAt: attieke.promoEndsAt } });
+    }
+  });
+
   it("searches within the shop, lists recent products and products already sold", async () => {
     expect(slugsOf(await list("q=BISSAP"))).toEqual(["bissap"]);
     expect(slugsOf(await list("filter=new"))).toEqual(["attieke", "bissap", "gombo"]);

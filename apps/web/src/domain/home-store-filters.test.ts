@@ -42,7 +42,6 @@ describe("filterHomeStores", () => {
   it("matches any checked origin and every checked service", () => {
     expect(ids(filterHomeStores(stores, { ...DEFAULT_HOME_STORE_FILTERS, origins: ["Ghana", "Congo"] }))).toEqual(["a", "c"]);
     expect(ids(filterHomeStores(stores, { ...DEFAULT_HOME_STORE_FILTERS, services: ["point-relais-colis", "transfert-argent"] }))).toEqual(["b"]);
-    expect(ids(filterHomeStores(stores, { ...DEFAULT_HOME_STORE_FILTERS, services: ["click-collect"] }))).toEqual(["a", "b"]);
   });
 });
 

@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 
 import type { BadgeTone, Store } from "@/src/domain/store";
-import { isPlaceholderText } from "@/src/domain/store";
+import { getStatusToneClass, getStorePickupLine, isPlaceholderText, NO_OPENING_HOURS_LABEL } from "@/src/domain/store";
 import { MaskIcon } from "@/src/features/home/MaskIcon";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { formatDistance, formatRating } from "@/src/lib/format";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 
 const ICONS = "/figma/home";
 
@@ -35,11 +36,11 @@ export interface StoreListingCardProps {
  * pickup delay and the shop's own promo (only when it runs one).
  */
 export function StoreListingCard({ store, isFavorite, eager = false }: StoreListingCardProps) {
+  const pickupTime = usePickupTime();
   const [imageFailed, setImageFailed] = useState(false);
   const toggleFavorite = useToggleFavorite("store");
   const pill = store.promo ? PROMO_PILL[store.promo.tone] : null;
   const description = isPlaceholderText(store.description) ? "" : store.description;
-  const isOpen = store.status.kind === "open";
 
   return (
     <article className="group relative flex h-full flex-col border border-mk-line/70 bg-white p-4 transition-colors hover:border-mk-line">
@@ -93,8 +94,8 @@ export function StoreListingCard({ store, isFavorite, eager = false }: StoreList
             <MaskIcon src={`${ICONS}/header-location.svg`} size={13} className="shrink-0" />
             <span>{formatDistance(store.distanceMeters)}</span>
             <span aria-hidden>•</span>
-            <span className={`font-semibold ${isOpen ? "text-mk-forest" : "text-mk-red"}`}>
-              {store.status.kind === "open" ? "Ouvert" : store.status.opensAt ? `Fermé · ouvre à ${store.status.opensAt}` : "Fermé"}
+            <span className={`font-semibold ${getStatusToneClass(store.status)}`}>
+              {store.status.kind === "open" ? "Ouvert" : store.status.noHours ? NO_OPENING_HOURS_LABEL : store.status.opensAt ? `Fermé · ouvre à ${store.status.opensAt}` : "Fermé"}
             </span>
           </p>
 
@@ -105,7 +106,7 @@ export function StoreListingCard({ store, isFavorite, eager = false }: StoreList
       <div className="mt-4 flex min-h-[38px] items-center justify-between gap-2 border-t border-mk-line/60 pt-3">
         <span className="flex shrink-0 items-center gap-1.5 text-[11px] leading-4 text-mk-ink">
           <MaskIcon src={`${ICONS}/header-basket.svg`} size={13} className="text-mk-brown" />
-          {store.acceptsOrders === false ? "Commandes en pause" : `Retrait ${store.pickupMinutes} min`}
+          {getStorePickupLine(store, pickupTime)}
         </span>
         {store.promo && pill && (
           <span className={`flex h-[22px] min-w-0 items-center gap-1.5 px-2.5 ${pill.className}`}>

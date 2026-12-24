@@ -70,7 +70,7 @@ export function PortraitArticleBody({ store, linkedProducts, now }: PortraitArti
         {store && (
           <div className="rounded-2xl bg-surface p-4 shadow-card">
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-success">
-              <Icon name="check-circle" size={14} /> Partenaire certifié 42 Markets
+              <Icon name="check-circle" size={14} /> Épicerie partenaire 42 Markets
             </p>
             <p className="mt-1 font-heading text-lg font-extrabold text-foreground-strong">{store.name}</p>
             {store.rating.reviewCount > 0 && (

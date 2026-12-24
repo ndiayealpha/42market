@@ -1,6 +1,7 @@
 import type { FavoriteIdsResponse } from "@42markets/contracts";
 
 import type { FavoriteKind } from "@/src/domain/favorites";
+import { assertOk } from "@/src/lib/backend/request-error";
 
 export interface FavoritesRepository {
   getFavoriteIds(kind?: FavoriteKind): Promise<Set<string>>;
@@ -16,9 +17,11 @@ export const favoritesRepository: FavoritesRepository = {
     return new Set(json.data.itemIds);
   },
 
+  /** Throws a `RequestError` on failure (401 for a visitor who isn't signed in) so the optimistic heart rolls back. */
   async setFavorite(itemId, isFavorite, kind = "product") {
-    await fetch(`/api/favorites/${encodeURIComponent(kind)}/${encodeURIComponent(itemId)}`, {
+    const response = await fetch(`/api/favorites/${encodeURIComponent(kind)}/${encodeURIComponent(itemId)}`, {
       method: isFavorite ? "PUT" : "DELETE",
     });
+    assertOk(response);
   },
 };

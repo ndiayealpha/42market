@@ -42,8 +42,8 @@ const BACK_IN_STOCK: Notification = {
 };
 
 describe("getNotificationBadge", () => {
-  it("returns the fraîcheur badge for new-arrival", () => {
-    expect(getNotificationBadge(NEW_ARRIVAL, NOW)).toEqual({ text: "Fraîcheur garantie", tone: "success" });
+  it("shows no badge for new-arrival (no freshness promise the data can back)", () => {
+    expect(getNotificationBadge(NEW_ARRIVAL, NOW)).toBeNull();
   });
 
   it("formats the flash-sale deadline via formatFlashDeadline (Europe/Paris, UTC+1 in November)", () => {

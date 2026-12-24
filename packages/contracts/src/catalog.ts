@@ -81,6 +81,27 @@ export const productsPageSchema = z.object({
 export type ProductsPageDto = z.infer<typeof productsPageSchema>;
 
 /** Cross-shop product search / listings (`GET /products`). */
+/** Most shops one `GET /products?shops=` may name — the web sends the nearest ones first. */
+export const MAX_SHOPS_PER_PRODUCT_QUERY = 50;
+/** Most shops `GET /promotions/figures?shops=` may name. */
+export const MAX_SHOPS_PER_FIGURES_QUERY = 200;
+
+/** Comma-separated shop slugs → a list; over `max` is a validation error (400), never a silent cut. */
+function shopSlugList(max: number) {
+  return z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value) return undefined;
+      const slugs = value.split(",").filter(Boolean);
+      if (slugs.length > max) {
+        ctx.addIssue({ code: "custom", message: `${max} épiceries au plus par requête.` });
+        return z.NEVER;
+      }
+      return slugs;
+    });
+}
+
 export const productSearchQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),
   /** Comma-separated product ids (e.g. a user's favorites) — max 100. */
@@ -90,11 +111,48 @@ export const productSearchQuerySchema = z.object({
     .transform((value) => (value ? value.split(",").filter(Boolean).slice(0, 100) : undefined)),
   /** "promo" → running promotions, "new" → listed within the last 14 days, "best" → sold at least once (most sold first). */
   filter: z.enum(["promo", "new", "best"]).optional(),
-  /** Comma-separated shop slugs (e.g. the shops around the visitor) — max 50; omitted = every listed shop. */
-  shops: z
-    .string()
-    .optional()
-    .transform((value) => (value ? value.split(",").filter(Boolean).slice(0, 50) : undefined)),
+  /**
+   * Comma-separated shop slugs (e.g. the shops around the visitor); omitted =
+   * every listed shop. More than `MAX_SHOPS_PER_PRODUCT_QUERY` is refused
+   * (400) rather than silently cut: callers send the nearest ones.
+   */
+  shops: shopSlugList(MAX_SHOPS_PER_PRODUCT_QUERY),
   limit: z.coerce.number().int().min(1).max(100).default(24),
 });
 export type ProductSearchQuery = z.infer<typeof productSearchQuerySchema>;
+
+/** `GET /promotions/by-shop` — the "bons plans" of every listed shop in one response (home + /main/bons-plans), instead of one call per shop. */
+export const promotionsByShopQuerySchema = z.object({
+  /** Most popular first, at most this many per shop; `totalCount` still counts them all. */
+  perShop: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type PromotionsByShopQuery = z.infer<typeof promotionsByShopQuerySchema>;
+
+export const shopPromotionsSchema = z.object({
+  shopSlug: z.string(),
+  /** Every running promotion of the shop (can exceed `products.length`). */
+  totalCount: z.number().int(),
+  /** Best discount among ALL its running promotions (not only the returned ones), rounded percent. */
+  maxDiscountPercent: z.number().int(),
+  products: z.array(productDtoSchema),
+});
+export type ShopPromotionsDto = z.infer<typeof shopPromotionsSchema>;
+
+/** Only shops with at least one running promotion, in shop name order. */
+export const promotionsByShopSchema = z.object({ shops: z.array(shopPromotionsSchema) });
+export type PromotionsByShopDto = z.infer<typeof promotionsByShopSchema>;
+
+/** `GET /promotions/figures` — the two figures the home's promo tiles show, computed in SQL (no product payload). */
+export const promotionFiguresQuerySchema = z.object({
+  /** Comma-separated shop slugs (the shops around the visitor); omitted = every listed shop. */
+  shops: shopSlugList(MAX_SHOPS_PER_FIGURES_QUERY),
+});
+export type PromotionFiguresQuery = z.infer<typeof promotionFiguresQuerySchema>;
+
+export const promotionFiguresSchema = z.object({
+  /** Running promotions, in stock or not. */
+  promoCount: z.number().int(),
+  /** Best real discount, rounded percent (0 when none). */
+  maxDiscountPercent: z.number().int(),
+});
+export type PromotionFiguresDto = z.infer<typeof promotionFiguresSchema>;

@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
 import type { Credentials, SessionUser } from "@/src/features/auth/types/session.types";
 // Type-only: importing the concrete `defaultAuthClient` here would pull
@@ -11,6 +12,8 @@ import type { Credentials, SessionUser } from "@/src/features/auth/types/session
 import type { AuthClient } from "@/src/features/auth/api/auth-client";
 import { SESSION_EXPIRED_HEADER } from "@/src/lib/backend/session-expired";
 import { buildLoginUrl } from "@/src/lib/routing/routes";
+import { getCartLinesActions } from "@/src/lib/cart/cart-lines.store";
+import { setCartOwner } from "@/src/lib/cart/cart-owner";
 
 type SessionStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -49,6 +52,19 @@ export function SessionProvider({
   const status: SessionStatus =
     initialStatus ?? (isPending ? "loading" : user ? "authenticated" : "unauthenticated");
 
+  // Cached per-account data (favorites, notification counts, profile…) must
+  // never show to the next account in this tab: dropped whenever the signed-
+  // in account changes or signs out. Read from context rather than
+  // `useQueryClient()` so a tree without a QueryClient (some stories) still works.
+  const queryClient = useContext(QueryClientContext);
+  const userId = user?.id ?? null;
+  const previousUserIdRef = useRef(userId);
+  useEffect(() => {
+    if (previousUserIdRef.current === userId) return;
+    previousUserIdRef.current = userId;
+    queryClient?.clear();
+  }, [userId, queryClient]);
+
   // Any of the app's own API calls can find the backend session refused
   // (cookies already cleared server-side): rather than leave the page
   // showing an account it can't act for, ask for a new sign-in and come
@@ -86,6 +102,10 @@ export function SessionProvider({
   function logout() {
     startTransition(async () => {
       await authClient.logout();
+      // The cabas belongs to the account (saved server-side): it must not stay in this tab for the next person.
+      getCartLinesActions().clear();
+      setCartOwner(null);
+      queryClient?.clear();
       setUser(null);
     });
   }

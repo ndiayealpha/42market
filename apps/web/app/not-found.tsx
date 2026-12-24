@@ -7,7 +7,7 @@ import { NotFoundView } from "@/src/features/not-found/NotFoundView";
 
 export const metadata: Metadata = {
   title: "Page introuvable | 42 Markets",
-  robots: { index: false, follow: false },
+  // No `robots` here: Next already emits `<meta name="robots" content="noindex">` on every 404 — a second tag would duplicate it.
 };
 
 /** Catches a 404 outside `/main` (root layout has no Header/Footer of its own) — same Header/Footer composition as `app/main/layout.tsx`, minus `BottomNav`, which assumes a signed-in `/main` session context. */

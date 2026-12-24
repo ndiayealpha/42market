@@ -5,18 +5,20 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
+import { StoreReachNotice } from "@/src/features/location/StoreReachNotice";
 import { BottomSheet } from "@/src/components/molecules/BottomSheet/BottomSheet";
 import type { CatalogScope } from "@/src/domain/catalog";
 import {
   countStoreCatalogFilters,
   DEFAULT_STORE_CATALOG_FILTERS,
+  getStoreCatalogTitle,
   hasActiveStoreCatalogFilters,
   type StoreCatalogFilters,
   type StoreCatalogView,
   type StorePromoKind,
 } from "@/src/domain/store-catalog-filters";
 import { formatFlashDeadline } from "@/src/domain/promotions";
-import type { StoreDetail } from "@/src/domain/store-detail";
+import { getOrdersUnavailableMessage, type StoreDetail } from "@/src/domain/store-detail";
 import { MaskIcon } from "@/src/features/home/MaskIcon";
 import { useAddProductToCart } from "@/src/hooks/useAddProductToCart";
 import { useAisles } from "@/src/hooks/useAisles";
@@ -45,6 +47,8 @@ export interface StoreCatalogDesktopProps {
   initialPromoKind?: StorePromoKind;
   /** Below the grid, in the centre column (the store home keeps its reviews and preorders there). */
   children?: ReactNode;
+  /** "h2" when the page renders its own shared `h1` (the phone layout sits in the same DOM). */
+  titleAs?: "h1" | "h2";
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -83,6 +87,7 @@ export function StoreCatalogDesktop({
   filtersPosition = "right",
   initialPromoKind = "all",
   children,
+  titleAs: TitleTag = "h1",
 }: StoreCatalogDesktopProps) {
   // What the catalogue shows. Starts from the URL (desktop sidebar links change it); the phone chips change it in place, on the same page.
   const [selection, setSelection] = useState<StoreCatalogSelection>({ scope: urlScope, subcategory: urlSubcategory, view: urlView });
@@ -93,6 +98,7 @@ export function StoreCatalogDesktop({
     setSelection({ scope: urlScope, subcategory: urlSubcategory, view: urlView });
   }
   const { scope, subcategory, view } = selection;
+  const ordersUnavailable = getOrdersUnavailableMessage(store);
   const showWholeCatalog = () => setSelection(WHOLE_CATALOG);
   const [filters, setFilters] = useState<StoreCatalogFilters>({ ...DEFAULT_STORE_CATALOG_FILTERS, promoKind: initialPromoKind });
   const [search, setSearch] = useState("");
@@ -115,17 +121,7 @@ export function StoreCatalogDesktop({
   const flashSale = useFlashSale(store.id, isDeals).flashSale;
 
   const aisle = scope.type === "rayon" ? aislesQuery.aisles.find((candidate) => candidate.id === scope.slug) : undefined;
-  const title = isDeals
-    ? aisle
-      ? `Bons plans · ${aisle.label}`
-      : `Bons plans de ${store.name}`
-    : scope.type === "rayon"
-      ? (aisle?.label ?? "Rayon")
-      : view === "nouveautes"
-        ? `Nouveautés de ${store.name}`
-        : view === "meilleures-ventes"
-          ? `Meilleures ventes de ${store.name}`
-          : `Les rayons de ${store.name}`;
+  const title = getStoreCatalogTitle({ storeName: store.name, view, aisleLabel: aisle?.label, isAisle: scope.type === "rayon" });
   const context = subcategory ?? aisle?.label ?? store.name;
   // An origin ticked in another aisle stays listed, so it can still be unticked.
   const origins = [...new Set([...productsQuery.origins, ...filters.origins])].sort((a, b) => a.localeCompare(b, "fr"));
@@ -202,14 +198,15 @@ export function StoreCatalogDesktop({
         <div className="flex min-w-0 flex-col">
           {/* Figma's own sizes; `children` (reviews, preorders, other stores' promos) follow the journey's scale. */}
           <div className="mk-type-native flex flex-col gap-2.5">
+            <StoreReachNotice storeSlug={store.id} storeName={store.name} />
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mk-line/70 bg-white px-4 py-[17px] max-lg:py-3">
               <div className="flex flex-col gap-1">
-                <h1 className="flex items-center gap-2.5 text-xl leading-7 font-bold text-mk-brown lg:text-2xl lg:leading-8">
+                <TitleTag className="flex items-center gap-2.5 text-xl leading-7 font-bold text-mk-brown lg:text-2xl lg:leading-8">
                   {title}
                   <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-mk-brown text-white">
                     <MaskIcon src={`${STORE_ICONS}/grid.svg`} size={14} />
                   </span>
-                </h1>
+                </TitleTag>
                 {isDeals && flashSale && (
                   <p className="text-xs font-semibold text-mk-red">Vente flash · se termine {formatFlashDeadline(flashSale.endsAtIso, now)}</p>
                 )}
@@ -238,9 +235,9 @@ export function StoreCatalogDesktop({
               </div>
             </section>
 
-            {store.acceptsOrders === false && (
+            {ordersUnavailable && (
               <p role="status" className="border border-mk-red-soft bg-mk-red-soft px-4 py-2.5 text-xs font-semibold text-mk-red-ink">
-                {store.name} ne prend pas de nouvelles commandes pour le moment. Vous pouvez parcourir ses rayons et revenir plus tard.
+                {ordersUnavailable} Vous pouvez parcourir ses rayons et revenir plus tard.
               </p>
             )}
 

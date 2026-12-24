@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 
 import { parsePromoFilterType } from "@/src/domain/promotions";
 import { StorePromosView } from "@/src/features/catalog/StorePromosView";
-import { verifySession } from "@/src/features/auth/server";
 import { routes } from "@/src/lib/routing/routes";
 import { promotionsRepository } from "@/src/services/promotions.repository";
 import { storeDetailRepository } from "@/src/services/store-detail.repository";
@@ -16,8 +15,11 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const store = await storeDetailRepository.getStore(slug);
+  if (!store) {
+    return { title: "Épicerie introuvable | 42 Markets", robots: { index: false, follow: false } };
+  }
   return {
-    title: store ? `Bons plans de ${store.name} | 42 Markets` : "Bons plans | 42 Markets",
+    title: `Bons plans de ${store.name} | 42 Markets`,
     // Filters are a view preference, not a distinct page — keep them out of the canonical URL.
     alternates: { canonical: routes.main.epicerieBonsPlans(slug) },
   };
@@ -26,7 +28,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function StorePromosPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { type, rayon, epiceries } = await searchParams;
-  await verifySession(routes.main.epicerieBonsPlans(slug));
+  // Public (see PROTECTED_EXCEPTION_PATTERNS): only public catalog data is read here; cart/favorite actions ask for a session at the click.
 
   const store = await storeDetailRepository.getStore(slug);
   if (!store) {

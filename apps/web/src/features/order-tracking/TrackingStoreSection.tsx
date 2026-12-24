@@ -8,6 +8,8 @@ import { buildDirectionsUrl, buildMapEmbedUrl, buildTelUrl } from "@/src/domain/
 
 export interface TrackingStoreSectionProps {
   store: FullOrderStore;
+  /** A cancelled order is not collected: no "présentez votre QR code" instruction. */
+  isCancelled?: boolean;
 }
 
 /**
@@ -17,7 +19,7 @@ export interface TrackingStoreSectionProps {
  * hours (this order record doesn't carry a full weekly schedule) — same
  * spirit as `getOpeningStatus` elsewhere, simplified for this one screen.
  */
-export function TrackingStoreSection({ store }: TrackingStoreSectionProps) {
+export function TrackingStoreSection({ store, isCancelled = false }: TrackingStoreSectionProps) {
   const directionsUrl = buildDirectionsUrl({ street: store.street, city: store.city });
   const mapEmbedUrl = buildMapEmbedUrl({ street: store.street, city: store.city });
 
@@ -38,7 +40,8 @@ export function TrackingStoreSection({ store }: TrackingStoreSectionProps) {
           <span>
             {store.street}
             <br />
-            {store.city} • {store.consigneNote}
+            {store.city}
+            {isCancelled ? null : ` • ${store.consigneNote}`}
           </span>
         </p>
         <div className="flex flex-wrap gap-2">

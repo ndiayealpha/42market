@@ -30,6 +30,7 @@ export function ArticleLinkedProductCard({ product }: ArticleLinkedProductCardPr
               image: product.image,
               storeSlug: product.storeSlug,
               storeName: product.storeName,
+              stockQuantity: product.stockQuantity,
             })
           }
           className="rounded-full bg-foreground-strong px-3 py-1.5 text-xs font-bold text-white hover:bg-catalog-cta-hover"

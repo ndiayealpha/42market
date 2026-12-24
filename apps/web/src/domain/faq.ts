@@ -1,12 +1,12 @@
 export interface FaqItem {
   id: string;
-  /** URL-safe fragment for deep-linking, e.g. `/main/faq#paiement-especes`. */
+  /** URL-safe fragment for deep-linking, e.g. `/main/faq#paiement-au-retrait`. */
   slug: string;
   question: string;
   answer: string;
   category: string;
   order: number;
-  /** Contextual CTA rendered under the answer (e.g. "substitution intelligente" → fiche recette) — kept separate from `answer` so `buildFaqJsonLd`'s plain-text `Answer.text` stays untouched. */
+  /** Contextual CTA rendered under the answer (e.g. "Voir les nouveautés") — kept separate from `answer` so `buildFaqJsonLd`'s plain-text `Answer.text` stays untouched. */
   relatedLink?: { label: string; href: string };
 }
 

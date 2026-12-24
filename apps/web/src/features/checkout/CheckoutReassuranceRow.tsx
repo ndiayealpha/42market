@@ -2,15 +2,8 @@ import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
 import type { PaymentMethodId } from "@/src/domain/checkout";
 
 export interface CheckoutReassuranceRowProps {
-  /**
-   * The e-mail alert tile only shows when `isPhoneVerified` is true — kept
-   * as-is (N4 only asked to replace the SMS wording, not the gate): this
-   * flag was never really about SMS capability specifically, it mirrors
-   * whatever "verified contact info" check the Notifications page already
-   * uses. Flagged in the mission report as worth a real "has a usable
-   * e-mail" check instead, out of scope here.
-   */
-  isPhoneVerified: boolean;
+  /** The customer's "e-mail when my order is ready" preference (Profil / Notifications): the e-mail tile only promises what will really be sent. */
+  emailOnOrderReady: boolean;
   /** The payment tile follows the selected method — same wording as the order-tracking `PickupPassCard`. */
   paymentMethod: PaymentMethodId;
 }
@@ -34,10 +27,10 @@ const PAYMENT_TILES: Record<PaymentMethodId, ReassuranceTile> = {
 // The customer can cancel until the shop starts preparing (apps/api OrderLifecycleService.cancelByCustomer).
 const CANCEL_TILE: ReassuranceTile = { icon: "check-circle", title: "Annulable", subtitle: "Tant que la préparation n'a pas commencé" };
 
-/** K5 — Figma's row of 3 bordered tiles, from a small local config table (the e-mail tile only when `isPhoneVerified`). */
-export function CheckoutReassuranceRow({ isPhoneVerified, paymentMethod }: CheckoutReassuranceRowProps) {
+/** K5 — Figma's row of 3 bordered tiles, from a small local config table (the e-mail tile only when the customer gets that e-mail). */
+export function CheckoutReassuranceRow({ emailOnOrderReady, paymentMethod }: CheckoutReassuranceRowProps) {
   const alwaysOn = [PAYMENT_TILES[paymentMethod], CANCEL_TILE];
-  const tiles = isPhoneVerified ? [EMAIL_ALERT_TILE, ...alwaysOn] : alwaysOn;
+  const tiles = emailOnOrderReady ? [EMAIL_ALERT_TILE, ...alwaysOn] : alwaysOn;
 
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">

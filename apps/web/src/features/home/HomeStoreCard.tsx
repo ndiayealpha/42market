@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useState } from "react";
 
 import type { BadgeTone, Store } from "@/src/domain/store";
-import { isPlaceholderText, STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
+import { getStorePickupLine, isPlaceholderText, NO_OPENING_HOURS_LABEL, STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { formatDistance, formatRating } from "@/src/lib/format";
 
 import { Shopfront } from "./illustrations";
 import { MaskIcon } from "./MaskIcon";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 
 const ICONS = "/figma/home";
 /** What a shop without its own photo is given (shops mapping): replaced by the shopfront illustration. */
@@ -43,6 +44,7 @@ export interface HomeStoreCardProps {
  * distance · pickup), one line of what it sells, origins and services.
  */
 export function HomeStoreCard({ store, isFavorite, eager }: HomeStoreCardProps) {
+  const pickupTime = usePickupTime();
   const [imageFailed, setImageFailed] = useState(false);
   const toggleFavorite = useToggleFavorite("store");
   const pill = store.promo ? PROMO_PILL[store.promo.tone] : null;
@@ -75,7 +77,7 @@ export function HomeStoreCard({ store, isFavorite, eager }: HomeStoreCardProps) 
         )}
         {!isOpen && (
           <span className="absolute top-2.5 left-2.5 rounded-md bg-mk-brown px-2 py-1 text-[11px] leading-[14px] font-bold text-white">
-            {store.status.kind === "closed" && store.status.opensAt ? `Fermé · ouvre à ${store.status.opensAt}` : "Fermé"}
+            {store.status.kind === "closed" && store.status.noHours ? NO_OPENING_HOURS_LABEL : store.status.kind === "closed" && store.status.opensAt ? `Fermé · ouvre à ${store.status.opensAt}` : "Fermé"}
           </span>
         )}
         <button
@@ -131,7 +133,7 @@ export function HomeStoreCard({ store, isFavorite, eager }: HomeStoreCardProps) 
             {formatDistance(store.distanceMeters)}
           </span>
           <span aria-hidden>·</span>
-          <span className={pausedOrders ? "font-semibold text-mk-red" : ""}>{pausedOrders ? "Commandes en pause" : `Retrait en ${store.pickupMinutes} min`}</span>
+          <span className={pausedOrders ? "font-semibold text-mk-red" : ""}>{getStorePickupLine(store, pickupTime)}</span>
         </p>
 
         {description && <p className="truncate text-[13px] leading-5 text-mk-muted">{description}</p>}

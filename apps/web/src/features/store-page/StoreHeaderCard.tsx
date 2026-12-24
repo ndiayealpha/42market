@@ -4,7 +4,7 @@ import { FavoriteButton } from "@/src/components/atoms/FavoriteButton/FavoriteBu
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { RatingBadge } from "@/src/components/atoms/RatingBadge/RatingBadge";
-import { buildDirectionsUrl, buildTelUrl, getOpeningStatus, type StoreDetail } from "@/src/domain/store-detail";
+import { buildDirectionsUrl, buildTelUrl, getOpeningStatus, getOrdersUnavailableMessage, type StoreDetail } from "@/src/domain/store-detail";
 import { useFavorites } from "@/src/hooks/useFavorites";
 import { UserDistance } from "@/src/components/atoms/UserDistance/UserDistance";
 import { formatNumber } from "@/src/lib/format";
@@ -13,6 +13,8 @@ export interface StoreHeaderCardProps {
   store: StoreDetail;
   /** Injected clock — this component never reads the current time itself. */
   now: Date;
+  /** "h2" when the page already has its own `h1` (rayons, bons plans) — one `h1` per page. */
+  titleAs?: "h1" | "h2";
 }
 
 function getFavoriteLabel(name: string, isFavorite: boolean): string {
@@ -30,8 +32,9 @@ function getFavoriteLabel(name: string, isFavorite: boolean): string {
  * same way across the fiche boutique, "Tous les rayons" and "Bons plans"
  * pages (rule 7: Header/Profil favorites consistency).
  */
-export function StoreHeaderCard({ store, now }: StoreHeaderCardProps) {
+export function StoreHeaderCard({ store, now, titleAs: Title = "h1" }: StoreHeaderCardProps) {
   const status = getOpeningStatus(store.openingHours, now);
+  const ordersUnavailable = getOrdersUnavailableMessage(store);
   const { favoriteIds } = useFavorites("store");
   const isFavorite = favoriteIds.has(store.id);
 
@@ -50,7 +53,7 @@ export function StoreHeaderCard({ store, now }: StoreHeaderCardProps) {
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-foreground-strong">{store.name}</h1>
+            <Title className="text-xl font-bold text-foreground-strong">{store.name}</Title>
             <StoreOpenBadge isOpen={status.isOpen} label={status.label} />
             {store.isIndependent && (
               <span className="rounded-full bg-catalog-chip px-2 py-0.5 text-[11px] font-semibold text-foreground-strong">
@@ -97,9 +100,9 @@ export function StoreHeaderCard({ store, now }: StoreHeaderCardProps) {
           <FavoriteButton itemId={store.id} isFavorite={isFavorite} label={getFavoriteLabel(store.name, isFavorite)} tone="solid" kind="store" />
         </div>
       </div>
-      {store.acceptsOrders === false && (
+      {ordersUnavailable && (
         <p role="status" className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm font-semibold text-catalog-danger">
-          {store.name} ne prend pas de nouvelles commandes pour le moment. Vous pouvez parcourir ses rayons et revenir plus tard.
+          {ordersUnavailable} Vous pouvez parcourir ses rayons et revenir plus tard.
         </p>
       )}
     </div>

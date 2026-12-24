@@ -29,6 +29,8 @@ export const Closed: Story = {
 // not a prop — exercised here via the real toggle interaction instead of a
 // static "Favorited" story.
 export const TogglesFavorite: Story = {
+  // A visitor who isn't signed in is sent to the login page instead — the toggle needs a session.
+  globals: { session: "authenticated" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const heart = await canvas.findByRole("button", { name: /favoris/i });

@@ -33,12 +33,17 @@ export function LocationAutoDetect() {
               "browser"
             );
           },
-          () => {},
+          // Allowed but no fix (indoors, timeout…): fall back to the IP guess.
+          () => void guessFromIp(),
           { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 }
         );
         return;
       }
 
+      await guessFromIp();
+    }
+
+    async function guessFromIp() {
       if (getUserLocationState().source !== "default" || sessionStorage.getItem(IP_GUESS_TRIED_KEY)) return;
       sessionStorage.setItem(IP_GUESS_TRIED_KEY, "1");
       const place = await waitlistRepository.approximatePlace().catch(() => null);

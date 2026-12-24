@@ -252,6 +252,15 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
 };
 
 /**
+ * True while a block still carries its template's placeholder title (the
+ * custom template's "Votre titre") — such a block can't be published, so a
+ * half-filled draft never reaches the home page.
+ */
+export function hasPlaceholderPromoTitle(template: HomePromoTemplate, content: Pick<HomePromoContent, "title">): boolean {
+  return template === "CUSTOM" && content.title.trim().toLowerCase() === HOME_PROMO_TEMPLATE_DEFINITIONS.CUSTOM.defaults.title.toLowerCase();
+}
+
+/**
  * Keeps only what the template exposes: every other field goes back to the
  * template's default (e.g. `liveFigures` can't be switched on for a custom
  * promo), so stored content always matches its template.

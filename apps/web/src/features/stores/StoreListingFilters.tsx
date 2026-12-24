@@ -1,20 +1,11 @@
-import { SegmentedControl } from "@/src/components/atoms/SegmentedControl/SegmentedControl";
 import { Select } from "@/src/components/atoms/Select/Select";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { STORE_LISTING_SORT_OPTIONS, type StoreListingFilters as StoreListingFiltersValue, type StoreListingSort } from "@/src/domain/store-listing";
 
-export type StoreListingViewMode = "grid" | "map";
-
 const ALL_NEIGHBORHOODS_VALUE = "all";
 
-const VIEW_OPTIONS: { value: StoreListingViewMode; label: string }[] = [
-  { value: "grid", label: "Grille" },
-  { value: "map", label: "Carte" },
-];
-
-const TOGGLES: { key: "openNow" | "quickPickup" | "activePromosOnly"; label: string }[] = [
+const TOGGLES: { key: "openNow" | "activePromosOnly"; label: string }[] = [
   { key: "openNow", label: "Ouvert maintenant" },
-  { key: "quickPickup", label: "Retrait < 15 min" },
   { key: "activePromosOnly", label: "Promos actives" },
 ];
 
@@ -22,11 +13,9 @@ export interface StoreListingFiltersProps {
   neighborhoods: string[];
   filters: StoreListingFiltersValue;
   sort: StoreListingSort;
-  view: StoreListingViewMode;
   onNeighborhoodChange: (neighborhood: string | null) => void;
-  onToggleChange: (key: "openNow" | "quickPickup" | "activePromosOnly", value: boolean) => void;
+  onToggleChange: (key: "openNow" | "activePromosOnly", value: boolean) => void;
   onSortChange: (sort: StoreListingSort) => void;
-  onViewChange: (view: StoreListingViewMode) => void;
   /** Extra classes on the 3 toggles — the listing hides them on desktop, where the left rail carries them. */
   togglesClassName?: string;
 }
@@ -36,11 +25,9 @@ export function StoreListingFilters({
   neighborhoods,
   filters,
   sort,
-  view,
   onNeighborhoodChange,
   onToggleChange,
   onSortChange,
-  onViewChange,
   togglesClassName = "",
 }: StoreListingFiltersProps) {
   const neighborhoodOptions = [
@@ -67,9 +54,9 @@ export function StoreListingFilters({
         ))}
       </div>
 
-      <div className="flex items-center gap-3">
+      {/* No "Carte" view until a real multi-shop map exists (the old one was an empty placeholder). */}
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         <Select icon="sort" aria-label="Trier les épiceries" value={sort} onChange={onSortChange} options={STORE_LISTING_SORT_OPTIONS} />
-        <SegmentedControl ariaLabel="Mode d'affichage" value={view} onChange={onViewChange} options={VIEW_OPTIONS} />
       </div>
     </div>
   );

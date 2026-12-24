@@ -1,4 +1,5 @@
 import { Breadcrumb } from "@/src/components/atoms/Breadcrumb/Breadcrumb";
+import { StoreReachNotice } from "@/src/features/location/StoreReachNotice";
 
 import type { ProductDetailViewModel } from "./productDetailViewModel";
 import { ProductFactsStrip } from "./ProductFactsStrip";
@@ -30,6 +31,8 @@ export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps)
   return (
     <div className="mk-square mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pt-3 pb-10">
       <Breadcrumb items={breadcrumbItems} />
+      {/* Only when this shop lies beyond the header's radius (reached through a shared link, a favorite…). */}
+      <StoreReachNotice storeSlug={product.storeSlug} storeName={product.storeName} />
 
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
@@ -50,7 +53,6 @@ export function ProductDetailTemplate({ viewModel }: ProductDetailTemplateProps)
           <ProductHeader
             eyebrow={product.aisleLabelLong}
             name={product.name}
-            hasFreshnessGuarantee={product.hasFreshnessGuarantee}
             rating={product.rating}
           />
 

@@ -67,3 +67,12 @@ export function countStoreCatalogFilters(filters: StoreCatalogFilters): number {
 export function hasActiveStoreCatalogFilters(filters: StoreCatalogFilters): boolean {
   return filters.q.trim() !== "" || filters.inStock !== DEFAULT_STORE_CATALOG_FILTERS.inStock || filters.price !== "all" || filters.origins.length > 0 || filters.promoKind !== "all";
 }
+
+/** The page heading of a store's catalogue: the aisle's own label on a rayon page, the store's name otherwise (shared by the desktop and phone layouts so the page carries a single `h1`). */
+export function getStoreCatalogTitle({ storeName, view, aisleLabel, isAisle }: { storeName: string; view: StoreCatalogView; aisleLabel?: string; isAisle: boolean }): string {
+  if (view === "bons-plans") return aisleLabel ? `Bons plans · ${aisleLabel}` : `Bons plans de ${storeName}`;
+  if (isAisle) return aisleLabel ?? "Rayon";
+  if (view === "nouveautes") return `Nouveautés de ${storeName}`;
+  if (view === "meilleures-ventes") return `Meilleures ventes de ${storeName}`;
+  return `Les rayons de ${storeName}`;
+}

@@ -62,6 +62,8 @@ export function toOrderHistoryEntry(entry: OrderHistoryEntryDto): OrderHistoryEn
     fulfillmentLabel: entry.isExpress ? "Click & Collect Express" : "Click & Collect",
     amount: entry.amount,
     status: entry.status,
+    isPaid: entry.isPaid,
+    hasReview: entry.hasReview,
   };
 }
 

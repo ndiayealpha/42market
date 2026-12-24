@@ -36,7 +36,7 @@ function StoreResultsLinkContent({ link }: { link: StoreResultsLink }) {
     case "catalog":
       return (
         <Link href={link.href} className={linkClassName}>
-          Voir tout le catalogue de l&apos;épicerie ({link.totalCount} produits)
+          Voir tout le catalogue de l&apos;épicerie
         </Link>
       );
     case "search":

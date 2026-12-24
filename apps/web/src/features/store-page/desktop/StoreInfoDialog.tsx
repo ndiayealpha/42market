@@ -2,7 +2,7 @@
 
 import { Dialog } from "@/src/components/molecules/Dialog/Dialog";
 import { WEEKDAYS, WEEKDAY_LABELS } from "@/src/domain/merchant-profile";
-import { buildDirectionsUrl, buildTelUrl, getOpeningStatus, type StoreDetail } from "@/src/domain/store-detail";
+import { buildDirectionsUrl, buildTelUrl, getOpeningStatus, getOrdersUnavailableMessage, type StoreDetail } from "@/src/domain/store-detail";
 
 export interface StoreInfoDialogProps {
   store: StoreDetail;
@@ -16,15 +16,16 @@ const LINK = "font-semibold text-mk-brown underline outline-none focus-visible:o
 /** The "Infos" button's overlay: the store's real address, phone and weekly hours — each line only when the shop filled it in. */
 export function StoreInfoDialog({ store, now, open, onClose }: StoreInfoDialogProps) {
   const status = getOpeningStatus(store.openingHours, now);
+  const ordersUnavailable = getOrdersUnavailableMessage(store);
 
   return (
     <Dialog open={open} onClose={onClose} title={store.name} className="max-w-md">
       <div className="flex flex-col gap-4 text-sm text-mk-ink">
         <p className={`font-semibold ${status.isOpen ? "text-mk-forest" : "text-mk-red"}`}>{status.label}</p>
 
-        {store.acceptsOrders === false && (
+        {ordersUnavailable && (
           <p role="status" className="bg-mk-red-soft px-3 py-2 text-xs font-semibold text-mk-red-ink">
-            {store.name} ne prend pas de nouvelles commandes pour le moment.
+            {ordersUnavailable}
           </p>
         )}
 

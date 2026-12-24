@@ -1,5 +1,5 @@
 import type { Coordinates } from "@/src/domain/geolocation";
-import type { StoreStatus } from "@/src/domain/store";
+import { NO_OPENING_HOURS_LABEL, ORDERS_UNAVAILABLE_NO_HOURS_MESSAGE, type StoreStatus } from "@/src/domain/store";
 import type { Media } from "@/src/domain/store-merchandising";
 import { parisClock } from "@/src/lib/paris-time";
 
@@ -39,10 +39,23 @@ function toMinutes(time: string): number {
   return hours * 60 + minutes;
 }
 
+/** False when the shop never filled in a single opening day — nothing to say "Fermé" about. */
+export function hasOpeningHours(hours: StoreDetail["openingHours"]): boolean {
+  return Object.values(hours).some(Boolean);
+}
+
+/** The notice shown on a shop that takes no order, or null — no hours (nothing to book) before a merchant's pause. */
+export function getOrdersUnavailableMessage(store: Pick<StoreDetail, "name" | "openingHours" | "acceptsOrders">): string | null {
+  if (!hasOpeningHours(store.openingHours)) return ORDERS_UNAVAILABLE_NO_HOURS_MESSAGE;
+  if (store.acceptsOrders === false) return `${store.name} ne prend pas de nouvelles commandes pour le moment.`;
+  return null;
+}
+
 /** "Ouvert • Ferme à 19h30" / "Fermé • Ouvre à 08h00" / "Fermé" (no hours for today). */
 export function getOpeningStatus(hours: StoreDetail["openingHours"], now: Date): OpeningStatus {
   const clock = parisClock(now);
   const today = hours[clock.weekday];
+  if (!hasOpeningHours(hours)) return { isOpen: false, label: NO_OPENING_HOURS_LABEL };
   if (!today) return { isOpen: false, label: "Fermé" };
 
   const nowMinutes = clock.minutesOfDay;
@@ -58,6 +71,7 @@ export function getCompactOpeningLabel(hours: StoreDetail["openingHours"], now: 
   const clock = parisClock(now);
   const today = hours[clock.weekday];
   const status = getOpeningStatus(hours, now);
+  if (!hasOpeningHours(hours)) return { isOpen: false, label: NO_OPENING_HOURS_LABEL.toUpperCase() };
   if (!today) return { isOpen: false, label: "FERMÉ" };
   if (status.isOpen) return { isOpen: true, label: `OUVERT · ${today.close.replace(":", "H")}` };
   return clock.minutesOfDay < toMinutes(today.open)
@@ -94,6 +108,7 @@ export function buildTelUrl(phone: string): string {
  * ahead; after closing time, or on a day off, it's a plain "Fermé".
  */
 export function getStoreStatus(hours: StoreDetail["openingHours"], now: Date): StoreStatus {
+  if (!hasOpeningHours(hours)) return { kind: "closed", noHours: true };
   const clock = parisClock(now);
   const today = hours[clock.weekday];
   if (!today) return { kind: "closed" };

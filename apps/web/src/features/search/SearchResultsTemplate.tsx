@@ -19,6 +19,8 @@ export interface SearchResultsTemplateProps {
   filters: SearchFiltersState;
   buildFilterHref: (overrides: SearchFilterBarOverrides) => string;
   onSortChange: (sort: SearchSortOption) => void;
+  /** "à moins de 5 km de Rennes (35000)" — the header's search area, recalled when nothing matches within it. */
+  searchArea?: string;
 }
 
 /** Exact-dimension placeholder (no CLS) for 2 store groups — same `Skeleton` atom as `StoreCatalogTemplate`'s own `ProductGridSkeleton`. */
@@ -72,6 +74,7 @@ export function SearchResultsTemplate({
   filters,
   buildFilterHref,
   onSortChange,
+  searchArea,
 }: SearchResultsTemplateProps) {
   const groups = summary?.groups ?? [];
 
@@ -81,7 +84,7 @@ export function SearchResultsTemplate({
         query={query}
         totalResults={summary?.totalResults ?? 0}
         totalStoresWithResults={summary?.totalStoresWithResults ?? 0}
-        cityLabel={summary?.cityLabel ?? "Saint-Étienne"}
+        cityLabel={summary?.cityLabel ?? ""}
       />
 
       <SearchFilterBar
@@ -109,7 +112,9 @@ export function SearchResultsTemplate({
             title={query ? `Aucun résultat pour « ${query} »` : "Que recherchez-vous ?"}
             description={
               query
-                ? "Vérifiez l'orthographe ou essayez un terme plus général, comme le nom d'une catégorie ou d'un commerçant."
+                ? searchArea
+                  ? `Aucune épicerie ${searchArea} ne le propose. Vérifiez l'orthographe, essayez un terme plus général ou élargissez le rayon dans l'en-tête.`
+                  : "Vérifiez l'orthographe ou essayez un terme plus général, comme le nom d'une catégorie ou d'un commerçant."
                 : "Saisissez un produit, une épice ou le nom d'une recette dans la barre de recherche ci-dessus."
             }
           />

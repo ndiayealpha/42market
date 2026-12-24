@@ -34,6 +34,8 @@ export interface FavoriteProduct {
   storeSlug: string;
   storeName: string;
   stockStatus: StockStatus;
+  /** Units the shop has (apps/api's `stockQuantity`), so the cabas never goes above it. */
+  stockQuantity?: number;
   /** Derived from the product's origin; absent when it has none (never guessed). */
   terroirRegion?: TerroirRegionSlug;
   image: Media;
@@ -227,7 +229,7 @@ export function getFavoritesTabIntro(tab: FavoritesTab): string {
     case "produits":
       return "Retrouvez vos produits sauvegardés et réassortissez-les en un clic pour votre prochaine commande Click & Collect dans vos épiceries de quartier.";
     case "epiceries":
-      return "Retrouvez vos articles sauvegardés et terroirs d'ailleurs pour préparer votre commande Click & Collect auprès de vos épiceries indépendantes de Saint-Étienne.";
+      return "Retrouvez vos articles sauvegardés et terroirs d'ailleurs pour préparer votre commande Click & Collect auprès de vos épiceries indépendantes de quartier.";
     case "recettes":
       return "Retrouvez vos recettes du terroir sauvegardées et cuisinez les saveurs authentiques du monde avec les ingrédients frais disponibles en Click & Collect dans vos épiceries de quartier.";
     default: {
@@ -249,7 +251,11 @@ export function formatFavoritesHeaderInsight(tab: FavoritesTab, counts: Favorite
     case "produits":
       return counts.products <= 1 ? `${counts.products} produit sauvegardé` : `${counts.products} produits sauvegardés`;
     case "epiceries":
-      return counts.stores <= 1 ? `${counts.stores} épicerie sauvegardée à ${cityName}` : `${counts.stores} épiceries sauvegardées à ${cityName}`;
+    {
+      // "à <ville>" only when a town is known (the profile's own) — never a default town.
+      const where = cityName ? ` à ${cityName}` : "";
+      return counts.stores <= 1 ? `${counts.stores} épicerie sauvegardée${where}` : `${counts.stores} épiceries sauvegardées${where}`;
+    }
     case "recettes":
       return counts.recipes <= 1 ? `${counts.recipes} recette sauvegardée` : `${counts.recipes} recettes sauvegardées`;
     default: {

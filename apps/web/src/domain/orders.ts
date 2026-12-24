@@ -58,6 +58,10 @@ export interface OrderHistoryEntry {
   fulfillmentLabel: string;
   amount: number;
   status: OrderStatus;
+  /** Paid orders only have a receipt. Omitted = not paid. */
+  isPaid?: boolean;
+  /** Already reviewed by the customer. Omitted = not yet. */
+  hasReview?: boolean;
 }
 
 /**
@@ -291,7 +295,7 @@ export function getTrackingSteps(order: FullOrder): TrackingStep[] {
     {
       id: "ready",
       title: "Prêt pour retrait au comptoir",
-      description: "Panier scellé et placé en chambre froide avec votre étiquette nominative.",
+      description: "Votre commande vous attend au comptoir de l'épicerie.",
       timeLabel: `Attendu ${formatTime(order.pickupWindow.startIso)}`,
       status: statusFor(2),
     },

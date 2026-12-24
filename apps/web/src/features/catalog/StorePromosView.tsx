@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import type { PromoFilterType } from "@/src/domain/promotions";
 import type { StoreDetail } from "@/src/domain/store-detail";
 import { useAisles } from "@/src/hooks/useAisles";
-import { useCatalogReassuranceCards } from "@/src/hooks/useCatalogReassuranceCards";
 import { useFeaturedPromoProducts } from "@/src/hooks/useFeaturedPromoProducts";
 import { useFlashSale } from "@/src/hooks/useFlashSale";
+import { useNearbyStores } from "@/src/hooks/useNearbyStores";
 import { usePromoCategorySections } from "@/src/hooks/usePromoCategorySections";
 import { usePromoScopeOptions } from "@/src/hooks/usePromoScopeOptions";
 import { useStorePromos } from "@/src/hooks/useStorePromos";
 import { routes } from "@/src/lib/routing/routes";
-import { toStorePromoKind } from "@/src/domain/store-catalog-filters";
+import { getStoreCatalogTitle, toStorePromoKind } from "@/src/domain/store-catalog-filters";
 import { StoreCatalogDesktop } from "@/src/features/store-page/desktop/StoreCatalogDesktop";
 
 import { StorePromoList } from "./StorePromoList";
@@ -36,7 +36,10 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
   const sectionsQuery = usePromoCategorySections(store.id, selectedScopeSlugs, activeType);
   const storePromosQuery = useStorePromos();
   const scopeOptionsQuery = usePromoScopeOptions();
-  const reassuranceQuery = useCatalogReassuranceCards();
+  // Other épiceries offered here are only those within the visitor's radius (this one always stays).
+  const { bySlug: nearbyBySlug } = useNearbyStores();
+  const isOfferable = (slug: string) => slug === store.id || nearbyBySlug.has(slug);
+  const scopeOptions = scopeOptionsQuery.options.filter((option) => isOfferable(option.slug));
 
   // The rayon chip (row 2) narrows down to that one aisle's promos — URL-driven like the type filter, applied here rather than in the repository since it's a pure, local reshaping of what the hooks already fetched.
   const featuredProducts = activeAisleId
@@ -45,7 +48,7 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
   const sections = activeAisleId ? sectionsQuery.sections.filter((section) => section.aisleSlug === activeAisleId) : sectionsQuery.sections;
 
   // Desktop: only the other épiceries that do have a promotion running (no "Pas de promotion en cours" cards).
-  const otherStoresWithPromos = storePromosQuery.stores.filter((candidate) => candidate.slug !== store.id && candidate.itemsOnPromoCount > 0);
+  const otherStoresWithPromos = storePromosQuery.stores.filter((candidate) => candidate.slug !== store.id && candidate.itemsOnPromoCount > 0 && nearbyBySlug.has(candidate.slug));
 
   function handleScopeChange(slugs: string[]) {
     const search = new URLSearchParams();
@@ -61,8 +64,13 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
     router.push(query ? `${routes.main.epicerieBonsPlans(store.id)}?${query}` : routes.main.epicerieBonsPlans(store.id));
   }
 
+  const activeAisleLabel = activeAisleId ? aislesQuery.aisles.find((aisle) => aisle.id === activeAisleId)?.label : undefined;
+  // One `h1` for the page: both layouts below stay in the DOM (one is display:none), so neither renders its own.
+  const pageTitle = getStoreCatalogTitle({ storeName: store.name, view: "bons-plans", aisleLabel: activeAisleLabel, isAisle: Boolean(activeAisleId) });
+
   return (
     <>
+      <h1 className="sr-only">{pageTitle}</h1>
       {/* ≥1024px: the store page's three-column layout with "Bons plans" active; below, the mobile page as it was. */}
       <div className="hidden bg-white lg:block">
         <StoreCatalogDesktop
@@ -72,6 +80,7 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
           view="bons-plans"
           filtersPosition="left"
           initialPromoKind={toStorePromoKind(activeType)}
+          titleAs="h2"
         >
           {otherStoresWithPromos.length > 0 && (
             <div className="mt-4 border border-mk-line/70 bg-surface p-5">
@@ -89,6 +98,7 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
       </div>
       <div className="lg:hidden">
         <StorePromosTemplate
+          hidePageHeading
           store={store}
           now={now}
           aisles={aislesQuery.aisles}
@@ -97,7 +107,7 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
           onRetryAisles={aislesQuery.refetch}
           activeType={activeType}
           activeAisleId={activeAisleId}
-          scopeOptions={scopeOptionsQuery.options}
+          scopeOptions={scopeOptions}
           selectedScopeSlugs={selectedScopeSlugs}
           onScopeChange={handleScopeChange}
           flashSale={flashSaleQuery.flashSale}
@@ -112,7 +122,6 @@ export function StorePromosView({ store, now, activeType, activeAisleId, selecte
           isStorePromosLoading={storePromosQuery.isLoading}
           isStorePromosError={storePromosQuery.isError}
           onRetryStorePromos={storePromosQuery.refetch}
-          reassuranceCards={reassuranceQuery.items}
         />
       </div>
     </>

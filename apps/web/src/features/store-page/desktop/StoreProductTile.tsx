@@ -61,6 +61,7 @@ export function StoreProductTile({ product, isFavorite, onAdd, eager, sizes = GR
           image: product.image,
           storeSlug: product.storeSlug,
           storeName: product.storeName,
+          stockQuantity: product.stockQuantity,
         })
       }
       eager={eager}

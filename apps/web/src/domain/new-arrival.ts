@@ -12,6 +12,8 @@ export interface NewArrivalProduct {
   /** Top-left vignette — "Avion Jeudi" (light), "Stock limité · 8" (danger). Absent for a plain arrival with nothing special to call out. */
   badge?: { label: string; tone: "light" | "danger" };
   status: { label: string; tone: "success" | "danger" };
+  /** Units the shop has (apps/api's `stockQuantity`), so the cabas never goes above it. */
+  stockQuantity?: number;
   categorySlug: string;
 }
 

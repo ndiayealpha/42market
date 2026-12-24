@@ -15,7 +15,7 @@ export interface ArticleDetailTemplateProps {
   allArticles: Article[];
   linkedRecipe: Recipe | null;
   linkedStore: StorePromoSummary | null;
-  guideStoreOptions: { slug: string; name: string; distanceMeters: number; pickupMinutes: number }[];
+  guideStoreOptions: { slug: string; name: string; distanceMeters: number; pickupTime: string }[];
   now: Date;
 }
 

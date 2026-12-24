@@ -13,6 +13,7 @@ const meta = {
   args: {
     store: STORE_DETAIL,
     now: new Date("2026-08-12T12:00:00Z"), // Wednesday, within opening hours
+    pickupTime: "15–20 min",
     scope: { type: "all" },
     aisles: CATEGORIES,
     isAislesLoading: false,

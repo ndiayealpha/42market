@@ -2,9 +2,12 @@ import Link from "next/link";
 
 import { formatNewArrivalCountLabel, type NewArrivalSection as NewArrivalSectionData } from "@/src/domain/new-arrival";
 import { routes } from "@/src/lib/routing/routes";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 
 export interface PickupStoresSectionProps {
   sections: NewArrivalSectionData[];
+  /** "à Rennes" / "près de chez vous" — the header's place (see `formatPlaceArea`). */
+  areaLabel: string;
 }
 
 interface PickupStoreTile {
@@ -29,8 +32,9 @@ function toPickupTiles(sections: NewArrivalSectionData[]): PickupStoreTile[] {
   );
 }
 
-/** Figma "Où retirer vos nouveaux arrivages à Saint-Étienne ?": one tile per shop of the sections above (address, pickup time, today's closing time). */
-export function PickupStoresSection({ sections }: PickupStoresSectionProps) {
+/** Figma "Où retirer vos nouveaux arrivages à <ville> ?": one tile per shop of the sections above (address, pickup time, today's closing time). */
+export function PickupStoresSection({ sections, areaLabel }: PickupStoresSectionProps) {
+  const pickupTime = usePickupTime();
   const tiles = toPickupTiles(sections);
   const openToday = tiles.filter((tile) => tile.closesAt !== "").length;
 
@@ -39,7 +43,7 @@ export function PickupStoresSection({ sections }: PickupStoresSectionProps) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="ou-retirer-title" className="font-heading text-base leading-6 font-bold text-mk-brown">
-            Où retirer vos nouveaux arrivages à Saint-Étienne ?
+            Où retirer vos nouveaux arrivages {areaLabel} ?
           </h2>
           <p className="text-[11px] leading-4 text-mk-muted">Commandez en ligne et récupérez votre panier prêt au comptoir de l&apos;épicerie de votre choix.</p>
         </div>
@@ -57,7 +61,7 @@ export function PickupStoresSection({ sections }: PickupStoresSectionProps) {
               >
                 {tile.name}
               </Link>
-              <span className="shrink-0 bg-mk-butter px-1.5 py-0.5 text-[9px] leading-[13px] font-bold text-mk-brown">{tile.pickupLabel.replace(/^Retrait en /, "Retrait ")}</span>
+              <span className="shrink-0 bg-mk-butter px-1.5 py-0.5 text-[9px] leading-[13px] font-bold text-mk-brown">Retrait {pickupTime}</span>
             </div>
             <p className="truncate text-[11px] leading-4 text-mk-muted">{tile.address}</p>
             <div className="flex items-center justify-between gap-2 text-[10px] leading-[15px]">

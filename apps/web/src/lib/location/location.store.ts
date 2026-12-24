@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -37,7 +38,11 @@ const useUserLocationInternal = create<{ state: UserLocationState; actions: User
     (set) => ({
       state: DEFAULT_STATE,
       actions: {
-        setLocation: (place, radiusKm) => set({ state: { place, radiusKm, source: "user" } }),
+        // Only a new place is the visitor's own pick: changing the radius alone
+        // keeps the current source, so a detected (or default) place can still
+        // be replaced by the IP guess or the browser's position later.
+        setLocation: (place, radiusKm) =>
+          set((current) => ({ state: { place, radiusKm, source: samePlace(current.state.place, place) ? current.state.source : "user" } })),
         setDetectedPlace: (place, source) =>
           set((current) => (current.state.source === "user" ? current : { state: { ...current.state, place, source } })),
       },
@@ -47,18 +52,32 @@ const useUserLocationInternal = create<{ state: UserLocationState; actions: User
       storage: createJSONStorage(() => localStorage),
       // v1: a city name and a postal code without a position — start again from the default.
       // v2: no `source` — anything but the default place was the visitor's own pick.
-      version: 3,
-      migrate: (persisted, version) => {
-        if (version === 2) {
-          const state = (persisted as { state?: Omit<UserLocationState, "source"> }).state;
-          if (state?.place) return { state: { ...state, source: state.place.label === DEFAULT_PLACE.label ? "default" : "user" } };
-        }
-        return { state: DEFAULT_STATE };
-      },
+      // v3: a radius-only change marked the default place as "user", which
+      // froze it forever — the default place is never a pick.
+      version: 4,
+      migrate: migrateUserLocation,
       partialize: (store) => ({ state: store.state }),
     }
   )
 );
+
+/** Persisted state from an older version → the current one (see `version` above). */
+export function migrateUserLocation(persisted: unknown, version: number): { state: UserLocationState } {
+  if (version === 2 || version === 3) {
+    const state = (persisted as { state?: Partial<UserLocationState> } | null)?.state;
+    if (state?.place && typeof state.radiusKm === "number") {
+      const isDefault = samePlace(state.place, DEFAULT_PLACE);
+      const source: UserPlaceSource = isDefault ? "default" : version === 2 ? "user" : (state.source ?? "user");
+      return { state: { place: state.place, radiusKm: state.radiusKm, source } };
+    }
+  }
+  return { state: DEFAULT_STATE };
+}
+
+/** Same place: same label at the same position (the picker re-sends the current place when only the radius changes). */
+export function samePlace(a: UserPlace, b: UserPlace): boolean {
+  return a.label === b.label && a.coordinates.latitude === b.coordinates.latitude && a.coordinates.longitude === b.coordinates.longitude;
+}
 
 export const useUserLocationState = (): UserLocationState => useUserLocationInternal((s) => s.state);
 export const useUserLocationActions = (): UserLocationActions => useUserLocationInternal((s) => s.actions);
@@ -70,6 +89,20 @@ export function onUserLocationHydrated(callback: () => void): () => void {
     return () => {};
   }
   return useUserLocationInternal.persist.onFinishHydration(callback);
+}
+
+/**
+ * False on the server render and until the remembered place is read from
+ * `localStorage`: place-dependent text (header, breadcrumbs, "à Rennes",
+ * neighbourhoods) shows a neutral state meanwhile instead of flashing the
+ * default Saint-Étienne first.
+ */
+export function useUserLocationHydrated(): boolean {
+  return useSyncExternalStore(subscribeToHydration, () => useUserLocationInternal.persist.hasHydrated(), () => false);
+}
+
+function subscribeToHydration(onChange: () => void): () => void {
+  return useUserLocationInternal.persist.onFinishHydration(onChange);
 }
 
 export const getUserLocationState = (): UserLocationState => useUserLocationInternal.getState().state;

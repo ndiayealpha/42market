@@ -25,7 +25,6 @@ export interface HomeRailProps {
   onChange: (filters: HomeStoreFilters) => void;
   counts: HomeRailCounts;
   origins: string[];
-  clickCollectLabel: string;
   /** Services declared by the shops around (extra checkboxes beyond the Figma ones). */
   declaredServices: MerchantServiceDto[];
   newArrivalsHref: string;
@@ -63,7 +62,7 @@ function RailGroup({ title, children }: { title: string; children: ReactNode }) 
 }
 
 /** Figma "LEFT PERSISTENT RAIL": shortcuts, origin filter, in-store services. Every count is real; a shortcut without data is not shown. */
-export function HomeRail({ filters, onChange, counts, origins, clickCollectLabel, declaredServices, newArrivalsHref, favoritesHref }: HomeRailProps) {
+export function HomeRail({ filters, onChange, counts, origins, declaredServices, newArrivalsHref, favoritesHref }: HomeRailProps) {
   const quick = (value: HomeQuickFilter) => ({
     "aria-pressed": filters.quick === value,
     onClick: () => onChange({ ...filters, quick: value }),
@@ -109,9 +108,6 @@ export function HomeRail({ filters, onChange, counts, origins, clickCollectLabel
       )}
 
       <RailGroup title="Services en boutique">
-        <Check checked={filters.services.includes("click-collect")} onToggle={() => toggleService("click-collect")}>
-          {clickCollectLabel}
-        </Check>
         {homeServiceOptions(declaredServices).map((service) => (
           <Check key={service} checked={filters.services.includes(service)} onToggle={() => toggleService(service)}>
             {STORE_SERVICE_SHORT_LABELS[service]}

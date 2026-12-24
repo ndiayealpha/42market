@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import type { CartLine } from "@/src/domain/cart";
+import { maxLineQuantity, type CartLine } from "@/src/domain/cart";
 import { getCartActions } from "@/src/lib/cart/cart.store";
 
 /**
@@ -45,15 +45,21 @@ const useCartLinesInternal = create<{ state: CartLinesState; actions: CartLinesA
       state: { storeSlug: null, storeName: null, lines: [] },
       actions: {
         addLine: (storeSlug, storeName, line) => {
-          const quantity = line.quantity ?? 1;
+          const requested = line.quantity ?? 1;
+          let added = 0;
           set((current) => {
             const existing = current.state.lines.find((l) => l.productId === line.productId);
+            // Never above the shop's last known stock (see `repriceLines`) nor the per-line cap.
+            const ceiling = maxLineQuantity({ stockQuantity: line.stockQuantity ?? existing?.stockQuantity });
+            const quantity = Math.min((existing?.quantity ?? 0) + requested, ceiling);
+            added = quantity - (existing?.quantity ?? 0);
+            if (added <= 0) return current;
             const lines = existing
-              ? current.state.lines.map((l) => (l.productId === line.productId ? { ...l, quantity: l.quantity + quantity } : l))
+              ? current.state.lines.map((l) => (l.productId === line.productId ? { ...l, quantity, stockQuantity: line.stockQuantity ?? l.stockQuantity } : l))
               : [...current.state.lines, { ...line, quantity }];
             return { state: { storeSlug, storeName, lines } };
           });
-          getCartActions().increment(quantity);
+          if (added > 0) getCartActions().increment(added);
         },
         updateQuantity: (lineId, quantity) => {
           if (quantity <= 0) {
@@ -103,3 +109,9 @@ export const useCartLinesActions = (): CartLinesActions => useCartLinesInternal(
 
 /** The current lines outside React (e.g. after an async call, when the rendered snapshot may be stale). */
 export const getCartLinesSnapshot = (): CartLine[] => useCartLinesInternal.getState().state.lines;
+
+/** The whole cart (shop + lines) outside React — the sign-in merge reads it after an async call. */
+export const getCartSnapshot = (): CartLinesState => useCartLinesInternal.getState().state;
+
+/** The cart's actions outside React (e.g. emptying it on sign-out). */
+export const getCartLinesActions = (): CartLinesActions => useCartLinesInternal.getState().actions;

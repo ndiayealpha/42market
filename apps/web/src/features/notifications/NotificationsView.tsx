@@ -1,7 +1,6 @@
 "use client";
 
 import type { NotificationCategory, NotificationStatusFilter } from "@/src/domain/notifications";
-import { useAccountSettings } from "@/src/hooks/useAccountSettings";
 import { useMarkAllNotificationsRead } from "@/src/hooks/useMarkNotificationRead";
 import { useNotificationCounts } from "@/src/hooks/useNotificationCounts";
 import { useNotificationsFeed } from "@/src/hooks/useNotificationsFeed";
@@ -17,14 +16,13 @@ export interface NotificationsViewProps {
   categoryFilter: NotificationCategory | "all";
 }
 
-/** Thin container: wires every hook (feed, counts, mark-read, reference store, account settings) and hands the resolved view model to the pure `NotificationsTemplate`. */
+/** Thin container: wires every hook (feed, counts, mark-read, reference store) and hands the resolved view model to the pure `NotificationsTemplate`. */
 export function NotificationsView({ userId, now, statusFilter, categoryFilter }: NotificationsViewProps) {
   const feed = useNotificationsFeed(statusFilter, categoryFilter);
   const { counts: countsForFilter } = useNotificationCounts(statusFilter);
   const { counts: globalCounts } = useNotificationCounts("all");
   const markAllAsRead = useMarkAllNotificationsRead();
   const referenceStoreQuery = useReferenceStore(userId);
-  const { settings } = useAccountSettings(userId);
 
   function buildHref(overrides: { status?: NotificationStatusFilter; category?: NotificationCategory | "all" }): string {
     const nextStatus = overrides.status ?? statusFilter;
@@ -59,7 +57,6 @@ export function NotificationsView({ userId, now, statusFilter, categoryFilter }:
       onLoadMore={feed.loadMore}
       referenceStore={referenceStoreQuery.store}
       isReferenceStoreLoading={referenceStoreQuery.isLoading}
-      isPhoneVerified={settings?.isPhoneVerified ?? false}
       averageNotificationsPerDay={globalCounts.averagePerDay}
     />
   );

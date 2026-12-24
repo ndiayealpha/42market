@@ -5,7 +5,6 @@ import { OrderTotals } from "@/src/components/molecules/OrderTotals/OrderTotals"
 import { buildOrderTotals } from "@/src/domain/cart";
 import { chargedLines, type FullOrder } from "@/src/domain/orders";
 
-import { GuaranteeNotice } from "./GuaranteeNotice";
 import { PaymentSummaryRow } from "./PaymentSummaryRow";
 
 export interface ReservedItemsCardProps {
@@ -14,6 +13,7 @@ export interface ReservedItemsCardProps {
 
 /** S6 — line items, totals, payment summary and the freshness guarantee. Counts `lines.length` — the SAME single counting rule Page K uses for its own "article(s)" pastille (resolves the maquette's own "3 articles" vs "3 références" inconsistency with one rule everywhere, even though each screen's own label word differs). */
 export function ReservedItemsCard({ order }: ReservedItemsCardProps) {
+  const isCancelled = order.status === "CANCELLED";
   const totals = buildOrderTotals(chargedLines(order.lines), { vatRatePercent: order.vatRatePercent, isPaid: order.payment.isPaid });
 
   return (
@@ -31,9 +31,9 @@ export function ReservedItemsCard({ order }: ReservedItemsCardProps) {
         ))}
       </div>
 
-      <OrderTotals lines={totals} />
-      <PaymentSummaryRow payment={order.payment} />
-      <GuaranteeNotice />
+      {/* The amount stays the order's value; what is due (nothing) is said once, in the payment row below. */}
+      <OrderTotals lines={totals} totalLabel={isCancelled ? "Total de la commande annulée" : undefined} />
+      <PaymentSummaryRow payment={order.payment} isCancelled={isCancelled} />
     </Card>
   );
 }

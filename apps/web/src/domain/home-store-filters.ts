@@ -5,8 +5,8 @@ import type { Store } from "./store";
 /** The rail's quick shortcuts that filter the grid (the others are links). */
 export type HomeQuickFilter = "all" | "open" | "promos";
 
-/** "click-collect" = the shop takes orders right now; the others are declared in-store services. */
-export type HomeServiceFilter = "click-collect" | MerchantServiceDto;
+/** A declared in-store service (every shop listed does Click & Collect: no filter for it). */
+export type HomeServiceFilter = MerchantServiceDto;
 
 export interface HomeStoreFilters {
   quick: HomeQuickFilter;
@@ -25,7 +25,6 @@ export const HOME_STORES_PAGE_SIZE = 9;
 export const HOME_ORIGINS_LIMIT = 5;
 
 function hasService(store: Store, service: HomeServiceFilter): boolean {
-  if (service === "click-collect") return store.acceptsOrders !== false;
   return store.services?.includes(service) ?? false;
 }
 

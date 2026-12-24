@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   countStoreCatalogFilters,
   DEFAULT_STORE_CATALOG_FILTERS,
+  getStoreCatalogTitle,
   hasActiveStoreCatalogFilters,
   parseStoreCatalogView,
   toStorePromoKind,
@@ -47,5 +48,15 @@ describe("toStorePromoKind", () => {
     expect(toStorePromoKind("anti-gaspi")).toBe("anti-gaspi");
     expect(toStorePromoKind("multibuy")).toBe("all");
     expect(toStorePromoKind(undefined)).toBe("all");
+  });
+});
+
+describe("getStoreCatalogTitle", () => {
+  it("names a rayon page after its aisle, the other views after the store", () => {
+    expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "tout", aisleLabel: "Riz & céréales", isAisle: true })).toBe("Riz & céréales");
+    expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "tout", isAisle: false })).toBe("Les rayons de Épicerie Lys");
+    expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "bons-plans", isAisle: false })).toBe("Bons plans de Épicerie Lys");
+    expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "bons-plans", aisleLabel: "Épices", isAisle: true })).toBe("Bons plans · Épices");
+    expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "nouveautes", isAisle: false })).toBe("Nouveautés de Épicerie Lys");
   });
 });

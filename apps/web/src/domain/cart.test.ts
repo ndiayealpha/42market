@@ -21,12 +21,11 @@ describe("computeVatAmount", () => {
 });
 
 describe("buildOrderTotals", () => {
-  it("builds subtotal, service, included and total lines from the reference 3-line cart, with one single VAT figure", () => {
+  it("builds subtotal, service and total lines from the reference 3-line cart, with one single VAT figure", () => {
     const lines = buildOrderTotals(LINES, { vatRatePercent: 5.5, isPaid: false });
     expect(lines).toEqual([
       { kind: "subtotal", amount: 19.8 },
       { kind: "service", label: "Préparation Click & Collect", infoText: expect.any(String) },
-      { kind: "included", label: "Conditionnement kraft recyclable" },
       { kind: "total", amount: 19.8, vatAmount: expect.closeTo(1.03, 2), vatRatePercent: 5.5, isPaid: false },
     ]);
   });

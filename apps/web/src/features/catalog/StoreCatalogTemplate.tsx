@@ -6,7 +6,8 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import type { Category } from "@/src/domain/store-merchandising";
 import type { CatalogScope, CatalogSortOption, Product } from "@/src/domain/catalog";
 import type { StoreDetail } from "@/src/domain/store-detail";
-import { getOpeningStatus } from "@/src/domain/store-detail";
+import { getOpeningStatus, hasOpeningHours } from "@/src/domain/store-detail";
+import { getStoreCatalogTitle } from "@/src/domain/store-catalog-filters";
 import { CategoriesSection } from "@/src/features/store-page/CategoriesSection";
 import { StoreHeaderCard } from "@/src/features/store-page/StoreHeaderCard";
 import { routes } from "@/src/lib/routing/routes";
@@ -17,8 +18,12 @@ import { ProductGrid } from "./ProductGrid";
 import { StoreContextBar } from "./StoreContextBar";
 
 export interface StoreCatalogTemplateProps {
+  /** The page already renders the shared `h1` (desktop and phone layouts live in the same DOM): don't add a second one. */
+  hidePageHeading?: boolean;
   store: StoreDetail;
   now: Date;
+  /** "15–20 min" — platform rules (`usePickupTime`). */
+  pickupTime: string;
   scope: CatalogScope;
   aisles: Category[];
   isAislesLoading: boolean;
@@ -56,6 +61,7 @@ function ProductGridSkeleton() {
 export function StoreCatalogTemplate({
   store,
   now,
+  pickupTime,
   scope,
   aisles,
   isAislesLoading,
@@ -71,17 +77,27 @@ export function StoreCatalogTemplate({
   onLoadMoreProducts,
   sort,
   onSortChange,
+  hidePageHeading = false,
 }: StoreCatalogTemplateProps) {
   const openingStatus = getOpeningStatus(store.openingHours, now);
   const activeAisleId = scope.type === "rayon" ? scope.slug : undefined;
 
   return (
     <Container className="flex flex-col gap-8 py-6">
-      <h1 className="sr-only">Tous les rayons — {store.name}</h1>
+      {!hidePageHeading && (
+        <h1 className="sr-only">
+          {getStoreCatalogTitle({
+            storeName: store.name,
+            view: "tout",
+            aisleLabel: activeAisleId ? aisles.find((aisle) => aisle.id === activeAisleId)?.label : undefined,
+            isAisle: Boolean(activeAisleId),
+          })}
+        </h1>
+      )}
 
       <StoreContextBar storeName={store.name} />
 
-      <StoreHeaderCard store={store} now={now} />
+      <StoreHeaderCard store={store} now={now} titleAs="h2" />
 
       <CategoriesSection
         categories={aisles}
@@ -101,7 +117,8 @@ export function StoreCatalogTemplate({
           displayedCount={products.length}
           totalCount={totalCount}
           isOpen={openingStatus.isOpen}
-          pickupMinutes={15}
+          hasOpeningHours={hasOpeningHours(store.openingHours)}
+          pickupTime={pickupTime}
           sort={sort}
           onSortChange={onSortChange}
         />
@@ -128,7 +145,7 @@ export function StoreCatalogTemplate({
         <LoadMore
           displayedCount={products.length}
           totalCount={totalCount}
-          cityName="Saint-Étienne"
+          cityName={store.address?.city}
           hasMore={hasMoreProducts}
           isLoading={isLoadingMoreProducts}
           isError={false}
@@ -137,17 +154,7 @@ export function StoreCatalogTemplate({
       )}
 
 
-      {/*
-        Rule 4.1 C4 asks for this inline band "juste au-dessus du Footer".
-        Deliberately NOT rendered here: the global `Footer` (every page,
-        not just this one) already renders this exact bar via its own
-        `FooterTrustBar` + the same `TRUST_ITEMS` fixture, immediately
-        below. Rendering it again produced a visible duplicate (verified
-        live). Existing Footer wins (rule 2: conflict between the maquette
-        and an existing shared component) — écart signalé in the compte-rendu.
-        `ReassuranceBand` itself is still exercised directly in Storybook
-        (Organisms/ReassuranceBand) and in the Page B template below.
-      */}
+      {/* No `ReassuranceBand` here: the global `Footer` already renders the same trust bar right below (a second one was a visible duplicate). */}
     </Container>
   );
 }

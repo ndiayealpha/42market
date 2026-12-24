@@ -69,6 +69,7 @@ export function ProductPurchaseBox({
       quantity,
       unitPrice: price,
       image,
+      stockQuantity: stockCount,
     });
     toast.show("Ajouté au cabas", "success");
   }

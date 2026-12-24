@@ -18,6 +18,7 @@ import { OrderNotifier } from "../notifications/order-notifier.js";
 import { PaymentsService, toCents } from "../payments/payments.service.js";
 import { PaymentGateway } from "../payments/payment-gateway.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { effectivePrice } from "../catalog/product-rules.js";
 import { acceptanceDeadline, isAcceptanceExpiry } from "./order-acceptance.js";
 import { canCustomerCancel, recordOrderEvent } from "./order-events.js";
 import { resolvePickupWindow } from "./pickup-slot.js";
@@ -49,6 +50,10 @@ export class OrdersService {
     if (input.lines.length === 0) {
       throw AppError.badRequest("EMPTY_CART", "Le panier est vide.");
     }
+
+    // A replay of the same checkout attempt (double click, network retry) returns the order already placed.
+    const replayed = await this.findReplayedOrder(userId, input.idempotencyKey);
+    if (replayed) return replayed;
 
     // Card payment exists only once the provider is configured (Stripe keys).
     const byCard = input.paymentMethod === "online";
@@ -95,14 +100,21 @@ export class OrdersService {
     const qrToken = randomBytes(16).toString("base64url");
     const pin = String(randomInt(100_000, 1_000_000));
 
-    const order = await this.db.$transaction(async (tx) => {
+    const order = await this.createOrderOnce(userId, input.idempotencyKey, () => this.db.$transaction(async (tx) => {
       // Reserve the units: a conditional decrement, so two concurrent
       // checkouts can never both take the last unit.
       for (const product of products) {
         const quantity = quantities.get(product.id) ?? 0;
         const reserved = await tx.product.updateMany({ where: { id: product.id, stockQuantity: { gte: quantity } }, data: { stockQuantity: { decrement: quantity } } });
         if (reserved.count === 0) {
-          throw AppError.conflict("INSUFFICIENT_STOCK", `Stock insuffisant pour « ${product.name} ».`, [{ field: `lines.${product.id}`, message: "Stock insuffisant." }]);
+          const left = Math.max(0, (await tx.product.findUnique({ where: { id: product.id }, select: { stockQuantity: true } }))?.stockQuantity ?? 0);
+          throw AppError.conflict(
+            "INSUFFICIENT_STOCK",
+            left > 0
+              ? `Stock insuffisant pour « ${product.name} » : il en reste ${left}. Ajustez la quantité dans votre cabas.`
+              : `« ${product.name} » n'est plus en stock. Retirez-le de votre cabas pour continuer.`,
+            [{ field: `lines.${product.id}`, message: String(left) }]
+          );
         }
       }
 
@@ -130,11 +142,12 @@ export class OrdersService {
                 stripeAccountId,
                 // The commission rate is frozen now: a later change never reprices this order.
                 platformFeePercent: rules.commissionPercent,
-                authorizedAmountCents: toCents(products.reduce((sum, product) => sum + product.price * (quantities.get(product.id) ?? 0), 0)),
+                authorizedAmountCents: toCents(products.reduce((sum, product) => sum + effectivePrice(product, now) * (quantities.get(product.id) ?? 0), 0)),
               }
             : {}),
           qrToken,
           pin,
+          idempotencyKey: input.idempotencyKey ?? null,
           items: {
             create: products.map((product) => ({
               id: createId(),
@@ -142,7 +155,8 @@ export class OrdersService {
               name: product.name,
               packagingLabel: product.packagingLabel,
               quantity: quantities.get(product.id) ?? 0,
-              unitPrice: product.price,
+              // The price the customer saw: a promotion that ended (or hasn't started) no longer applies.
+              unitPrice: effectivePrice(product, now),
               image: { src: product.imageUrl ?? undefined, alt: product.name },
             })),
           },
@@ -159,13 +173,40 @@ export class OrdersService {
       if (!byCard) await this.clearCart(tx, userId);
 
       return created;
-    });
+    }));
+    if ("replayed" in order) return order.replayed;
 
     if (!byCard) {
       await this.notifier.notifyShop(order, "placed");
       return { ...toOrderDto(order), checkoutUrl: null };
     }
     return this.openCheckout(userId, order);
+  }
+
+  private async findReplayedOrder(userId: string, idempotencyKey: string | undefined): Promise<PlaceOrderResponse | null> {
+    if (!idempotencyKey) return null;
+    const existing = await this.db.order.findUnique({ where: { userId_idempotencyKey: { userId, idempotencyKey } }, include: ORDER_INCLUDE });
+    // The Stripe page of a card order is reopened from the order page ("Reprendre le paiement").
+    return existing ? { ...toOrderDto(existing), checkoutUrl: null } : null;
+  }
+
+  /**
+   * Two identical requests at the same instant both pass the replay check:
+   * the unique (user, key) index lets one transaction commit, the other rolls
+   * back (its stock reservation with it) and answers with the winner's order.
+   * The loser can also fail earlier — e.g. INSUFFICIENT_STOCK on the last
+   * units, which the winner just took: whatever the error, a request with a
+   * key looks for the winner's order before giving up, so a network retry
+   * never reads "plus en stock" for an order that exists.
+   */
+  private async createOrderOnce<T>(userId: string, idempotencyKey: string | undefined, create: () => Promise<T>): Promise<T | { replayed: PlaceOrderResponse }> {
+    try {
+      return await create();
+    } catch (error) {
+      const replayed = idempotencyKey || isUniqueViolation(error) ? await this.findReplayedOrder(userId, idempotencyKey) : null;
+      if (replayed) return { replayed };
+      throw error;
+    }
   }
 
   private async clearCart(tx: Prisma.TransactionClient, userId: string): Promise<void> {
@@ -202,6 +243,9 @@ export class OrdersService {
       return { ...toOrderDto(updated), checkoutUrl: session.url };
     } catch (error) {
       await this.payments.cancelUnpaidOrder({ orderId: order.id }, "FAILED");
+      // This attempt placed nothing: free its key, so a retry with it (e.g. "réglez sur place") places a real
+      // order instead of replaying this cancelled one as a success.
+      await this.db.order.updateMany({ where: { id: order.id, status: "CANCELLED" }, data: { idempotencyKey: null } }).catch(() => undefined);
       if (error instanceof AppError) throw error;
       throw new AppError(502, "PAYMENT_PROVIDER_ERROR", "Le service de paiement ne répond pas : votre commande n'a pas été passée. Réessayez ou réglez sur place.");
     }
@@ -212,7 +256,7 @@ export class OrdersService {
     const [orders, totalCount] = await Promise.all([
       this.db.order.findMany({
         where: { userId },
-        include: { items: { select: { unitPrice: true, quantity: true, isAvailable: true } } },
+        include: { items: { select: { unitPrice: true, quantity: true, isAvailable: true } }, review: { select: { id: true } } },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         skip: page.cursor,
         take: page.limit,
@@ -227,6 +271,8 @@ export class OrdersService {
       isExpress: order.isExpress,
       amount: order.items.reduce((sum, item) => (item.isAvailable ? sum + item.unitPrice * item.quantity : sum), 0),
       status: order.status,
+      isPaid: order.isPaid,
+      hasReview: order.review !== null,
     }));
     return { orders: entries, nextCursor: nextCursorOf(page.cursor, page.limit, totalCount), totalCount };
   }
@@ -306,4 +352,8 @@ function toOrderDto(order: OrderWithItems): OrderDto {
     createdAtIso: order.createdAt.toISOString(),
     updatedAtIso: order.updatedAt.toISOString(),
   };
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
 }

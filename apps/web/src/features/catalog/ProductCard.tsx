@@ -40,6 +40,7 @@ function toCartItem(product: {
   image: { src?: string; alt: string };
   storeSlug: string;
   storeName: string;
+  stockQuantity?: number;
 }): CartProductInput {
   return {
     id: product.id,
@@ -49,6 +50,7 @@ function toCartItem(product: {
     image: product.image,
     storeSlug: product.storeSlug,
     storeName: product.storeName,
+    stockQuantity: product.stockQuantity,
   };
 }
 

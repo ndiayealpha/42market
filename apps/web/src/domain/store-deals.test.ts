@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   assembleDealsBlocks,
+  countStoresWithPurchasablePromos,
+  hasPurchasablePromo,
   filterDealsByMinDiscount,
   formatPromoCountLabel,
   parseMinDiscountPercent,
@@ -96,5 +98,15 @@ describe("assembleDealsBlocks", () => {
     const stores = [makeStore("a", 1), makeStore("b", 1), makeStore("c", 1)];
     const blocks = assembleDealsBlocks(stores, "vip");
     expect(blocks.every((b) => b.kind === "store")).toBe(true);
+  });
+});
+
+describe("countStoresWithPurchasablePromos", () => {
+  it("counts a shop once it has at least one promo in stock — same rule as the API's promoCount", () => {
+    const inStock = makeProduct("a", 1, 2);
+    const outOfStock = { ...makeProduct("b", 1, 2), isOutOfStock: true };
+    const stores = [makeStore("only-out", 50, [outOfStock]), makeStore("mixed", 50, [outOfStock, inStock]), makeStore("empty", 0, [])];
+    expect(countStoresWithPurchasablePromos(stores)).toBe(1);
+    expect(stores.map(hasPurchasablePromo)).toEqual([false, true, false]);
   });
 });

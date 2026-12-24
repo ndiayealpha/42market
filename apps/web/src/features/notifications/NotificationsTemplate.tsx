@@ -35,8 +35,6 @@ export interface NotificationsTemplateProps {
   referenceStore: ReferenceStore | null;
   isReferenceStoreLoading: boolean;
 
-  isPhoneVerified: boolean;
-
   averageNotificationsPerDay: number;
 }
 
@@ -63,7 +61,6 @@ export function NotificationsTemplate({
   onLoadMore,
   referenceStore,
   isReferenceStoreLoading,
-  isPhoneVerified,
   averageNotificationsPerDay,
 }: NotificationsTemplateProps) {
   return (
@@ -106,7 +103,7 @@ export function NotificationsTemplate({
           {!isReferenceStoreLoading && (
             <ReferenceStoreCard store={referenceStore} now={now} changeStoreHref={`${routes.main.favorites}?onglet=epiceries`} />
           )}
-          <AlertSettingsCard userId={userId} isPhoneVerified={isPhoneVerified} />
+          <AlertSettingsCard userId={userId} />
           <ZeroSpamCard averagePerDay={averageNotificationsPerDay} />
         </div>
       </div>

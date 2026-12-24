@@ -9,6 +9,7 @@ export function NotFoundView() {
     <Container className="flex flex-1 items-center justify-center py-16">
       <EmptyState
         icon="search"
+        titleAs="h1"
         title="404 — Cette page n'existe pas"
         description="Le lien suivi est introuvable ou n'est plus disponible. Essayez l'accueil ou retrouvez une épicerie près de chez vous."
         action={

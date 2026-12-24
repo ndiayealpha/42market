@@ -55,6 +55,7 @@ export function DealCard({ product, eager }: DealCardProps) {
       image: product.image,
       storeSlug: product.storeSlug,
       storeName: product.storeName,
+      stockQuantity: product.stockQuantity,
     });
 
   return (

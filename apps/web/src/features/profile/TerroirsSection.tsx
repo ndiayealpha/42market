@@ -2,7 +2,6 @@ import { CardGrid } from "@/src/components/layout/CardGrid/CardGrid";
 import { Section } from "@/src/components/layout/Section/Section";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
-import { TextLink } from "@/src/components/atoms/Link/Link";
 import type { Terroir } from "@/src/domain/terroir";
 
 import { AddTerroirCard } from "./AddTerroirCard";
@@ -13,7 +12,6 @@ export interface TerroirsSectionProps {
   suggestionLabel: string;
   isLoading: boolean;
   isError: boolean;
-  editHref: string;
 }
 
 function TerroirsSkeleton() {
@@ -26,17 +24,13 @@ function TerroirsSkeleton() {
   );
 }
 
-export function TerroirsSection({ terroirs, suggestionLabel, isLoading, isError, editHref }: TerroirsSectionProps) {
+/** Read from the origins of the customer's orders — nothing to edit by hand, so no "Modifier" link (it led to a page without any terroir field). */
+export function TerroirsSection({ terroirs, suggestionLabel, isLoading, isError }: TerroirsSectionProps) {
   return (
     <Section
       id="terroirs"
       title="Mes terroirs de cœur"
-      subtitle="Vos produits prioritaires et suggestions hebdomadaires s'adaptent à vos racines et découvertes culinaires."
-      action={
-        <TextLink href={editHref} variant="default">
-          Modifier
-        </TextLink>
-      }
+      subtitle="Déduits des origines des produits de vos commandes : ils évoluent avec vos achats."
     >
       <div className="mt-4">
         <AsyncSection isLoading={isLoading} isError={isError} skeleton={<TerroirsSkeleton />}>

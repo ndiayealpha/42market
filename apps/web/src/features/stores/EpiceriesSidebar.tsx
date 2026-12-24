@@ -7,7 +7,6 @@ import type { StoreListingFilters } from "@/src/domain/store-listing";
 
 export interface EpiceriesSidebarCounts {
   open: number;
-  quickPickup: number;
   promos: number;
 }
 
@@ -63,13 +62,6 @@ export function EpiceriesSidebar({ filters, counts, origins, services, onChange 
           trailing={counts.open > 0 ? <span aria-hidden className="size-1.5 rounded-full bg-mk-forest" /> : undefined}
         >
           Ouvert maintenant
-        </Check>
-        <Check
-          checked={filters.quickPickup}
-          onToggle={() => onChange({ ...filters, quickPickup: !filters.quickPickup })}
-          trailing={<span className="text-[10px] text-mk-muted">{counts.quickPickup}</span>}
-        >
-          Retrait &lt; 15 min
         </Check>
         <Check
           tone="red"

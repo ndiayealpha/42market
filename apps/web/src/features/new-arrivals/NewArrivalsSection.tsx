@@ -5,6 +5,7 @@ import { routes } from "@/src/lib/routing/routes";
 
 import { NewArrivalsRail } from "./NewArrivalsRail";
 import { StoreInitials, type StoreInitialsTone } from "./StoreInitials";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 
 export interface NewArrivalsSectionProps {
   section: NewArrivalSectionData;
@@ -20,6 +21,7 @@ const TONES: StoreInitialsTone[] = ["dark", "butter", "blush"];
  * then the shop's rail.
  */
 export function NewArrivalsSection({ section, index }: NewArrivalsSectionProps) {
+  const pickupTime = usePickupTime();
   const anchorId = getNewArrivalsAnchorId(section.stores.map((store) => store.slug));
   const names = section.stores.map((store) => store.name);
   const title = names.join(" & ");
@@ -34,7 +36,7 @@ export function NewArrivalsSection({ section, index }: NewArrivalsSectionProps) 
             {title}
           </h2>
           <span className="shrink-0 border border-mk-line/70 bg-mk-blush px-2 py-0.5 text-[10px] leading-[15px] font-medium text-mk-ink">
-            • {section.pickupLabel.replace(/^Retrait en /, "Retrait ")}
+            • Retrait {pickupTime}
           </span>
         </div>
         {primaryStore && (

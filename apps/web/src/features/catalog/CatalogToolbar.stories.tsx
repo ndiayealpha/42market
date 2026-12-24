@@ -7,7 +7,7 @@ const meta = {
   title: "Catalog/CatalogToolbar",
   component: CatalogToolbar,
   tags: ["autodocs"],
-  args: { displayedCount: 24, totalCount: 240, isOpen: true, pickupMinutes: 15, sort: "populaires", onSortChange: fn() },
+  args: { displayedCount: 24, totalCount: 240, isOpen: true, pickupTime: "15–20 min", sort: "populaires", onSortChange: fn() },
 } satisfies Meta<typeof CatalogToolbar>;
 
 export default meta;

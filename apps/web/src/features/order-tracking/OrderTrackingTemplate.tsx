@@ -32,14 +32,17 @@ export function OrderTrackingTemplate({ order, now }: OrderTrackingTemplateProps
       <PaymentPendingCard order={order} />
       <CancelOrderCard order={order} />
       <PickupPassCard order={order} now={now} />
-      <OrderReviewCard orderId={order.id} isCollected={order.status === "COMPLETED"} />
+      {/* `#avis`: the order history's "Donner mon avis" lands here. */}
+      <div id="avis" className="scroll-mt-28">
+        <OrderReviewCard orderId={order.id} isCollected={order.status === "COMPLETED"} />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6 lg:col-start-1 lg:row-start-1">
           <OrderTrackingTimeline order={order} now={now} />
         </div>
         <div className="lg:col-start-1 lg:row-start-2">
-          <TrackingStoreSection store={order.store} />
+          <TrackingStoreSection store={order.store} isCancelled={order.status === "CANCELLED"} />
         </div>
         <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
           <ReservedItemsCard order={order} />

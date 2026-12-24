@@ -8,9 +8,10 @@ import { UserDistance } from "@/src/components/atoms/UserDistance/UserDistance";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import type { CatalogScope } from "@/src/domain/catalog";
 import type { StoreCatalogView } from "@/src/domain/store-catalog-filters";
-import { getCompactOpeningLabel, type StoreDetail } from "@/src/domain/store-detail";
+import { getCompactOpeningLabel, hasOpeningHours, type StoreDetail } from "@/src/domain/store-detail";
 import type { Category } from "@/src/domain/store-merchandising";
 import { MaskIcon } from "@/src/features/home/MaskIcon";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { formatNumber, formatRating } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
@@ -149,6 +150,7 @@ export function StoreSidebar({ store, now, isFavorite, aisles, isAislesLoading, 
 export function StoreIdentityCard({ store, now, isFavorite, onOpenInfo, className = "" }: { store: StoreDetail; now: Date; isFavorite: boolean; onOpenInfo: () => void; className?: string }) {
   const [imageFailed, setImageFailed] = useState(false);
   const toggleFavorite = useToggleFavorite("store");
+  const pickupTime = usePickupTime();
   const status = getCompactOpeningLabel(store.openingHours, now);
 
   return (
@@ -204,14 +206,16 @@ export function StoreIdentityCard({ store, now, isFavorite, onOpenInfo, classNam
 
         <div className="flex items-center justify-between border-t border-white/15 pt-[11px]">
           <span className="flex items-center gap-1 text-[10px] leading-[15px] text-mk-blush">
-            {store.acceptsOrders === false ? (
+            {!hasOpeningHours(store.openingHours) ? (
+              <span className="font-semibold text-mk-butter">Commande indisponible</span>
+            ) : store.acceptsOrders === false ? (
               <span className="font-semibold text-mk-butter">Commandes en pause</span>
-            ) : store.pickupMinutes ? (
+            ) : (
               <>
                 <MaskIcon src={`${STORE_ICONS}/clock.svg`} size={12} />
-                Retrait {store.pickupMinutes} min
+                Retrait {pickupTime}
               </>
-            ) : null}
+            )}
           </span>
           <span className="flex items-center gap-1.5">
             <button

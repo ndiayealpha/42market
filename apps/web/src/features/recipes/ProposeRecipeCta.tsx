@@ -9,7 +9,7 @@ export function ProposeRecipeCta() {
     <div className="flex flex-col gap-4 rounded-2xl border-2 border-dashed border-catalog-line bg-surface p-6 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <Chip tone="cream" size="sm" shape="pill" uppercase className="w-fit font-bold">
-          <Icon name="user" size={12} /> Cuisinières &amp; Cuisiniers de Saint-Étienne
+          <Icon name="user" size={12} /> Cuisinières &amp; Cuisiniers de quartier
         </Chip>
         <h2 className="mt-2 font-heading text-lg font-extrabold text-foreground-strong sm:text-xl">Vous avez une recette de famille secrète ?</h2>
         <p className="mt-1 max-w-xl text-sm text-ink-muted">

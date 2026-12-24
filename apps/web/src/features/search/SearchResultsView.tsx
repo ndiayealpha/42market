@@ -3,7 +3,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { parseSearchFilters, type SearchSortOption } from "@/src/domain/search";
+import { formatSearchArea } from "@/src/domain/user-location";
 import { useSearchResults } from "@/src/hooks/useSearchResults";
+import { useUserLocationState } from "@/src/lib/location/location.store";
 import { routes } from "@/src/lib/routing/routes";
 
 import type { SearchFilterBarOverrides } from "./SearchFilterBar";
@@ -36,6 +38,7 @@ export function SearchResultsView({ query }: SearchResultsViewProps) {
   });
 
   const { summary, isLoading, isError, refetch } = useSearchResults(query, filters);
+  const { place, radiusKm } = useUserLocationState();
 
   function buildHref(overrides: FilterOverrides): string {
     const next = {
@@ -64,6 +67,7 @@ export function SearchResultsView({ query }: SearchResultsViewProps) {
       filters={filters}
       buildFilterHref={buildHref}
       onSortChange={handleSortChange}
+      searchArea={formatSearchArea(place, radiusKm)}
     />
   );
 }

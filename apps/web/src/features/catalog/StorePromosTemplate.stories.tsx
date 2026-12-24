@@ -10,7 +10,6 @@ import {
   PROMO_SCOPE_OPTIONS,
   STORES_OPEN_FOR_EXPRESS_PICKUP_COUNT,
   STORE_PROMOS,
-  CATALOG_REASSURANCE_CARDS,
 } from "@/src/data/promotions.mock";
 
 import { StorePromosTemplate } from "./StorePromosTemplate";
@@ -42,7 +41,6 @@ const meta = {
     isStorePromosLoading: false,
     isStorePromosError: false,
     onRetryStorePromos: fn(),
-    reassuranceCards: CATALOG_REASSURANCE_CARDS,
   },
 } satisfies Meta<typeof StorePromosTemplate>;
 

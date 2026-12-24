@@ -35,10 +35,13 @@ export function StorePromoList({ stores, openForExpressPickupCount, isLoading, i
       title="Toutes les épiceries avec promotions actives"
       subtitle="Commandez vos paniers en ligne et retirez-les sans frais en boutique."
       action={
-        <span className="flex items-center gap-1.5 text-sm font-medium text-success">
-          <span aria-hidden>●</span>
-          {formatNumber(openForExpressPickupCount)} boutiques ouvertes aux retraits express
-        </span>
+        // No "0 boutiques ouvertes" line: nothing open around = nothing to announce.
+        !isLoading && openForExpressPickupCount > 0 ? (
+          <span className="flex items-center gap-1.5 text-sm font-medium text-success">
+            <span aria-hidden>●</span>
+            {openForExpressPickupCount === 1 ? "1 boutique ouverte" : `${formatNumber(openForExpressPickupCount)} boutiques ouvertes`} aux retraits
+          </span>
+        ) : undefined
       }
     >
       <div className="mt-4">

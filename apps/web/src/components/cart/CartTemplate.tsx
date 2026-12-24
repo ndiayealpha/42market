@@ -10,21 +10,19 @@ import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import { QuantityStepper } from "@/src/components/atoms/QuantityStepper/QuantityStepper";
 import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
 import { OrderTotals } from "@/src/components/molecules/OrderTotals/OrderTotals";
-import { buildOrderTotals, computeLineTotal, formatOrderTotalAmount, type CartLine } from "@/src/domain/cart";
+import { buildOrderTotals, computeLineTotal, formatOrderTotalAmount, LOW_STOCK_HINT_THRESHOLD, maxLineQuantity, type CartLine } from "@/src/domain/cart";
 import { VAT_RATE_PERCENT } from "@/src/lib/constants";
 import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
-/** No per-line stock ceiling exists on `CartLine` (Phase 0 audit) — a generic UI cap keeps the stepper usable without inventing fake stock data. */
-const MAX_QUANTITY_PER_LINE = 20;
 /** How long "Annuler" stays offered after a line is removed. */
 const UNDO_DELAY_MS = 6_000;
 
 /** What the cart page shows about the pickup shop — all optional: only what the shop has published. */
 export interface CartStoreInfo {
   slug: string;
-  /** Announced pickup delay ("prête en ~15 min"). */
-  pickupMinutes?: number;
+  /** The platform's pickup delay ("15–20 min", `usePickupTime`). */
+  pickupTime?: string;
   address?: { street: string; city: string };
   /** False while the shop paused new orders: checkout would refuse, so the page says so up front. */
   acceptsOrders?: boolean;
@@ -44,6 +42,8 @@ export interface CartTemplateProps {
   onDismissRemoved?: () => void;
   /** Checkout bounced back: this shop hasn't published the phone/address a Click & Collect order needs yet. */
   checkoutUnavailable?: boolean;
+  /** "LoirIvoire est à 412 km de Rennes…" — the shop lies beyond the header's radius: checkout waits for an explicit confirmation. */
+  outOfReachWarning?: string | null;
 }
 
 function articleCount(lines: CartLine[]): string {
@@ -70,7 +70,9 @@ export function CartTemplate({
   onUndoRemove,
   onDismissRemoved,
   checkoutUnavailable = false,
+  outOfReachWarning = null,
 }: CartTemplateProps) {
+  const [farPickupConfirmed, setFarPickupConfirmed] = useState(false);
   const undoToast = removedLine && onUndoRemove && (
     <UndoToast key={removedLine.id} name={removedLine.name} onUndo={onUndoRemove} onDismiss={onDismissRemoved} />
   );
@@ -97,6 +99,7 @@ export function CartTemplate({
   const totals = buildOrderTotals(lines, { vatRatePercent: VAT_RATE_PERCENT, isPaid: false });
   const total = totals.find((line) => line.kind === "total");
   const ordersPaused = store?.acceptsOrders === false;
+  const checkoutEnabled = !ordersPaused && (!outOfReachWarning || farPickupConfirmed);
   const shopLabel = storeName ?? "Cette épicerie";
 
   return (
@@ -130,8 +133,22 @@ export function CartTemplate({
               Réessayez plus tard ou choisissez une autre épicerie.
             </Notice>
           )}
+          {outOfReachWarning && (
+            <Notice>
+              <span className="block">{outOfReachWarning}</span>
+              <label className="mt-2 flex items-start gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-mk-brown"
+                  checked={farPickupConfirmed}
+                  onChange={(event) => setFarPickupConfirmed(event.target.checked)}
+                />
+                Je confirme retirer ma commande dans cette épicerie.
+              </label>
+            </Notice>
+          )}
           <div className="hidden flex-col gap-3 lg:flex">
-            <CheckoutButton enabled={!ordersPaused} />
+            <CheckoutButton enabled={checkoutEnabled} paused={ordersPaused} />
             <NextStepsHint />
           </div>
         </aside>
@@ -145,7 +162,7 @@ export function CartTemplate({
             <p className="text-lg font-extrabold text-foreground-strong">{total ? formatOrderTotalAmount(total.amount) : ""}</p>
           </div>
           <div className="min-w-0 flex-1">
-            <CheckoutButton enabled={!ordersPaused} />
+            <CheckoutButton enabled={checkoutEnabled} paused={ordersPaused} />
           </div>
         </div>
         <div className="mt-2">
@@ -160,7 +177,7 @@ export function CartTemplate({
 
 function StoreHeader({ storeName, store }: { storeName: string; store?: CartStoreInfo | null }) {
   const details = [
-    store?.pickupMinutes ? `Retrait en boutique · prête en ~${store.pickupMinutes} min` : "Retrait en boutique",
+    store?.pickupTime ? `Retrait en boutique · prête en ${store.pickupTime}` : "Retrait en boutique",
     store?.address ? `${store.address.street}, ${store.address.city}` : null,
   ].filter(Boolean);
 
@@ -211,13 +228,16 @@ function CartLineRow({
               {formatPrice(line.unitPrice)} l&apos;unité
             </p>
             {line.accrocheLabel && <p className="mt-0.5 text-xs font-semibold text-success">{line.accrocheLabel}</p>}
+            {line.stockQuantity !== undefined && line.stockQuantity <= LOW_STOCK_HINT_THRESHOLD && (
+              <p className="mt-0.5 text-xs font-semibold text-danger">Plus que {line.stockQuantity} en stock</p>
+            )}
           </div>
           {/* Phones: the line total sits by the name; from `sm` it gets its own column after the stepper. */}
           <p className="shrink-0 text-sm font-bold text-foreground-strong sm:hidden">{lineTotal}</p>
         </div>
 
         <div className="flex items-center justify-between gap-3 sm:justify-end sm:gap-4">
-          <QuantityStepper value={line.quantity} max={MAX_QUANTITY_PER_LINE} onChange={(quantity) => onUpdateQuantity(line.id, quantity)} className="rounded-lg" />
+          <QuantityStepper value={line.quantity} max={Math.max(line.quantity, maxLineQuantity(line))} onChange={(quantity) => onUpdateQuantity(line.id, quantity)} className="rounded-lg" />
           <p className="hidden w-20 text-right text-sm font-bold text-foreground-strong sm:block">{lineTotal}</p>
           <button
             type="button"
@@ -233,11 +253,11 @@ function CartLineRow({
   );
 }
 
-function CheckoutButton({ enabled }: { enabled: boolean }) {
+function CheckoutButton({ enabled, paused }: { enabled: boolean; paused: boolean }) {
   if (!enabled) {
     return (
       <Button variant="primary-lg" disabled className="cursor-not-allowed opacity-50">
-        Commandes en pause
+        {paused ? "Commandes en pause" : "Finaliser Click & Collect"}
       </Button>
     );
   }

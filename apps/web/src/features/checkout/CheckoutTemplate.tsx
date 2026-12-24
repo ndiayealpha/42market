@@ -1,6 +1,7 @@
 import type { CartLine } from "@/src/domain/cart";
 import type { CheckoutStepId, CheckoutStepState, PaymentMethodId, PlaceOrderError } from "@/src/domain/checkout";
 import type { StoreDetailWithContact } from "@/src/domain/store-detail";
+import { StoreReachNotice } from "@/src/features/location/StoreReachNotice";
 
 import { CheckoutHeader } from "./CheckoutHeader";
 import { CheckoutHelpCard } from "./CheckoutHelpCard";
@@ -24,7 +25,7 @@ export interface CheckoutTemplateProps {
   now: Date;
   store: StoreDetailWithContact;
   cartLines: CartLine[];
-  isPhoneVerified: boolean;
+  emailOnOrderReady: boolean;
   stepStates: Record<CheckoutStepId, CheckoutStepState>;
   selectedSlotId: string | undefined;
   selectedSlotLabel: string | undefined;
@@ -50,7 +51,7 @@ export function CheckoutTemplate({
   now,
   store,
   cartLines,
-  isPhoneVerified,
+  emailOnOrderReady,
   stepStates,
   selectedSlotId,
   selectedSlotLabel,
@@ -64,13 +65,15 @@ export function CheckoutTemplate({
   return (
     <div className="mk-square mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 pt-3 pb-10 sm:gap-5">
       <CheckoutHeader hasExpressPromise={hasExpressPromiseToday} />
+      {/* The cart asked to confirm a shop beyond the header's radius; reached directly, the warning still shows here. */}
+      <StoreReachNotice storeSlug={store.id} storeName={store.name} />
       <CheckoutStepper storeName={store.name} selectedSlotLabel={selectedSlotLabel} stepStates={stepStates} />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_455px]">
         <div className="flex min-w-0 flex-col gap-5">
           <CheckoutStoreSection store={store} now={now} />
           <PickupSlotPicker now={now} store={store} selectedSlotId={selectedSlotId} onSelectSlot={onSelectSlot} />
-          <CheckoutReassuranceRow isPhoneVerified={isPhoneVerified} paymentMethod={paymentMethod} />
+          <CheckoutReassuranceRow emailOnOrderReady={emailOnOrderReady} paymentMethod={paymentMethod} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">

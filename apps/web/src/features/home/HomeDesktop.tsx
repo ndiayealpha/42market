@@ -6,7 +6,6 @@ import type { MerchantServiceDto } from "@42markets/contracts";
 
 import { type DealFigures, toHomePromoTiles } from "@/src/domain/home-promos";
 import {
-  clickCollectLabel,
   DEFAULT_HOME_STORE_FILTERS,
   filterHomeStores,
   HOME_STORES_PAGE_SIZE,
@@ -17,7 +16,7 @@ import {
 } from "@/src/domain/home-store-filters";
 import type { Store } from "@/src/domain/store";
 import { sortStores, type StoreListingSort } from "@/src/domain/store-listing";
-import type { UserPlace } from "@/src/domain/user-location";
+import { formatPlaceArea, type UserPlace } from "@/src/domain/user-location";
 import { PreordersSection } from "@/src/features/preorders/PreordersSection";
 import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 import { useFavoriteCounts } from "@/src/hooks/useFavoriteCounts";
@@ -70,6 +69,11 @@ export function HomeDesktop({ nearbyStores, storesLoading, place, radiusKm, deal
   );
   const shown = useMemo(() => sortStores(filterHomeStores(nearbyStores, filters), sort), [nearbyStores, filters, sort]);
   const noShopNearby = !storesLoading && nearbyStores.length === 0;
+  // Counted on the shops within reach only, like every other figure of the rail.
+  const nearbySlugs = useMemo(() => new Set(nearbyStores.map((store) => store.id)), [nearbyStores]);
+  const nearbyNewProducts = newArrivals.sections
+    .flatMap((section) => section.products)
+    .filter((product) => nearbySlugs.has(product.storeSlug)).length;
 
   function changeFilters(next: HomeStoreFilters) {
     setFilters(next);
@@ -86,11 +90,10 @@ export function HomeDesktop({ nearbyStores, storesLoading, place, radiusKm, deal
             all: nearbyStores.length,
             open: nearbyStores.filter((store) => matchesQuickFilter(store, "open")).length,
             promos: nearbyStores.filter((store) => matchesQuickFilter(store, "promos")).length,
-            newProducts: newArrivals.isLoading ? null : newArrivals.sections.reduce((sum, section) => sum + section.products.length, 0),
+            newProducts: newArrivals.isLoading || storesLoading ? null : nearbyNewProducts,
             favorites: favoriteCounts.isLoading ? null : favoriteCounts.counts.products + favoriteCounts.counts.stores + favoriteCounts.counts.recipes,
           }}
           origins={origins}
-          clickCollectLabel={clickCollectLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)}
           declaredServices={declaredServices}
           newArrivalsHref={routes.main.newArrivals}
           favoritesHref={routes.main.favorites}
@@ -99,11 +102,16 @@ export function HomeDesktop({ nearbyStores, storesLoading, place, radiusKm, deal
 
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="mk-type-native">
-          <HomeIntroBanner readyLabel={readyLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)} onOrder={scrollToVisibleStores} />
+          <HomeIntroBanner
+            readyLabel={readyLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)}
+            onOrder={scrollToVisibleStores}
+            outOfArea={noShopNearby ? { areaLabel: formatPlaceArea(place) } : undefined}
+            pending={storesLoading}
+          />
         </div>
 
-        {/* Configured in the admin space; switched off (or failing to load) = no rail at all. */}
-        {(homePromos.isLoading || promoSettings?.enabled) && (
+        {/* Configured in the admin space; switched off (or failing to load) = no rail at all. Its tiles lead to the network's shops: none within reach = no rail. */}
+        {!noShopNearby && (homePromos.isLoading || promoSettings?.enabled) && (
           <div className="mk-type-native">
             <HomePromoRail
               title={promoSettings?.title ?? "Offres en cours & Arrivages"}
@@ -144,7 +152,8 @@ export function HomeDesktop({ nearbyStores, storesLoading, place, radiusKm, deal
         <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
 
         <div className="mk-type-native flex flex-col gap-5">
-          <HomeRecipesSection />
+          {/* The recipes' "Voir le panier" fills a basket at a partner shop: hidden while none is within reach. */}
+          {!noShopNearby && <HomeRecipesSection />}
           <HomeNetworkCta />
         </div>
       </div>

@@ -12,9 +12,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const PhoneVerified: Story = {
-  args: { isPhoneVerified: true, paymentMethod: "onsite" },
+  args: { emailOnOrderReady: true, paymentMethod: "onsite" },
 };
 
 export const PhoneNotVerified: Story = {
-  args: { isPhoneVerified: false, paymentMethod: "online" },
+  args: { emailOnOrderReady: false, paymentMethod: "online" },
 };

@@ -3,7 +3,6 @@ import type { ActiveOrder, OrderHistoryEntry } from "@/src/domain/orders";
 import type { AccountSettingsSummary } from "@/src/domain/account-settings";
 import type { Terroir } from "@/src/domain/terroir";
 import { Container } from "@/src/components/layout/Container/Container";
-import { routes } from "@/src/lib/routing/routes";
 
 import { AccountSettingsSection } from "./AccountSettingsSection";
 import { ActiveOrderSection } from "./ActiveOrderSection";
@@ -80,7 +79,6 @@ export function ProfileTemplate({
             suggestionLabel={terroirSuggestionLabel}
             isLoading={isTerroirsLoading}
             isError={isTerroirsError}
-            editHref={routes.main.profileEdit}
           />
 
           <ActiveOrderSection order={activeOrder} isLoading={isActiveOrderLoading} isError={isActiveOrderError} />

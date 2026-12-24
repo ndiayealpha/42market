@@ -46,6 +46,11 @@ export function formatSearchArea(place: UserPlace, radiusKm: number): string {
   return `à moins de ${radiusKm} km ${place.city ? `de ${place.label}` : "de vous"}`;
 }
 
+/** "à Rennes" / "près de chez vous" (a position or an address without a town) — titles like "Où retirer … à Rennes ?". */
+export function formatPlaceArea(place: UserPlace): string {
+  return place.city ? `à ${place.city}` : "près de chez vous";
+}
+
 /** "42000, FR" — France-only, so the country suffix is always the same. */
 export function formatLocationLabel(postalCode: string): string {
   return `${postalCode}, FR`;

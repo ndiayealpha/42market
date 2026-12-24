@@ -9,6 +9,7 @@ import { RatingBadge } from "@/src/components/atoms/RatingBadge/RatingBadge";
 import type { StorePromoSummary } from "@/src/domain/promotions";
 import { formatNumber } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 
 export interface StorePromoCardProps {
   store: StorePromoSummary;
@@ -18,6 +19,7 @@ export interface StorePromoCardProps {
 
 /** Reuses C1's own atoms (`RatingBadge`, `ProductImage`) rather than re-deriving them — a `StoreCard` already exists for the catalog list, but this card's photo badges/tags/footer don't match its contract closely enough to extend without risking that component's existing usages. */
 export function StorePromoCard({ store, bottomLeft }: StorePromoCardProps) {
+  const pickupTime = usePickupTime();
   return (
     <div className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-surface shadow-card">
       <ProductImage
@@ -39,7 +41,7 @@ export function StorePromoCard({ store, bottomLeft }: StorePromoCardProps) {
         bottomRight={
           <span className="flex items-center gap-1 rounded-full bg-surface/90 px-2 py-1 text-[11px] font-bold text-foreground-strong">
             <Icon name="zap" size={12} decorative />
-            Retrait {store.pickupMinutes} min
+            Retrait {pickupTime}
           </span>
         }
       />

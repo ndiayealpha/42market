@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, UseFilters } from "@nestjs/common";
-import { type ProductSearchQuery, productSearchQuerySchema, type ProductsQuery, productsQuerySchema } from "@42markets/contracts";
+import { type ProductSearchQuery, productSearchQuerySchema, type ProductsQuery, productsQuerySchema, type PromotionFiguresQuery, promotionFiguresQuerySchema, type PromotionsByShopQuery, promotionsByShopQuerySchema } from "@42markets/contracts";
 import { z } from "zod";
 
 import { AppExceptionFilter } from "../common/app-exception.filter.js";
@@ -30,6 +30,20 @@ export class CatalogController {
   async bestSellers(@Param("slug") slug: string, @Query(new ZodValidationPipe(bestSellersQuerySchema)) query: { limit: number }) {
     const bestSellers = await this.catalog.getBestSellers(slug, query.limit);
     return { success: true, message: "OK", data: { bestSellers } };
+  }
+
+  /** Every listed shop's running promotions in one call (home + "Bons plans par épiceries"). */
+  @Get("promotions/by-shop")
+  async promotionsByShop(@Query(new ZodValidationPipe(promotionsByShopQuerySchema)) query: PromotionsByShopQuery) {
+    const data = await this.catalog.listPromotionsByShop(query.perShop);
+    return { success: true, message: "OK", data };
+  }
+
+  /** The home's promo tiles figures (count + best discount), optionally within the visitor's shops — no product payload. */
+  @Get("promotions/figures")
+  async promotionFigures(@Query(new ZodValidationPipe(promotionFiguresQuerySchema)) query: PromotionFiguresQuery) {
+    const figures = await this.catalog.promotionFigures(query.shops);
+    return { success: true, message: "OK", data: figures };
   }
 
   @Get("products")

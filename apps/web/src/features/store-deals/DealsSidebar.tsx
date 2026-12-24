@@ -75,7 +75,7 @@ export function DealsSidebar({ activeType, counts, typeHref, stores, getSectionA
             <li key={store.slug}>
               <a href={`#${getSectionAnchor(store.slug)}`} className={`${ROW} text-[11px] text-mk-ink hover:bg-mk-page`}>
                 <span className="truncate">{store.name}</span>
-                <span className="shrink-0 text-[10px] font-bold text-mk-red">{store.products.length}</span>
+                <span className="shrink-0 text-[10px] font-bold text-mk-red">{store.promoCount}</span>
               </a>
             </li>
           ))}

@@ -8,7 +8,7 @@ import {
 } from "@42markets/contracts";
 import type { Prisma } from "@42markets/db";
 
-import { isPromoRunning } from "../catalog/product-rules.js";
+import { effectivePrice, isPromoRunning } from "../catalog/product-rules.js";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
@@ -176,7 +176,7 @@ export function toRecipeDto(row: RecipeRow, now: Date): RecipeDto {
               slug: visible.slug,
               name: visible.name,
               packagingLabel: visible.packagingLabel,
-              price: visible.price,
+              price: effectivePrice(visible, now),
               compareAtPrice: isPromoRunning(visible, now)
                 ? visible.compareAtPrice
                 : null,
@@ -184,6 +184,7 @@ export function toRecipeDto(row: RecipeRow, now: Date): RecipeDto {
               shopSlug: visible.shop.slug,
               shopName: visible.shop.name,
               isAvailable: visible.isActive && visible.stockQuantity > 0,
+              stockQuantity: Math.max(0, visible.stockQuantity),
             }
           : null,
       };

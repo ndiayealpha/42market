@@ -16,7 +16,6 @@ import {
   parseStoreListingNeighborhood,
   parseStoreListingSort,
   parseStoreListingToggle,
-  QUICK_PICKUP_MAX_MINUTES,
   sortStores,
 } from "./store-listing";
 
@@ -98,19 +97,13 @@ describe("filterStores", () => {
     expect(result.map((s) => s.id)).toEqual(["a"]);
   });
 
-  it("filters by quick pickup (<= 15 min)", () => {
-    expect(QUICK_PICKUP_MAX_MINUTES).toBe(15);
-    const result = filterStores(stores, { ...DEFAULT_STORE_LISTING_FILTERS, quickPickup: true });
-    expect(result.map((s) => s.id)).toEqual(["a"]);
-  });
-
   it("filters by active promos only", () => {
     const result = filterStores(stores, { ...DEFAULT_STORE_LISTING_FILTERS, activePromosOnly: true });
     expect(result.map((s) => s.id)).toEqual(["a"]);
   });
 
   it("combines filters (AND, not OR)", () => {
-    const result = filterStores(stores, { ...DEFAULT_STORE_LISTING_FILTERS, neighborhood: "Bellevue", openNow: true, quickPickup: true });
+    const result = filterStores(stores, { ...DEFAULT_STORE_LISTING_FILTERS, neighborhood: "Bellevue", openNow: true, activePromosOnly: true });
     expect(result.map((s) => s.id)).toEqual(["a"]);
   });
 });
@@ -129,8 +122,8 @@ describe("sortStores", () => {
     expect(sortStores(stores, "rating").map((s) => s.id)).toEqual(["far", "near"]);
   });
 
-  it("sorts by pickup time ascending", () => {
-    expect(sortStores(stores, "pickup").map((s) => s.id)).toEqual(["far", "near"]);
+  it("no longer accepts the removed \"pickup\" sort (no real per-shop delay)", () => {
+    expect(parseStoreListingSort("pickup")).toBe("distance");
   });
 
   it("does not mutate the input array", () => {

@@ -1,6 +1,7 @@
 import type { NotificationCountsResponse, NotificationDto, NotificationsPageResponse } from "@42markets/contracts";
 
 import type { Notification, NotificationCategory, NotificationCounts, NotificationStatusFilter } from "@/src/domain/notifications";
+import { assertOk } from "@/src/lib/backend/request-error";
 
 export interface NotificationsPage {
   notifications: Notification[];
@@ -40,7 +41,8 @@ export const notificationsRepository: NotificationsRepository = {
     const response = await fetch(`/api/notifications?status=${status}&category=${category}&cursor=${cursor}`, {
       cache: "no-store",
     });
-    if (!response.ok) return { notifications: [], nextCursor: null, totalCount: 0 };
+    // A failure is an error state, not "no notifications".
+    assertOk(response);
     const json: { data: NotificationsPageResponse } = await response.json();
     return {
       notifications: json.data.notifications.map(toNotification),
@@ -51,16 +53,18 @@ export const notificationsRepository: NotificationsRepository = {
 
   async getCounts(status) {
     const response = await fetch(`/api/notifications/counts?status=${status}`, { cache: "no-store" });
-    if (!response.ok) return { total: 0, unread: 0, byCategory: [], averagePerDay: 0 };
+    // Signed out: nothing to count (the header badge stays empty, and a 401 isn't retried).
+    if (response.status === 401) return { total: 0, unread: 0, byCategory: [], averagePerDay: 0 };
+    assertOk(response);
     const json: { data: NotificationCountsResponse } = await response.json();
     return json.data;
   },
 
   async markAsRead(id) {
-    await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "POST" });
+    assertOk(await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "POST" }));
   },
 
   async markAllAsRead() {
-    await fetch("/api/notifications/read-all", { method: "POST" });
+    assertOk(await fetch("/api/notifications/read-all", { method: "POST" }));
   },
 };

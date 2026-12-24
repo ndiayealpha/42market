@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import type { MerchantServiceDto } from "@42markets/contracts";
+import { MAX_SHOPS_PER_FIGURES_QUERY, type MerchantServiceDto } from "@42markets/contracts";
 
 import { InfoBubble } from "@/src/components/molecules/InfoBubble/InfoBubble";
 import { CountdownBar } from "@/src/components/organisms/CountdownBar/CountdownBar";
@@ -15,9 +15,9 @@ import { PreordersSection } from "@/src/features/preorders/PreordersSection";
 import { RecipesSection } from "@/src/features/recipes/RecipesSection";
 import { useAllStores } from "@/src/hooks/useAllStores";
 import { useHomePromos } from "@/src/hooks/useHomePromos";
-import { useStoreDeals } from "@/src/hooks/useStoreDeals";
+import { usePromotionFigures } from "@/src/hooks/usePromotionFigures";
 import { usePreorderCampaigns } from "@/src/hooks/usePreorderCampaigns";
-import { useUserLocationState } from "@/src/lib/location/location.store";
+import { useUserLocationHydrated, useUserLocationState } from "@/src/lib/location/location.store";
 import { routes } from "@/src/lib/routing/routes";
 import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 import { HomeDesktop } from "@/src/features/home/HomeDesktop";
@@ -26,7 +26,6 @@ import { HomeProductRail } from "@/src/features/home/HomeProductRail";
 import { HomePromoRail } from "@/src/features/home/HomePromoRail";
 import { HomeMobileFilters } from "@/src/features/home/HomeMobileFilters";
 import {
-  clickCollectLabel,
   DEFAULT_HOME_STORE_FILTERS,
   filterHomeStores,
   type HomeStoreFilters,
@@ -34,28 +33,26 @@ import {
   storeSlugsOf,
   topStoreOrigins,
 } from "@/src/domain/home-store-filters";
-import { usePlatformRules } from "@/src/providers/platform-rules-provider";
 
 export function DashboardView({ title }: { title: string }) {
-  const { stores, isLoading: storesLoading } = useAllStores();
+  const { stores, isLoading: allStoresLoading } = useAllStores();
   const { place, radiusKm } = useUserLocationState();
+  // Loading until the persisted place is read back: no default-city shops, waitlist or "Commandez maintenant" flash.
+  const locationHydrated = useUserLocationHydrated();
+  const storesLoading = allStoresLoading || !locationHydrated;
   const preorders = usePreorderCampaigns();
-  const deals = useStoreDeals();
   const homePromos = useHomePromos();
   const promoSettings = homePromos.data?.settings;
-  // Real figures only: how many products are on promotion right now, and the best real discount.
-  const dealFigures = deals.isLoading
-    ? null
-    : {
-        promoCount: deals.stores.reduce((sum, store) => sum + store.promoCount, 0),
-        maxDiscountPercent: deals.stores.reduce((max, store) => Math.max(max, store.maxDiscountPercent), 0),
-      };
-
   // Real distances from the visitor's chosen place (header picker), within their radius.
   const sortedStores = sortStores(storesNear(stores, place.coordinates, radiusKm), "distance");
   const storeSlugs = storeSlugsOf(sortedStores);
+  // Real figures only, for the shops within reach ("dans vos épiceries"): how many products are on promotion right now, and the best real discount — computed in SQL (no product rows), nearest shops first within the API cap.
+  const nearbyFigures = usePromotionFigures(storeSlugs.slice(0, MAX_SHOPS_PER_FIGURES_QUERY), { enabled: !storesLoading });
+  const dealFigures =
+    storesLoading || nearbyFigures.isLoading
+      ? null
+      : { promoCount: nearbyFigures.promoCount, maxDiscountPercent: nearbyFigures.maxDiscountPercent };
   // Below 1024px: the filters as chips + a bottom sheet (HomeDesktop keeps its own state, in its left rail).
-  const rules = usePlatformRules();
   const [mobileFilters, setMobileFilters] = useState<HomeStoreFilters>(DEFAULT_HOME_STORE_FILTERS);
   const filteredStores = filterHomeStores(sortedStores, mobileFilters);
   const declaredServices = Array.from(new Set(sortedStores.flatMap((store) => store.services ?? []))) as MerchantServiceDto[];
@@ -89,8 +86,8 @@ export function DashboardView({ title }: { title: string }) {
       </div>
 
       <div className="lg:hidden">
-        {/* Configured in the admin space; switched off (or failing to load) = no section at all, no gap. */}
-        {(homePromos.isLoading || promoSettings?.enabled) && (
+        {/* Configured in the admin space; switched off (or failing to load) = no section at all, no gap. Hidden with no shop within reach (its tiles lead to the network's shops). */}
+        {!noShopNearby && (homePromos.isLoading || promoSettings?.enabled) && (
           <section className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-6">
             {/* The desktop tiles (same designs), shrunk so the rail doesn't fill the phone screen; no heading, as on desktop. */}
             <div className="mk-type-native">
@@ -143,7 +140,6 @@ export function DashboardView({ title }: { title: string }) {
                     promos: sortedStores.filter((store) => matchesQuickFilter(store, "promos")).length,
                   }}
                   origins={topStoreOrigins(sortedStores)}
-                  clickCollectLabel={clickCollectLabel(rules.expressReadyMinutes, rules.pickupLeadMinutes)}
                   declaredServices={declaredServices}
                   newArrivalsHref={routes.main.newArrivals}
                   resultCount={filteredStores.length}
@@ -172,7 +168,8 @@ export function DashboardView({ title }: { title: string }) {
 
           <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
 
-          <RecipesSection />
+          {/* Recipes fill a basket at a partner shop: hidden while none is within reach. */}
+          {!noShopNearby && <RecipesSection />}
         </div>
       </div>
     </div>

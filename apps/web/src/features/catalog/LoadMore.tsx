@@ -34,7 +34,7 @@ export function LoadMore({ displayedCount, totalCount, cityName, hasMore, isLoad
       )}
 
       <p aria-live="polite" className="text-xs text-muted-foreground">
-        {summaryLabel ?? `Affichage de ${formatNumber(displayedCount)} sur ${formatNumber(totalCount)} références à ${cityName}.`}
+        {summaryLabel ?? `Affichage de ${formatNumber(displayedCount)} sur ${formatNumber(totalCount)} références${cityName ? ` à ${cityName}` : ""}.`}
       </p>
     </div>
   );

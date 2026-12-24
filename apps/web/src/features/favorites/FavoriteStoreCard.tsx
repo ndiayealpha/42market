@@ -12,6 +12,8 @@ import {
   type StorePromoSummary,
 } from "@/src/domain/promotions";
 import { useFavorites } from "@/src/hooks/useFavorites";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
+import { useStoreDistanceMeters } from "@/src/hooks/useStoreReach";
 import { formatDistance, formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
@@ -26,6 +28,9 @@ export function FavoriteStoreCard({ store, now }: FavoriteStoreCardProps) {
   const isFavorite = favoriteIds.has(store.slug);
   const openingStatus = getStorePromoOpeningStatus(store, now);
   const deliveryLabel = getDeliveryBadgeLabel(store);
+  // Measured from the place chosen in the header, not from a fixed point.
+  const distanceMeters = useStoreDistanceMeters(store.slug);
+  const pickupTime = usePickupTime();
 
   return (
     <div className="relative flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-card sm:flex-row">
@@ -68,11 +73,12 @@ export function FavoriteStoreCard({ store, now }: FavoriteStoreCardProps) {
               <RatingBadge value={store.rating.average} size="sm" className="relative z-10" />
             </p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {store.address} · {formatDistance(store.distanceMeters)}
+              {store.address}
+              {distanceMeters !== null && ` · ${formatDistance(distanceMeters)}`}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            <PickupTimeChip label={`Retrait ${store.pickupMinutes} min`} tone="neutral" />
+            <PickupTimeChip label={`Retrait ${pickupTime}`} tone="neutral" />
             {deliveryLabel && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground-strong px-2.5 py-1 text-xs font-semibold text-white">
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white" />

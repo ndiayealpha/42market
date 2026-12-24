@@ -12,6 +12,7 @@ import {
   type HomePromoContent,
   type HomePromoDesign,
   type HomePromoField,
+  hasPlaceholderPromoTitle,
   homePromoContentSchema,
   homePromoImageUrlSchema,
   IMAGE_UPLOAD_RULES,
@@ -195,6 +196,10 @@ export function HomePromoEditor({
     if (!parsed.success) for (const issue of parsed.error.issues) nextErrors[String(issue.path[0])] ??= issue.message;
     if (startsAtIso && endsAtIso && new Date(endsAtIso) <= new Date(startsAtIso)) nextErrors.endsAtIso = "La fin doit être après le début.";
     if (targetIncomplete) nextErrors.target = "Choisissez la destination.";
+    // Same rule as the API: a placeholder title never reaches the home page.
+    if (parsed.success && (status ?? promo.status) === "PUBLISHED" && promo.isActive && hasPlaceholderPromoTitle(promo.template, parsed.data)) {
+      nextErrors.title = "Remplacez « Votre titre » avant de publier.";
+    }
     setErrors(nextErrors);
     if (!parsed.success || Object.keys(nextErrors).length > 0) {
       toast.show("Certains champs sont à corriger.", "error");

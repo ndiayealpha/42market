@@ -36,6 +36,8 @@ export interface RelatedProduct {
   storeSlug: string;
   storeName: string;
   isOutOfStock: boolean;
+  /** Units the shop has (apps/api's `stockQuantity`), so the cabas never goes above it. */
+  stockQuantity?: number;
   badge?: ProductCardBadge;
   annotation?: PriceAnnotation;
   rating?: { average: number };
@@ -51,6 +53,8 @@ export interface SearchResultProduct {
   storeSlug: string;
   storeName: string;
   isOutOfStock: boolean;
+  /** Units the shop has (apps/api's `stockQuantity`), so the cabas never goes above it. */
+  stockQuantity?: number;
   badge?: ProductCardBadge;
   annotation?: PriceAnnotation;
   /** Bottom-left editorial tag — always that one position (incohérence #3: la maquette la place tantôt en haut, tantôt en bas). */

@@ -2,10 +2,10 @@ import type { IconName } from "@/src/components/atoms/Icon/Icon";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 
 const FEATURES: { icon: IconName; label: string }[] = [
-  { icon: "tag", label: "100% Indépendant & Solidaire" },
-  { icon: "store", label: "Circuits courts & Quartiers" },
-  { icon: "clock", label: "Click & Collect 0€ Caché" },
-  { icon: "check-circle", label: "Terroirs Authentiques" },
+  { icon: "tag", label: "Épiceries indépendantes" },
+  { icon: "store", label: "Commerces de quartier" },
+  { icon: "clock", label: "0 € de frais de retrait" },
+  { icon: "check-circle", label: "Retrait en boutique" },
 ];
 
 export function AboutHero() {

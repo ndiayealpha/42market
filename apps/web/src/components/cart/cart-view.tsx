@@ -3,7 +3,10 @@
 import { useCallback, useState } from "react";
 
 import type { CartLine } from "@/src/domain/cart";
+import { formatOutOfReach } from "@/src/domain/store-reach";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 import { useStoreDetail } from "@/src/hooks/useStoreDetail";
+import { useStoreReach } from "@/src/hooks/useStoreReach";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
 import { useCartRepricing } from "@/src/lib/cart/useCartRepricing";
 
@@ -22,6 +25,9 @@ export function CartView({ checkoutUnavailable = false }: { checkoutUnavailable?
   useCartRepricing();
   const { updateQuantity, removeLine, addLine, replaceLines, clear } = useCartLinesActions();
   const { store } = useStoreDetail(storeSlug ?? "");
+  const pickupTime = usePickupTime();
+  // The cart's shop may lie far from the header's place (a shared link, a favorite…): say so, and ask before checkout.
+  const reach = useStoreReach(storeSlug);
   const [removed, setRemoved] = useState<RemovedLine | null>(null);
 
   function remove(lineId: string) {
@@ -48,7 +54,7 @@ export function CartView({ checkoutUnavailable = false }: { checkoutUnavailable?
   return (
     <CartTemplate
       storeName={storeName}
-      store={storeSlug ? { slug: storeSlug, pickupMinutes: store?.pickupMinutes, address: store?.address, acceptsOrders: store?.acceptsOrders } : null}
+      store={storeSlug ? { slug: storeSlug, pickupTime, address: store?.address, acceptsOrders: store?.acceptsOrders } : null}
       lines={lines}
       onUpdateQuantity={updateQuantity}
       onRemoveLine={remove}
@@ -60,6 +66,7 @@ export function CartView({ checkoutUnavailable = false }: { checkoutUnavailable?
       onUndoRemove={undoRemove}
       onDismissRemoved={dismissRemoved}
       checkoutUnavailable={checkoutUnavailable}
+      outOfReachWarning={reach ? formatOutOfReach(reach, storeName ?? undefined) : null}
     />
   );
 }

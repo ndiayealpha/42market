@@ -5,7 +5,9 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
 import type { DealsBlock } from "@/src/domain/store-deals";
-import { getStoreDealsAnchorId } from "@/src/domain/store-deals";
+import { getStoreDealsAnchorId, hasPurchasablePromo } from "@/src/domain/store-deals";
+import type { UserPlace } from "@/src/domain/user-location";
+import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
 import { routes } from "@/src/lib/routing/routes";
 
 import { DEAL_TYPE_LABELS, DEAL_TYPES, type DealType } from "./deal-types";
@@ -22,6 +24,11 @@ export interface StoreDealsTemplateProps {
   /** Deals per type, whatever the active one (the left rail's counts). */
   typeCounts: Record<DealType, number>;
   typeHref: (type: DealType) => string;
+  /** The header's place and radius: the page only lists shops within reach. */
+  place: UserPlace;
+  radiusKm: number;
+  /** No shop at all within the radius: the waitlist replaces the page body. */
+  noShopNearby: boolean;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -74,16 +81,29 @@ function DealTypeChips({ activeType, counts, typeHref }: Pick<StoreDealsTemplate
  * band after the 2nd. `StoreDealsView` wires the data; blocks rendered by an
  * exhaustive switch (rule 6).
  */
-export function StoreDealsTemplate({ blocks, loyaltyCtaHref, activeType, typeCounts, typeHref, isLoading, isError, onRetry }: StoreDealsTemplateProps) {
+export function StoreDealsTemplate({
+  blocks,
+  loyaltyCtaHref,
+  activeType,
+  typeCounts,
+  typeHref,
+  place,
+  radiusKm,
+  noShopNearby,
+  isLoading,
+  isError,
+  onRetry,
+}: StoreDealsTemplateProps) {
   const stores = blocks.flatMap((block) => (block.kind === "store" ? [block.store] : []));
-  const storesWithPromos = stores.filter((store) => store.products.length > 0);
+  // Only shops with at least one promo in stock: the header count, the tiles, the rail and the sections list the same shops.
+  const storesWithPromos = stores.filter(hasPurchasablePromo);
 
   return (
     <div className="mk-square mx-auto w-full max-w-[1440px] px-4 pt-3 pb-10">
       <Breadcrumb items={[{ label: "Accueil", href: routes.main.home }, { label: "Tous les bons plans des épiceries" }]} />
 
       <div className="mt-3 flex items-start gap-4">
-        <div className="mk-type-native hidden w-[210px] shrink-0 lg:block">
+        <div className={`mk-type-native hidden w-[210px] shrink-0 ${noShopNearby ? "" : "lg:block"}`}>
           <DealsSidebar
             activeType={activeType}
             counts={typeCounts}
@@ -94,7 +114,7 @@ export function StoreDealsTemplate({ blocks, loyaltyCtaHref, activeType, typeCou
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <ExclusiveOrderBanner />
+          {!isLoading && !noShopNearby && <ExclusiveOrderBanner />}
 
           <div className="mk-type-native flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -105,7 +125,9 @@ export function StoreDealsTemplate({ blocks, loyaltyCtaHref, activeType, typeCou
           </div>
 
           <AsyncSection isLoading={isLoading} isError={isError} onRetry={onRetry} skeleton={<StoreDealsSkeleton />}>
-            {storesWithPromos.length === 0 ? (
+            {noShopNearby ? (
+              <WaitlistCard place={place} radiusKm={radiusKm} />
+            ) : storesWithPromos.length === 0 ? (
               <EmptyState
                 icon="zap"
                 title={activeType === "all" ? "Aucune promotion active pour le moment." : "Aucun bon plan de ce type pour le moment."}
@@ -118,7 +140,7 @@ export function StoreDealsTemplate({ blocks, loyaltyCtaHref, activeType, typeCou
                 {blocks.map((block, index) => {
                   switch (block.kind) {
                     case "store":
-                      return block.store.products.length > 0 ? (
+                      return hasPurchasablePromo(block.store) ? (
                         <StoreDealsSection
                           key={block.store.slug}
                           store={block.store}

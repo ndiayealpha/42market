@@ -21,6 +21,17 @@ export function isPromoRunning(product: PromoFields, now: Date): boolean {
   return true;
 }
 
+/**
+ * What a customer pays now. A promotion writes its reduced price in `price`
+ * and the regular one in `compareAtPrice`: outside the promotion's window
+ * (not started yet, or over), the regular price applies again — the stored
+ * columns are never rewritten, the rule is applied on read.
+ */
+export function effectivePrice(product: PromoFields, now: Date): number {
+  if (product.compareAtPrice == null || product.compareAtPrice <= product.price) return product.price;
+  return isPromoRunning(product, now) ? product.price : product.compareAtPrice;
+}
+
 export function isShortDated(product: Pick<Product, "expiresAt">, now: Date): boolean {
   return product.expiresAt != null && product.expiresAt.getTime() - now.getTime() <= SHORT_DATED_DAYS * DAY_MS;
 }
@@ -50,7 +61,7 @@ export function toProductDto(product: ProductWithRelations, now: Date): ProductD
     name: product.name,
     description: product.description,
     packagingLabel: product.packagingLabel,
-    price: product.price,
+    price: effectivePrice(product, now),
     compareAtPrice: promo ? product.compareAtPrice : null,
     promoEndsAtIso: promo && product.promoEndsAt ? product.promoEndsAt.toISOString() : null,
     isShortDated: isShortDated(product, now),

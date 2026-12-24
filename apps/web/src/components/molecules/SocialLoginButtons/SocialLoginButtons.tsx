@@ -21,6 +21,15 @@ const SOCIAL_BUTTON_STYLE: CSSProperties = {
   justifyContent: "center",
 };
 
+/** A provider not available yet must look unavailable, not just say so in a tooltip. */
+const SOCIAL_BUTTON_DISABLED_STYLE: CSSProperties = {
+  ...SOCIAL_BUTTON_STYLE,
+  backgroundColor: "var(--auth-input-border)",
+  color: "var(--auth-ink-muted)",
+  opacity: 0.6,
+  cursor: "not-allowed",
+};
+
 export interface SocialLoginButtonsProps {
   /** True once the server has Google sign-in configured (`GET /auth/oauth/providers`). */
   googleEnabled?: boolean;
@@ -31,7 +40,7 @@ export interface SocialLoginButtonsProps {
 /**
  * Google / Apple sign-in buttons. Google starts the real OAuth flow when the
  * server has it configured; otherwise (and Apple, not wired up yet) the
- * button stays honestly disabled, with the "coming soon" info in a tooltip.
+ * button is disabled, greyed out and labelled "bientôt".
  */
 export function SocialLoginButtons({ googleEnabled = false, callbackUrl }: SocialLoginButtonsProps) {
   return (
@@ -39,18 +48,18 @@ export function SocialLoginButtons({ googleEnabled = false, callbackUrl }: Socia
       <div className="grid grid-cols-2 gap-3">
         <SocialButton
           provider="google"
-          label="Google"
+          label={googleEnabled ? "Google" : "Google · bientôt"}
           disabled={!googleEnabled}
           title={googleEnabled ? "Se connecter avec Google" : "Connexion Google bientôt disponible"}
           onClick={googleEnabled ? () => window.location.assign(routes.auth.googleStart(callbackUrl)) : undefined}
-          style={SOCIAL_BUTTON_STYLE}
+          style={googleEnabled ? SOCIAL_BUTTON_STYLE : SOCIAL_BUTTON_DISABLED_STYLE}
         />
         <SocialButton
           provider="apple"
-          label="Apple"
+          label="Apple · bientôt"
           disabled
           title="Connexion Apple bientôt disponible"
-          style={SOCIAL_BUTTON_STYLE}
+          style={SOCIAL_BUTTON_DISABLED_STYLE}
         />
       </div>
       {googleEnabled && (

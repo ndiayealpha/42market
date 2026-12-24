@@ -31,6 +31,8 @@ export interface RecipeIngredientProduct {
   storeSlug: string;
   storeName: string;
   isAvailable: boolean;
+  /** Units the shop has (apps/api's `stockQuantity`), so the cabas never goes above it. */
+  stockQuantity?: number;
 }
 
 export interface RecipeIngredient {

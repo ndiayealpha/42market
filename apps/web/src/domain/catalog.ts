@@ -28,6 +28,8 @@ export interface Product {
   image: Media;
   tag?: EditorialTag;
   isOutOfStock: boolean;
+  /** Units the shop has (apps/api's `stockQuantity`), so the cabas never goes above it. */
+  stockQuantity?: number;
   /** Listed within the last 14 days (the API's `isNew`). */
   isNew?: boolean;
   origin?: string;
@@ -46,9 +48,11 @@ export function parseCatalogSort(value: string | string[] | undefined): CatalogS
   return value === "nouveautes" ? "nouveautes" : "populaires";
 }
 
-/** "Retrait immédiat 15 min" when open, a closed-store alternative otherwise — never hardcoded inline at the call site (rule 10: "Boutique fermée : libellé de retrait alternatif"). */
-export function getPickupAvailabilityLabel(isOpen: boolean, pickupMinutes: number): string {
-  return isOpen ? `Retrait immédiat ${pickupMinutes} min` : "Retrait dès la réouverture de la boutique";
+/** "Retrait 15–20 min" (`pickupTime` from the platform rules, `usePickupTime`) when open, a closed-store alternative otherwise — never hardcoded inline at the call site (rule 10: "Boutique fermée : libellé de retrait alternatif"). */
+export function getPickupAvailabilityLabel(isOpen: boolean, pickupTime: string, hasOpeningHours = true): string {
+  // No opening hours at all: there is no "réouverture" to wait for, and no pickup slot to book.
+  if (!hasOpeningHours) return "Commande indisponible : horaires non renseignés";
+  return isOpen ? `Retrait ${pickupTime}` : "Retrait dès la réouverture de la boutique";
 }
 
 /** "-28%" from a current/compare-at pair — negative or zero compareAt is not a real discount. */

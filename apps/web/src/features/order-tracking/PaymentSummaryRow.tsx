@@ -5,10 +5,12 @@ import { formatPrice } from "@/src/lib/format";
 
 export interface PaymentSummaryRowProps {
   payment: FullOrder["payment"];
+  /** Nothing is due on a cancelled order paid on site: no "à régler au retrait". */
+  isCancelled?: boolean;
 }
 
 /** The beige payment-method panel under S6's totals: card payment state, or "à régler au retrait". */
-export function PaymentSummaryRow({ payment }: PaymentSummaryRowProps) {
+export function PaymentSummaryRow({ payment, isCancelled = false }: PaymentSummaryRowProps) {
   const card = describeCardPayment(payment);
   const title = card ? `Carte bancaire — ${card.title}` : "Règlement sur place au retrait";
   const detail = card
@@ -17,9 +19,11 @@ export function PaymentSummaryRow({ payment }: PaymentSummaryRowProps) {
       : payment.status === "AUTHORIZED" && payment.authorizedAmount != null
         ? `${formatPrice(payment.authorizedAmount)} autorisés maximum. ${card.detail}`
         : card.detail
-    : "Espèces ou CB";
-  const badge = card ? card.title : payment.isPaid ? "Réglé" : "À régler au retrait";
-  const tone = card ? card.tone : payment.isPaid ? "success" : "info";
+    : isCancelled && !payment.isPaid
+      ? "Commande annulée : rien à régler."
+      : "Espèces ou CB";
+  const badge = card ? card.title : payment.isPaid ? "Réglé" : isCancelled ? "Annulée" : "À régler au retrait";
+  const tone = card ? card.tone : payment.isPaid ? "success" : isCancelled ? "brown" : "info";
   const color: BadgeColor = tone === "warning" ? "brown" : tone;
 
   return (

@@ -15,8 +15,11 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const store = await storeDetailRepository.getStore(slug);
+  if (!store) {
+    return { title: "Épicerie introuvable | 42 Markets", robots: { index: false, follow: false } };
+  }
   return {
-    title: store ? `Tous les rayons — ${store.name} | 42 Markets` : "Tous les rayons | 42 Markets",
+    title: `Tous les rayons — ${store.name} | 42 Markets`,
     // Sort is a display preference, not a distinct page — keep it out of the canonical URL.
     alternates: { canonical: routes.main.epicerieRayons(slug) },
   };

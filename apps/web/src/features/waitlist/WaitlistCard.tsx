@@ -80,7 +80,7 @@ export function WaitlistCard({ place, radiusKm }: WaitlistCardProps) {
             className="flex-wrap"
           />
           <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <FormField label="E-mail" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} error={errors.email} />
+            <FormField label="E-mail" type="email" autoComplete="email" data-waitlist-email="" value={email} onChange={(event) => setEmail(event.target.value)} error={errors.email} />
             <FormField label="Code postal" inputMode="numeric" value={postalCode} onChange={(event) => setPostalCode(event.target.value)} error={errors.postalCode} />
           </div>
           <div className="flex flex-col gap-1">

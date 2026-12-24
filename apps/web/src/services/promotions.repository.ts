@@ -1,7 +1,5 @@
 import type { FlashSale, PromoCategorySectionData, PromoFilterType, PromoProduct, PromoScopeOption, StorePromoSummary } from "@/src/domain/promotions";
 import { matchesPromoFilter } from "@/src/domain/promotions";
-import { CATALOG_REASSURANCE_CARDS } from "@/src/data/promotions.mock";
-import type { TrustItemConfig } from "@/src/components/organisms/Footer/Footer.types";
 import { type ProductDto, productsApi, type ShopSummaryDto, shopsApi, toCatalogProduct } from "@/src/services/shops.api";
 
 export interface FeaturedPromoSummary {
@@ -21,7 +19,6 @@ export interface PromotionsRepository {
   getPromoCategorySections(storeSlug: string, storeSlugs: string[], type: PromoFilterType): Promise<PromoCategorySectionData[]>;
   getStorePromos(): Promise<StorePromoListSummary>;
   getScopeOptions(): Promise<PromoScopeOption[]>;
-  getReassuranceCards(): Promise<TrustItemConfig[]>;
 }
 
 const FLASH_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -52,8 +49,25 @@ export async function shopPromos(slug: string): Promise<ProductDto[]> {
   return page.products;
 }
 
-function toStorePromoSummary(shop: ShopSummaryDto, promos: ProductDto[]): StorePromoSummary {
-  const best = promos.reduce((max, product) => Math.max(max, product.compareAtPrice ? Math.round((1 - product.price / product.compareAtPrice) * 100) : 0), 0);
+/** One shop: its own listing; several (a multi-store scope): one `promotions/by-shop` request instead of one per shop. */
+async function promosOf(slugs: string[]): Promise<ProductDto[][]> {
+  if (slugs.length === 1) return [await shopPromos(slugs[0])];
+  const bySlug = new Map((await productsApi.promotionsByShop()).map((entry) => [entry.shopSlug, entry.products]));
+  return slugs.map((slug) => bySlug.get(slug) ?? []);
+}
+
+/** Per shop: a sample of its promos (best sellers first) plus its real totals from the API. */
+interface ShopPromos {
+  products: ProductDto[];
+  totalCount: number;
+  maxDiscountPercent: number;
+}
+
+const NO_PROMOS: ShopPromos = { products: [], totalCount: 0, maxDiscountPercent: 0 };
+/** The store-promo cards show 3 top products and 3 aisle tags — a dozen is plenty for both. */
+const STORE_CARD_PER_SHOP = 12;
+
+function toStorePromoSummary(shop: ShopSummaryDto, { products: promos, totalCount, maxDiscountPercent: best }: ShopPromos): StorePromoSummary {
   return {
     slug: shop.slug,
     name: shop.name,
@@ -63,7 +77,7 @@ function toStorePromoSummary(shop: ShopSummaryDto, promos: ProductDto[]): StoreP
     image: { src: shop.image.url ?? undefined, alt: shop.name },
     pickupMinutes: shop.pickupMinutes,
     discountLabel: best > 0 ? `Jusqu'à -${best}%` : "Pas de promotion en cours",
-    itemsOnPromoCount: promos.length,
+    itemsOnPromoCount: totalCount,
     productTags: [...new Set(promos.map((product) => product.aisleLabel))].slice(0, 3),
     distanceMeters: shop.distanceMeters,
     description: shop.description,
@@ -98,7 +112,7 @@ export const promotionsRepository: PromotionsRepository = {
   async getPromoCategorySections(storeSlug, storeSlugs, type) {
     const now = new Date();
     const scope = storeSlugs.length > 0 ? storeSlugs : [storeSlug];
-    const [promoLists, aisles] = await Promise.all([Promise.all(scope.map(shopPromos)), shopsApi.getCategories(storeSlug)]);
+    const [promoLists, aisles] = await Promise.all([promosOf(scope), shopsApi.getCategories(storeSlug)]);
     const products = promoLists.flat().map((product) => toPromoProduct(product, now)).filter((product) => matchesPromoFilter(product, type));
 
     const sections = new Map<string, PromoProduct[]>();
@@ -117,20 +131,15 @@ export const promotionsRepository: PromotionsRepository = {
   },
 
   async getStorePromos() {
-    const shops = await shopsApi.listSummaries();
-    const promos = await Promise.all(shops.map((shop) => shopPromos(shop.slug)));
+    const [shops, promotions] = await Promise.all([shopsApi.listSummaries(), productsApi.promotionsByShop(STORE_CARD_PER_SHOP)]);
+    const promosBySlug = new Map(promotions.map((entry) => [entry.shopSlug, entry]));
     return {
-      stores: shops.map((shop, index) => toStorePromoSummary(shop, promos[index])),
+      stores: shops.map((shop) => toStorePromoSummary(shop, promosBySlug.get(shop.slug) ?? NO_PROMOS)),
       openForExpressPickupCount: shops.filter((shop) => shop.pickupMinutes <= EXPRESS_PICKUP_MAX_MINUTES).length,
     };
   },
 
   async getScopeOptions() {
     return (await shopsApi.listSummaries()).map((shop) => ({ slug: shop.slug, name: shop.name }));
-  },
-
-  /** Static reassurance copy (configuration, not data). */
-  async getReassuranceCards() {
-    return CATALOG_REASSURANCE_CARDS;
   },
 };

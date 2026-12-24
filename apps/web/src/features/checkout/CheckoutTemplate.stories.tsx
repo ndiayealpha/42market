@@ -65,7 +65,7 @@ const meta = {
     now: NOW,
     store: STORE_DETAIL,
     cartLines: CART_LINES,
-    isPhoneVerified: true,
+    emailOnOrderReady: true,
     stepStates: getCheckoutStepStates("slot", true),
     selectedSlotId: undefined,
     selectedSlotLabel: undefined,

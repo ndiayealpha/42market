@@ -20,7 +20,7 @@ export interface GroupPreorderStatsProps {
  */
 export function GroupPreorderStats({ openCampaignsCount, averageDiscountPercent }: GroupPreorderStatsProps) {
   const tiles: StatTile[] = [
-    { icon: "truck", value: String(openCampaignsCount), label: "Campagnes ouvertes cette semaine à Saint-Étienne" },
+    { icon: "truck", value: String(openCampaignsCount), label: "Campagnes ouvertes cette semaine" },
     { icon: "tag", value: `-${averageDiscountPercent}%`, label: "Économie moyenne constatée sur gros volumes" },
     { icon: "basket", value: "0 €", label: "Retrait Click & Collect gratuit en boutique partenaire" },
     { icon: "check-circle", value: "100%", label: "Débité uniquement si le palier groupé est atteint" },

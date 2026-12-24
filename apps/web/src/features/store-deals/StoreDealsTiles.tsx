@@ -20,7 +20,7 @@ export function StoreDealsTiles({ stores, getSectionAnchor }: StoreDealsTilesPro
             <StoreInitials names={[store.name]} tone="page" />
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-xs leading-4 font-bold text-mk-brown">{store.name}</span>
-              <span className="text-[10px] leading-[14px] font-semibold text-mk-red">{formatPromoCountLabel(store.products.length)}</span>
+              <span className="text-[10px] leading-[14px] font-semibold text-mk-red">{formatPromoCountLabel(store.promoCount)}</span>
             </span>
           </a>
         </li>

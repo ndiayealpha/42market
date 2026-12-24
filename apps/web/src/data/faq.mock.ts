@@ -2,55 +2,52 @@ import type { FaqItem } from "@/src/domain/faq";
 import { routes } from "@/src/lib/routing/routes";
 
 export const FAQ_ITEMS: FaqItem[] = [
+  // Only what the app really does today — no supplier, delay or service promise it can't back.
   {
     id: "faq-1",
-    slug: "arrivages-fraicheur",
+    slug: "nouveaux-arrivages",
     category: "produits",
     order: 1,
-    question: "D'où proviennent les produits frais et à quel rythme arrivent-ils ?",
+    question: "Comment savoir quels produits viennent d'arriver dans mon épicerie ?",
     answer:
-      "Chaque épicier indépendant partenaire de 42 Markets réceptionne deux à trois arrivages directs par semaine depuis Rungis et des coopératives certifiées d'Afrique de l'Ouest, d'Afrique Centrale et des Caraïbes. Les dates de nouvel arrivage (igname blanc Pona, plantain, feuilles de patate douce) sont indiquées directement sur la fiche de l'épicerie pour vous garantir une fraîcheur absolue.",
+      "Chaque épicerie partenaire ajoute elle-même ses nouveaux produits. Ils apparaissent sur la page « Nouveautés », classés par épicerie.",
+    relatedLink: { label: "Voir les nouveautés", href: routes.main.newArrivals },
   },
   {
     id: "faq-2",
-    slug: "substitution-intelligente",
-    category: "recettes",
+    slug: "annuler-commande",
+    category: "commandes",
     order: 2,
-    question: "Comment fonctionne la « Substitution Intelligente » pour mes recettes (Mafé, Ndolé, Thiéboudienne) ?",
-    // TODO contenu à valider — réponse plausible, aucune source maquette.
+    question: "Puis-je annuler ma commande ?",
     answer:
-      "Quand un ingrédient d'une recette (pâte d'arachide, feuilles de ndolé, poisson fumé...) est en rupture chez votre épicerie la plus proche, 42 Markets vous propose automatiquement l'équivalent le plus proche disponible chez le même commerçant — même variété ou variété voisine, au même rayon — avant de valider votre panier recette.",
-    relatedLink: { label: "Voir une fiche recette avec substitution", href: routes.main.recipeDetail("thieboudienne") },
+      "Oui, depuis le détail de votre commande, tant que l'épicerie n'a pas commencé à la préparer. Une fois la préparation lancée, contactez directement l'épicerie.",
   },
   {
     id: "faq-3",
-    slug: "paiement-especes",
+    slug: "paiement-au-retrait",
     category: "paiement",
     order: 3,
-    question: "Puis-je payer en espèces directement au magasin lors du Click & Collect ?",
-    // TODO contenu à valider — réponse plausible, aucune source maquette.
+    question: "Comment se passe le paiement ?",
     answer:
-      "Oui. Le paiement en ligne au moment de la réservation sécurise votre créneau de retrait, mais chaque épicerie partenaire accepte aussi le règlement en espèces ou en carte directement au comptoir si vous préférez finaliser sur place.",
+      "Au moment de commander, vous choisissez de régler sur place, directement au commerçant à la remise des courses. Quand le paiement par carte en ligne est proposé, votre carte est seulement autorisée à la commande : seuls les articles remis sont débités au retrait.",
   },
   {
     id: "faq-4",
-    slug: "transferts-argent-colis-pays",
+    slug: "services-en-boutique",
     category: "services",
     order: 4,
-    question: "Mon épicerie propose-t-elle les transferts d'argent (Ria, Western Union) ou les colis pays ?",
-    // TODO contenu à valider — réponse plausible, aucune source maquette.
+    question: "Mon épicerie propose-t-elle les transferts d'argent ou l'envoi de colis ?",
     answer:
-      "Cela dépend de chaque épicerie : plusieurs de nos commerçants partenaires proposent déjà les transferts d'argent et l'envoi de colis pays en plus de leur rayon épicerie. Le service, quand il existe, est indiqué sur la fiche de l'épicerie — sinon, votre épicier saura vous orienter vers le point relais le plus proche.",
+      "Cela dépend de chaque épicerie. Les services qu'elle propose (transfert d'argent, point relais colis, envoi de colis, boucherie halal, cosmétiques) sont indiqués sur sa fiche et peuvent servir de filtre dans la liste des épiceries.",
     relatedLink: { label: "Voir les épiceries partenaires", href: routes.main.epiceries },
   },
   {
     id: "faq-5",
-    slug: "bananes-plantains-mures",
-    category: "produits",
+    slug: "article-manquant",
+    category: "commandes",
     order: 5,
-    question: "Que faire si les bananes plantains sont trop mûres ou ne correspondent pas à mon plat ?",
-    // TODO contenu à valider — réponse plausible, aucune source maquette.
+    question: "Que se passe-t-il si un article manque au moment du retrait ?",
     answer:
-      "Signalez-le à l'épicier au moment du retrait : il ajuste votre sac séance tenante avec un autre calibre de maturité (vert pour l'alloco, bien mûr pour le sucré) sans frais supplémentaire. C'est tout l'intérêt de retirer en boutique plutôt qu'en livraison à l'aveugle.",
+      "L'épicerie signale les articles qu'elle n'a pas pu préparer. Ils ne vous sont pas facturés : vous ne payez que ce qui vous est remis.",
   },
 ];

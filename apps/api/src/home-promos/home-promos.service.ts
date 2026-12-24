@@ -3,6 +3,7 @@ import {
   type AdminHomePromo,
   type AdminHomePromosResponse,
   HOME_PROMO_TEMPLATE_DEFINITIONS,
+  hasPlaceholderPromoTitle,
   type HomePromoContent,
   homePromoContentSchema,
   type HomePromoProductOption,
@@ -18,6 +19,7 @@ import {
 } from "@42markets/contracts";
 import { createId } from "@paralleldrive/cuid2";
 
+import { effectivePrice } from "../catalog/product-rules.js";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
@@ -99,7 +101,11 @@ export class HomePromosService {
       },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     });
-    const contents = rows.map((row) => ({ row, content: readContent(row.template, row.content) }));
+    // A block still titled with the editor's placeholder ("Votre titre") is a
+    // draft left on by mistake: never shown, whatever its stored status.
+    const contents = rows
+      .map((row) => ({ row, content: readContent(row.template, row.content) }))
+      .filter(({ row, content }) => !hasPlaceholderPromoTitle(row.template, content));
     const targets = await this.resolveTargets(contents.map(({ content }) => content.target));
     // A block whose shop/product isn't visible (closed, withdrawn, deleted) is
     // hidden rather than sending visitors to a dead page; its link always
@@ -142,9 +148,26 @@ export class HomePromosService {
       },
       orderBy: [{ name: "asc" }],
       take: 30,
-      select: { id: true, name: true, packagingLabel: true, price: true, imageUrl: true, shop: { select: { id: true, name: true } } },
+      select: {
+        id: true,
+        name: true,
+        packagingLabel: true,
+        price: true,
+        compareAtPrice: true,
+        promoStartsAt: true,
+        promoEndsAt: true,
+        imageUrl: true,
+        shop: { select: { id: true, name: true } },
+      },
     });
-    return rows.map(({ shop, ...product }) => ({ ...product, shopId: shop.id, shopName: shop.name }));
+    const now = new Date();
+    // The price a customer pays today, not the stored promotional one once its window is over.
+    return rows.map(({ shop, compareAtPrice, promoStartsAt, promoEndsAt, ...product }) => ({
+      ...product,
+      price: effectivePrice({ price: product.price, compareAtPrice, promoStartsAt, promoEndsAt }, now),
+      shopId: shop.id,
+      shopName: shop.name,
+    }));
   }
 
   async updateSettings(input: HomePromoSettings): Promise<HomePromoSettings> {
@@ -177,6 +200,14 @@ export class HomePromosService {
         throw AppError.badRequest("TARGET_NOT_FOUND", "L'épicerie ou le produit choisi n'existe plus.", [{ field: "target", message: "Choisissez une autre destination." }]);
       }
       content = { ...content, href: target.href };
+    }
+
+    // A block that would show on the home page (published and active) can't keep the template's
+    // placeholder title; switching it off or back to draft stays possible.
+    const nextStatus = input.status ?? existing.status;
+    const nextActive = input.isActive ?? existing.isActive;
+    if (nextStatus === "PUBLISHED" && nextActive && hasPlaceholderPromoTitle(existing.template, content ?? readContent(existing.template, existing.content))) {
+      throw AppError.badRequest("PLACEHOLDER_TITLE", "Remplacez le titre « Votre titre » avant de publier ce bloc.", [{ field: "title", message: "Titre à personnaliser." }]);
     }
 
     const row = await this.db.homePromo.update({

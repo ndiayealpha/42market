@@ -13,7 +13,6 @@ const meta = {
     suggestionLabel: TERROIR_SUGGESTION_LABEL,
     isLoading: false,
     isError: false,
-    editHref: "/main/profile/modifier",
   },
 } satisfies Meta<typeof TerroirsSection>;
 

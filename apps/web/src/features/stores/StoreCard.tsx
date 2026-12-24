@@ -76,7 +76,7 @@ export function StoreCard({ store, compactOnPhone = false, eager }: StoreCardPro
         </div>
       </div>
       <div className={`mt-auto pt-4 ${compact ? "max-sm:pt-3" : ""}`}>
-        <PickupBar minutes={store.pickupMinutes} promo={store.promo} compactOnPhone={compact} />
+        <PickupBar promo={store.promo} compactOnPhone={compact} />
       </div>
     </Card>
   );

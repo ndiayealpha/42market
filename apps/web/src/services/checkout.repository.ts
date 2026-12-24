@@ -14,6 +14,8 @@ export interface PlaceOrderInput {
   lines: CartLine[];
   slot: PickupSlot;
   paymentMethod: PaymentMethodId;
+  /** Same key on a replay → apps/api returns the order already placed instead of a second one. */
+  idempotencyKey?: string;
 }
 
 export interface CheckoutRepository {
@@ -48,6 +50,7 @@ export const checkoutRepository: CheckoutRepository = {
     lines,
     slot,
     paymentMethod,
+    idempotencyKey,
   }): Promise<PlaceOrderResult> {
     let response: Response;
     try {
@@ -63,6 +66,7 @@ export const checkoutRepository: CheckoutRepository = {
               ? { kind: "window", startIso: slot.startIso, endIso: slot.endIso }
               : { kind: "express" },
           paymentMethod,
+          idempotencyKey,
         } satisfies PlaceOrderRequest),
       });
     } catch {

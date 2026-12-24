@@ -1,3 +1,5 @@
+import { FEATURE_FLAGS } from "@/src/config/feature-flags";
+
 /**
  * Single source of truth for every route in the app. Import `routes`
  * instead of writing path strings, so a path only ever changes here.
@@ -183,8 +185,7 @@ const PROTECTED_PREFIXES: string[] = [routes.main.root, routes.commercant.root, 
 
 /**
  * Routes nested under a protected prefix that are nonetheless public (rule
- * 7: "Bons plans par épiceries est publique" — unlike the per-store
- * `epicerieBonsPlans`, which stays behind `verifySession`). Checked before
+ * 7: "Bons plans par épiceries est publique"). Checked before
  * `PROTECTED_PREFIXES` so the `/main` proxy guard (see `proxy.ts` at the
  * repo root) doesn't redirect anonymous visitors away from it.
  */
@@ -236,15 +237,17 @@ const PROTECTED_EXCEPTION_PATTERNS: RegExp[] = [
   /^\/main\/epiceries\/[^/]+\/produits\/[^/]+\/?$/,
   /^\/main\/recettes\/[^/]+\/?$/,
   /^\/main\/carnet-du-terroir\/[^/]+\/?$/,
-  /** `epicerieDetail` itself — its `/bons-plans` sibling stays protected (no discovery need asked for it yet). */
+  /** `epicerieDetail` itself. */
   /^\/main\/epiceries\/[^/]+\/?$/,
+  /** `epicerieBonsPlans` — reached from public pages ("Voir tout" on Bons plans, the shop's menu); it only reads public catalog data. */
+  /^\/main\/epiceries\/[^/]+\/bons-plans\/?$/,
   /** The real catalog grid + kit recette (`/rayons` and `/rayons/:rayon`) — the mission's Page 5 "add to cart from the catalog" journey needs this public, same reasoning as `epicerieProduit`. */
   /^\/main\/epiceries\/[^/]+\/rayons(\/[^/]+)?\/?$/,
   /**
    * The top-level "Toutes les épiceries" listing — exact match only (not a
    * `PROTECTED_EXCEPTIONS` prefix entry, which would also expose the
    * still-protected `epicerieBonsPlans` nested under the same `/main/epiceries/:slug/`
-   * path). The discovery funnel's CTAs ("Trouver une épicerie près de chez
+   * path, before it became public too). The discovery funnel's CTAs ("Trouver une épicerie près de chez
    * moi" on À propos/Comment ça marche) need this reachable by anonymous visitors.
    */
   /^\/main\/epiceries\/?$/,
@@ -272,8 +275,19 @@ function isUnknownMainPath(pathname: string): boolean {
   return section !== undefined && !MAIN_SECTIONS.has(section);
 }
 
+/**
+ * Paths under `/main` with no page to sign in for: a section that is only a
+ * prefix of other pages (`/main/commercants`) and a feature switched off
+ * (`/main/precommandes`). They get the 404 page straight away.
+ */
+function isUnservedMainPath(pathname: string): boolean {
+  const path = pathname.replace(/\/$/, "");
+  if (path === "/main/commercants") return true;
+  return !FEATURE_FLAGS.precommandesEnabled && (path === routes.main.preorders || path.startsWith(`${routes.main.preorders}/`));
+}
+
 export function isProtectedRoute(pathname: string): boolean {
-  if (isUnknownMainPath(pathname)) return false;
+  if (isUnknownMainPath(pathname) || isUnservedMainPath(pathname)) return false;
   if (PROTECTED_EXCEPTIONS.some((exception) => pathname === exception || pathname.startsWith(`${exception}/`))) {
     return false;
   }
@@ -297,12 +311,23 @@ export function buildLoginUrl(callbackUrl?: string | null): string {
 /**
  * Validates a callback URL before redirecting to it. Only same-site,
  * absolute-path values are accepted, which rules out open-redirect
- * payloads such as `//evil.example.com` or `https://evil.example.com`.
+ * payloads such as `//evil.example.com`, `https://evil.example.com`,
+ * `/\evil.example.com` (browsers treat `\` as `/`) or `/<TAB>/evil…`
+ * (browsers strip tabs and newlines). The value is parsed against a fixed
+ * origin and only its path, query and hash are returned.
  */
+const CALLBACK_BASE = "http://callback.invalid";
+
 export function resolveCallbackUrl(callbackUrl?: string | null): string {
   if (!callbackUrl) return routes.main.home;
-  if (!callbackUrl.startsWith("/") || callbackUrl.startsWith("//")) {
+  // Backslashes, control characters and whitespace have no place in an app path.
+  if (!callbackUrl.startsWith("/") || /[\\\u0000- \u007f]/.test(callbackUrl)) return routes.main.home;
+  let parsed: URL;
+  try {
+    parsed = new URL(callbackUrl, CALLBACK_BASE);
+  } catch {
     return routes.main.home;
   }
-  return callbackUrl;
+  if (parsed.origin !== CALLBACK_BASE || !parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) return routes.main.home;
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }

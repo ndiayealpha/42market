@@ -7,7 +7,7 @@ import { catalogRepository } from "@/src/services/catalog.repository";
 
 export const metadata: Metadata = {
   title: "Contactez-nous | 42 Markets",
-  description: "Une question sur un arrivage, un produit introuvable ou votre commande ? Écrivez-nous, nous répondons sous 24h.",
+  description: "Une question sur un arrivage, un produit introuvable ou votre commande ? Écrivez-nous, notre équipe vous répond par e-mail.",
   alternates: { canonical: routes.main.contact },
 };
 

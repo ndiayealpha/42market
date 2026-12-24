@@ -9,6 +9,8 @@ import { formatVatBreakdown } from "@/src/lib/format";
 export interface OrderTotalsProps {
   lines: OrderTotalLine[];
   className?: string;
+  /** Overrides "Total payé" / "Total à payer" (e.g. a cancelled order, where nothing is due). */
+  totalLabel?: string;
 }
 
 /** Minimal accessible disclosure for the service line's "ⓘ" — no generic `Popover` primitive existed (Phase 0 audit); this one case doesn't justify building one. */
@@ -48,7 +50,7 @@ function ServiceInfoPopover({ infoText }: { infoText: string }) {
  * total is a `<p>`, which axe's `definition-list` rule correctly rejects
  * as a sibling inside the same list.
  */
-export function OrderTotals({ lines, className = "" }: OrderTotalsProps) {
+export function OrderTotals({ lines, className = "", totalLabel }: OrderTotalsProps) {
   const totalLine = lines.find((line) => line.kind === "total");
   const regularLines = lines.filter((line) => line.kind !== "total");
 
@@ -99,7 +101,7 @@ export function OrderTotals({ lines, className = "" }: OrderTotalsProps) {
       {totalLine && totalLine.kind === "total" && (
         <div className="mt-2 border-t border-catalog-line pt-3">
           <dl className="flex items-end justify-between gap-2">
-            <dt className="text-sm font-bold text-foreground-strong">{totalLine.isPaid ? "Total payé" : "Total à payer"}</dt>
+            <dt className="text-sm font-bold text-foreground-strong">{totalLabel ?? (totalLine.isPaid ? "Total payé" : "Total à payer")}</dt>
             <dd className="text-2xl font-extrabold text-foreground-strong">{formatOrderTotalAmount(totalLine.amount)}</dd>
           </dl>
           <p className="mt-1 text-xs text-muted-foreground">{formatVatBreakdown(totalLine.vatRatePercent, totalLine.vatAmount)}</p>

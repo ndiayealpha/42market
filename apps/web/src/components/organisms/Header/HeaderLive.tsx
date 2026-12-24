@@ -8,7 +8,7 @@ import { formatPlaceShortLabel, formatRadiusLabel } from "@/src/domain/user-loca
 import { useFavorites } from "@/src/hooks/useFavorites";
 import { useUnreadNotificationsCount } from "@/src/hooks/useNotificationCounts";
 import { useCartItemCount } from "@/src/lib/cart/cart.store";
-import { useUserLocationActions, useUserLocationState } from "@/src/lib/location/location.store";
+import { useUserLocationActions, useUserLocationHydrated, useUserLocationState } from "@/src/lib/location/location.store";
 import { routes } from "@/src/lib/routing/routes";
 
 import { DEFAULT_HEADER_ACTIONS } from "./Header.constants";
@@ -31,15 +31,19 @@ import { LocationPickerDialog } from "./LocationPickerDialog";
 export function HeaderLive(props: Omit<HeaderProps, "actions" | "onLocationClick">) {
   const pathname = usePathname();
   const router = useRouter();
-  const { favoriteIds } = useFavorites("product");
+  // Same total as the profile's "Favoris" figure: products, shops and recipes.
+  const { favoriteIds: favoriteProducts } = useFavorites("product");
+  const { favoriteIds: favoriteStores } = useFavorites("store");
+  const { favoriteIds: favoriteRecipes } = useFavorites("recipe");
   const unreadNotificationsCount = useUnreadNotificationsCount();
   const cartCount = useCartItemCount();
   const { place, radiusKm } = useUserLocationState();
+  const locationHydrated = useUserLocationHydrated();
   const { setLocation } = useUserLocationActions();
   const [isPickerOpen, setPickerOpen] = useState(false);
 
   const counts: Record<string, number> = {
-    favorites: favoriteIds.size,
+    favorites: favoriteProducts.size + favoriteStores.size + favoriteRecipes.size,
     notifications: unreadNotificationsCount,
     basket: cartCount,
   };
@@ -59,7 +63,13 @@ export function HeaderLive(props: Omit<HeaderProps, "actions" | "onLocationClick
       <Header
         {...props}
         actions={actions}
-        location={props.location ?? { location: formatPlaceShortLabel(place), radiusLabel: formatRadiusLabel(radiusKm) }}
+        location={
+          props.location ??
+          // Neutral until the persisted place is read back — never flash the default city.
+          (locationHydrated
+            ? { location: formatPlaceShortLabel(place), radiusLabel: formatRadiusLabel(radiusKm) }
+            : { location: "Votre position…", radiusLabel: "" })
+        }
         onSearch={props.onSearch ?? handleSearch}
         onLocationClick={() => setPickerOpen(true)}
       />

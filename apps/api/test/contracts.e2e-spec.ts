@@ -19,6 +19,8 @@ import {
   personalInfoSchema,
   productDtoSchema,
   productsPageSchema,
+  promotionFiguresSchema,
+  promotionsByShopSchema,
   shopCategorySchema,
   shopDetailSchema,
   shopReviewsPageResponseSchema,
@@ -123,6 +125,8 @@ describe("API ↔ @42markets/contracts (e2e)", () => {
     expectContract(z.object({ bestSellers: z.array(z.object({ rank: z.number().int(), product: productDtoSchema })) }), await get(`/api/v1/shops/${SHOP}/best-sellers`));
     expectContract(shopReviewsPageResponseSchema, await get(`/api/v1/shops/${SHOP}/reviews`));
     expectContract(z.object({ products: z.array(productDtoSchema) }), await get(`/api/v1/products?ids=${products.map((product) => product.id).join(",")}`));
+    expectContract(promotionsByShopSchema, await get("/api/v1/promotions/by-shop?perShop=5"));
+    expectContract(promotionFiguresSchema, await get(`/api/v1/promotions/figures?shops=${SHOP}`));
   });
 
   it("customer space: orders, account, cart, favorites, notifications", async () => {

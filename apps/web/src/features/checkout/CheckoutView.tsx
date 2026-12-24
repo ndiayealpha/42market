@@ -2,7 +2,7 @@
 
 import type { PlatformRules } from "@42markets/contracts";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { buildOrderTotals } from "@/src/domain/cart";
 import { formatPickupSlotLabel, getCheckoutStepStates, type CheckoutStepId, type PaymentMethodId, type PickupSlot } from "@/src/domain/checkout";
@@ -22,7 +22,8 @@ export interface CheckoutViewProps {
   /** Computed once, server-side, and passed down — never `Date.now()`/`new Date()` inside this client tree's render body. */
   now: Date;
   store: StoreDetailWithContact;
-  isPhoneVerified: boolean;
+  /** The customer's "e-mail when my order is ready" preference — the e-mail tile only shows when it is on. */
+  emailOnOrderReady: boolean;
   /** Read server-side from `GET /payments/config`. */
   cardPaymentEnabled: boolean;
 }
@@ -60,12 +61,21 @@ function hasExpressPromiseToday(store: StoreDetail, now: Date, rules: PlatformRu
  * cart" toast mentioned as a nice-to-have is skipped for the same reason
  * `router.replace` already fires before the page would meaningfully paint.
  */
-export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }: CheckoutViewProps) {
+export function CheckoutView({ now, store, emailOnOrderReady, cardPaymentEnabled }: CheckoutViewProps) {
   const rules = usePlatformRules();
   const router = useRouter();
   const { storeSlug, storeName, lines } = useCartLinesState();
-  useCartRepricing();
+  const { refresh: recheckCart } = useCartRepricing();
   const { clear } = useCartLinesActions();
+  // A double click must place one order: this ref blocks a second call before
+  // React re-renders with `isPending`, and the attempt's key makes apps/api
+  // return the same order if a request is replayed anyway (network retry).
+  const isSubmittingRef = useRef(false);
+  // The key belongs to one exact order (shop, lines, slot, payment method):
+  // any change, or a refusal by apps/api (no order was created), starts a
+  // new attempt — otherwise a retry after a failed card payment replayed the
+  // cancelled card order instead of placing the on-site one.
+  const attemptRef = useRef<{ key: string; signature: string } | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>(undefined);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("onsite");
   const [lastInteractedStep, setLastInteractedStep] = useState<CheckoutStepId>("slot");
@@ -112,12 +122,26 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
   const pausedError = store.acceptsOrders === false ? { kind: "rejected" as const, message: `${store.name} ne prend pas de nouvelles commandes pour le moment. Réessayez plus tard.` } : undefined;
 
   function handleConfirm() {
-    if (!selectedSlot || !storeSlug || !storeName) return;
+    if (!selectedSlot || !storeSlug || !storeName || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    const method = cardPaymentEnabled ? paymentMethod : "onsite";
+    const signature = attemptSignature(storeSlug, lines, selectedSlot.id, method);
+    if (attemptRef.current?.signature !== signature) attemptRef.current = { key: newAttemptKey(), signature };
     placeOrder.mutate(
-      { storeSlug, storeName, lines, slot: selectedSlot, paymentMethod: cardPaymentEnabled ? paymentMethod : "onsite" },
+      { storeSlug, storeName, lines, slot: selectedSlot, paymentMethod: method, idempotencyKey: attemptRef.current.key },
       {
+        onSettled: () => {
+          isSubmittingRef.current = false;
+        },
         onSuccess: (result) => {
-          if (!result.ok) return;
+          if (!result.ok) {
+            // Refused by apps/api (stock, slot, shop paused, card payment unavailable…): no order exists, so the next
+            // try is a new attempt. The cart is checked again against the catalog — quantities above the stock are lowered and said so.
+            // A network failure (`onError`) keeps the key instead: the order may exist, and a retry must get it back.
+            attemptRef.current = null;
+            recheckCart();
+            return;
+          }
           clear();
           // Card: the order waits for the Stripe page (the cart is already spent server-side).
           if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
@@ -132,7 +156,7 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
       now={now}
       store={store}
       cartLines={lines}
-      isPhoneVerified={isPhoneVerified}
+      emailOnOrderReady={emailOnOrderReady}
       stepStates={stepStates}
       selectedSlotId={selectedSlotId}
       selectedSlotLabel={selectedSlotLabel}
@@ -150,4 +174,14 @@ export function CheckoutView({ now, store, isPhoneVerified, cardPaymentEnabled }
       }}
     />
   );
+}
+
+/** What makes two confirmations "the same order" — a different one gets a new key. */
+function attemptSignature(storeSlug: string, lines: ReadonlyArray<{ productId: string; quantity: number }>, slotId: string, method: PaymentMethodId): string {
+  return JSON.stringify([storeSlug, slotId, method, lines.map((line) => [line.productId, line.quantity])]);
+}
+
+/** One key per checkout attempt, kept across retries of the same order (see `idempotencyKey`). */
+function newAttemptKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }

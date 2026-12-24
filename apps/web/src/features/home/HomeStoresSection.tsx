@@ -12,7 +12,6 @@ import { MaskIcon } from "./MaskIcon";
 const SORT_LABELS: Record<StoreListingSort, string> = {
   distance: "Distance la plus courte",
   rating: "Meilleure note",
-  pickup: "Retrait le plus rapide",
 };
 
 export interface HomeStoresSectionProps {

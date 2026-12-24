@@ -657,7 +657,8 @@ export class AdminPlatformService {
         imageUrl: row.imageUrl,
         shop: { id: row.shop.id, slug: row.shop.slug, name: row.shop.name, city: row.shop.city, isListed: row.shop.status === "ACTIVE" && row.shop.openedAt !== null },
         category: row.category.label,
-        price: row.price,
+        // What customers pay now: the regular price again once a promotion is over (see product-rules.effectivePrice).
+        price: !promoRunning && row.compareAtPrice !== null && row.compareAtPrice > row.price ? row.compareAtPrice : row.price,
         compareAtPrice: promoRunning ? row.compareAtPrice : null,
         stockQuantity: row.stockQuantity,
         stockUnit: row.stockUnit,

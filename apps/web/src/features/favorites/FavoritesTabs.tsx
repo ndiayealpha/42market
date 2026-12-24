@@ -28,7 +28,8 @@ function countFor(tab: FavoritesTab, counts: FavoritesCounts): number {
 export function FavoritesTabs({ active, counts, getTabHref, lastSyncedAtIso, now }: FavoritesTabsProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div role="tablist" aria-label="Favoris" className="flex items-center gap-6">
+      {/* Scrolls sideways on a narrow phone instead of widening the page. */}
+      <div role="tablist" aria-label="Favoris" className="-mx-4 flex max-w-[calc(100%+2rem)] items-center gap-4 overflow-x-auto px-4 sm:mx-0 sm:max-w-none sm:gap-6 sm:overflow-visible sm:px-0">
         {TABS.map(({ tab, label }) => {
           const isActive = tab === active;
           const count = countFor(tab, counts);
@@ -38,7 +39,7 @@ export function FavoritesTabs({ active, counts, getTabHref, lastSyncedAtIso, now
               href={getTabHref(tab)}
               role="tab"
               aria-selected={isActive}
-              className={`flex items-center gap-1.5 border-b-2 pb-2 text-[22px] font-bold transition-colors ${
+              className={`flex shrink-0 items-center gap-1.5 border-b-2 pb-2 text-lg font-bold transition-colors sm:text-[22px] ${
                 isActive ? "border-foreground-strong text-foreground-strong" : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >

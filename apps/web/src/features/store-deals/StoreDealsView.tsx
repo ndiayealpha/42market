@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 
 import type { LoyaltyTier } from "@/src/domain/profile";
 import { assembleDealsBlocks, filterDealsByMinDiscount, rankStoresByMaxDiscount } from "@/src/domain/store-deals";
+import { useNearbyStores } from "@/src/hooks/useNearbyStores";
 import { useStoreDeals } from "@/src/hooks/useStoreDeals";
 import { buildLoginUrl, routes } from "@/src/lib/routing/routes";
 
@@ -18,12 +19,18 @@ export interface StoreDealsViewProps {
 }
 
 /**
- * Thin container: wires the store-deals query, the `?remise=` threshold and
- * the left rail's `?type=` (flash / anti-gaspi), assembles the typed block
- * list and hands it to the pure `StoreDealsTemplate`.
+ * Thin container: wires the store-deals query, keeps the shops within the
+ * header's radius of the visitor's place (`useNearbyStores`, same rule as the
+ * home), applies the `?remise=` threshold and the left rail's `?type=`
+ * (flash / anti-gaspi), assembles the typed block list and hands it to the
+ * pure `StoreDealsTemplate`.
  */
 export function StoreDealsView({ isAuthenticated, loyaltyTier, minDiscountPercent = 0 }: StoreDealsViewProps) {
-  const { stores, isLoading, isError, refetch } = useStoreDeals();
+  const { stores: allStores, isLoading: dealsLoading, isError: dealsError, refetch } = useStoreDeals();
+  const nearbyStores = useNearbyStores();
+  const isLoading = dealsLoading || nearbyStores.isLoading;
+  const isError = dealsError || nearbyStores.isError;
+  const stores = allStores.filter((store) => nearbyStores.bySlug.has(store.slug));
   const searchParams = useSearchParams();
   const activeType = parseDealType(searchParams.get("type"));
 
@@ -47,6 +54,9 @@ export function StoreDealsView({ isAuthenticated, loyaltyTier, minDiscountPercen
       activeType={activeType}
       typeCounts={countDealsByType(thresholdStores)}
       typeHref={typeHref}
+      place={nearbyStores.place}
+      radiusKm={nearbyStores.radiusKm}
+      noShopNearby={!isLoading && !isError && nearbyStores.nearby.length === 0}
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}

@@ -189,6 +189,7 @@ describe("formatFavoritesHeaderInsight", () => {
   it("matches the tab badge count exactly, singular/plural aware", () => {
     expect(formatFavoritesHeaderInsight("produits", counts, "Saint-Étienne")).toBe("1 produit sauvegardé");
     expect(formatFavoritesHeaderInsight("epiceries", counts, "Saint-Étienne")).toBe("5 épiceries sauvegardées à Saint-Étienne");
+    expect(formatFavoritesHeaderInsight("epiceries", counts, "")).toBe("5 épiceries sauvegardées");
     expect(formatFavoritesHeaderInsight("recettes", counts, "Saint-Étienne")).toBe("3 recettes sauvegardées");
   });
 });

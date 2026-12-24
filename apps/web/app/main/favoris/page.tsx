@@ -27,7 +27,7 @@ export default async function FavoritesPage({ searchParams }: PageProps) {
 
   return (
     <FavoritesView
-      cityName={profile?.city || "Saint-Étienne"}
+      cityName={profile?.city ?? ""}
       activeTab={parseFavoritesTab(onglet)}
       sort={parseFavoritesSort(tri)}
       terroirRegion={parseTerroirRegionFilter(terroir)}

@@ -13,7 +13,6 @@ const meta = {
   args: {
     eyebrow: RIZ.aisleLabelLong,
     name: RIZ.name,
-    hasFreshnessGuarantee: RIZ.hasFreshnessGuarantee,
     rating: RIZ.rating,
   },
 } satisfies Meta<typeof ProductHeader>;
@@ -22,10 +21,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-
-export const NoFreshnessBadge: Story = {
-  args: { hasFreshnessGuarantee: false },
-};
 
 export const NoRatingLine: Story = {
   args: { rating: undefined },

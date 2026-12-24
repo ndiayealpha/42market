@@ -6,6 +6,7 @@ import { StoreInitials } from "@/src/features/new-arrivals/StoreInitials";
 import { routes } from "@/src/lib/routing/routes";
 
 import { DealsRail } from "./DealsRail";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 
 export interface StoreDealsSectionProps {
   store: StoreDealsSummary;
@@ -22,6 +23,7 @@ export interface StoreDealsSectionProps {
  * caller filters that before rendering).
  */
 export function StoreDealsSection({ store, anchorId, eager }: StoreDealsSectionProps) {
+  const pickupTime = usePickupTime();
   const tagline = isPlaceholderText(store.tagline) ? "" : store.tagline;
 
   return (
@@ -35,7 +37,7 @@ export function StoreDealsSection({ store, anchorId, eager }: StoreDealsSectionP
                 {store.name}
               </h2>
               <span className="shrink-0 border border-mk-line/70 bg-mk-blush px-2 py-0.5 text-[10px] leading-[15px] font-medium text-mk-ink">
-                • Retrait {store.pickupMinutes} min
+                • Retrait {pickupTime}
               </span>
             </div>
             {tagline && <p className="line-clamp-1 text-[11px] leading-4 text-mk-muted">{tagline}</p>}

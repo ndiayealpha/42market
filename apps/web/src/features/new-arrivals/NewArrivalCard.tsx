@@ -57,6 +57,7 @@ export function NewArrivalCard({ product, storeName, eager }: NewArrivalCardProp
       image: product.image,
       storeSlug: product.storeSlug,
       storeName,
+      stockQuantity: product.stockQuantity,
     });
 
   return (

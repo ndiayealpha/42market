@@ -10,7 +10,30 @@ export interface Promo {
   tone: BadgeTone;
 }
 
-export type StoreStatus = { kind: "open" } | { kind: "closed"; opensAt?: string };
+/** `noHours`: the shop never filled in its opening hours — shown as such, not as a permanent "Fermé". */
+export type StoreStatus = { kind: "open" } | { kind: "closed"; opensAt?: string; noHours?: true };
+
+export const NO_OPENING_HOURS_LABEL = "Horaires non renseignés";
+
+/** Why a shop takes no order right now, as told to customers (banners, cart). */
+export const ORDERS_UNAVAILABLE_NO_HOURS_MESSAGE = "Commande indisponible : horaires non renseignés.";
+
+/**
+ * Pickup line of a shop card: no pickup delay is promised when the shop
+ * can't take an order — no opening hours means no pickup slot at all, and the
+ * API refuses orders (`acceptsOrders` false) for paused shops and for those.
+ */
+export function getStorePickupLine(store: Pick<Store, "acceptsOrders" | "status">, pickupTime: string): string {
+  if (store.status.kind === "closed" && store.status.noHours) return "Commande indisponible";
+  if (store.acceptsOrders === false) return "Commandes en pause";
+  return `Retrait ${pickupTime}`;
+}
+
+/** Colour of the status word: green open, red closed, neutral when the shop never set hours (nothing to be "closed" about). */
+export function getStatusToneClass(status: StoreStatus): string {
+  if (status.kind === "open") return "text-mk-forest";
+  return status.noHours ? "text-mk-muted" : "text-mk-red";
+}
 
 export interface Store {
   id: string;
@@ -50,6 +73,7 @@ export const STORE_SERVICE_SHORT_LABELS: Record<MerchantServiceDto, string> = {
 /** "Ouvert" / "Fermé (Ouvre à {opensAt})" / "Fermé". */
 export function getStatusLabel(status: StoreStatus): string {
   if (status.kind === "open") return "Ouvert";
+  if (status.noHours) return NO_OPENING_HOURS_LABEL;
   return status.opensAt ? `Fermé (Ouvre à ${status.opensAt})` : "Fermé";
 }
 

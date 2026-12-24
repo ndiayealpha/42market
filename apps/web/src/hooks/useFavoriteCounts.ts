@@ -1,22 +1,38 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 
-import type { FavoritesCounts } from "@/src/domain/favorites";
+import type { FavoriteKind, FavoritesCounts } from "@/src/domain/favorites";
+import { useSession } from "@/src/features/auth";
 import { favoritesRepository } from "@/src/services/favorites.repository";
 
-/** One query for all 3 tab counts (rule F2: "les 3 compteurs viennent d'une requête légère unique"), not 3 separate hook calls each re-rendering the tabs independently. */
+import { favoritesKey } from "./useFavorites";
+
+const KINDS: readonly FavoriteKind[] = ["product", "store", "recipe"];
+
+/**
+ * The 3 tab counts, derived from the very queries `useFavorites(kind)` uses
+ * (same keys): no extra request when a page already loads the favorites, and
+ * an optimistic toggle updates the count at once — no separate "counts"
+ * query to keep in sync.
+ */
 export function useFavoriteCounts() {
-  const query = useQuery({
-    queryKey: ["favorites", "counts"],
-    queryFn: async (): Promise<FavoritesCounts> => {
-      const [products, stores, recipes] = await Promise.all([
-        favoritesRepository.getFavoriteIds("product"),
-        favoritesRepository.getFavoriteIds("store"),
-        favoritesRepository.getFavoriteIds("recipe"),
-      ]);
-      return { products: products.size, stores: stores.size, recipes: recipes.size };
-    },
+  const { isAuthenticated } = useSession();
+  const [products, stores, recipes] = useQueries({
+    queries: KINDS.map((kind) => ({
+      queryKey: favoritesKey(kind),
+      queryFn: () => favoritesRepository.getFavoriteIds(kind),
+      // Signed-in visitors only — the home shows these counts to everyone.
+      enabled: isAuthenticated,
+    })),
   });
-  return { counts: query.data ?? { products: 0, stores: 0, recipes: 0 }, isLoading: query.isPending, isError: query.isError };
+  const all = [products, stores, recipes];
+  // A cached set from before a sign-out must not show through.
+  const sizeOf = (data: Set<string> | undefined) => (isAuthenticated ? (data?.size ?? 0) : 0);
+  const counts: FavoritesCounts = { products: sizeOf(products.data), stores: sizeOf(stores.data), recipes: sizeOf(recipes.data) };
+  return {
+    counts,
+    isLoading: isAuthenticated && all.some((query) => query.isPending),
+    isError: isAuthenticated && all.some((query) => query.isError),
+  };
 }

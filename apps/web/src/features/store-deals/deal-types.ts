@@ -42,19 +42,30 @@ export function matchesDealType(product: DealProduct, type: DealType): boolean {
   }
 }
 
-/** Keeps the matching products; a store left with none is dropped (same "section ET tuile absentes" rule as the unfiltered page). */
+/**
+ * Keeps the matching products; a store left with none is dropped (same
+ * "section ET tuile absentes" rule as the unfiltered page). `promoCount`
+ * becomes the number of matching products listed (the tiles' "n promos").
+ */
 export function filterStoresByDealType(stores: StoreDealsSummary[], type: DealType): StoreDealsSummary[] {
   if (type === "all") return stores;
   return stores
-    .map((store) => ({ ...store, products: store.products.filter((product) => matchesDealType(product, type)) }))
+    .map((store) => {
+      const products = store.products.filter((product) => matchesDealType(product, type));
+      return { ...store, products, promoCount: products.length };
+    })
     .filter((store) => store.products.length > 0);
 }
 
-/** The left rail's counts, from the products actually listed (whatever the active type). */
+/**
+ * The left rail's counts (whatever the active type): "all" is the shops' real
+ * promo totals (`promoCount`); flash / anti-gaspi are counted on the products
+ * listed (the rail's per-shop sample).
+ */
 export function countDealsByType(stores: StoreDealsSummary[]): Record<DealType, number> {
   const products = stores.flatMap((store) => store.products);
   return {
-    all: products.length,
+    all: stores.reduce((sum, store) => sum + store.promoCount, 0),
     flash: products.filter((product) => matchesDealType(product, "flash")).length,
     "anti-gaspi": products.filter((product) => matchesDealType(product, "anti-gaspi")).length,
   };

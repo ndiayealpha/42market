@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { StoreSwitchConfirmDialog } from "@/src/components/molecules/StoreSwitchConfirmDialog/StoreSwitchConfirmDialog";
+import { maxLineQuantity } from "@/src/domain/cart";
 import type { Media } from "@/src/domain/store-merchandising";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
 import { useToast } from "@/src/providers/toast-provider";
@@ -16,6 +17,8 @@ export interface CartProductInput {
   storeSlug: string;
   storeName: string;
   quantity?: number;
+  /** Units the shop has, when the caller knows it — the cabas never goes above it. */
+  stockQuantity?: number;
 }
 
 /**
@@ -44,6 +47,12 @@ export function useAddProductToCart(): { addToCart: (item: CartProductInput) => 
   const [pendingItem, setPendingItem] = useState<CartProductInput | null>(null);
 
   function commitAdd(item: CartProductInput) {
+    const inCart = cart.storeSlug === item.storeSlug ? (cart.lines.find((line) => line.productId === item.id) ?? null) : null;
+    const known = item.stockQuantity ?? inCart?.stockQuantity;
+    if (known !== undefined && (inCart?.quantity ?? 0) >= maxLineQuantity({ stockQuantity: known })) {
+      toast.show(known > 0 ? `Plus que ${known} « ${item.name} » en stock : déjà tout dans votre cabas.` : `« ${item.name} » n'est plus en stock.`, "error");
+      return;
+    }
     addLine(item.storeSlug, item.storeName, {
       id: item.id,
       productId: item.id,
@@ -52,6 +61,7 @@ export function useAddProductToCart(): { addToCart: (item: CartProductInput) => 
       unitPrice: item.price,
       image: item.image,
       quantity: item.quantity,
+      stockQuantity: item.stockQuantity,
     });
     toast.show(`${item.name} ajouté au cabas.`, "success");
   }

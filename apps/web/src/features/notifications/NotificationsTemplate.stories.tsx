@@ -40,7 +40,6 @@ const meta = {
     onLoadMore: fn(),
     referenceStore: REFERENCE_STORE,
     isReferenceStoreLoading: false,
-    isPhoneVerified: true,
     averageNotificationsPerDay: 1,
   },
 } satisfies Meta<typeof NotificationsTemplate>;

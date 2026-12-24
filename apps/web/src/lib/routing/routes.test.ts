@@ -31,8 +31,18 @@ describe("routes", () => {
     expect(isProtectedRoute(routes.main.epicerieDetail("loirivoire"))).toBe(false);
     expect(isProtectedRoute(routes.main.epicerieRayons("loirivoire"))).toBe(false);
     expect(isProtectedRoute(routes.main.epicerieRayon("loirivoire", "feculents"))).toBe(false);
-    // The per-store bons-plans page keeps requiring a session — no discovery need asked for it yet.
-    expect(isProtectedRoute(routes.main.epicerieBonsPlans("loirivoire"))).toBe(true);
+    // Reached from public pages ("Voir tout" on Bons plans): public too.
+    expect(isProtectedRoute(routes.main.epicerieBonsPlans("loirivoire"))).toBe(false);
+    // Nothing else nested under a shop opens up.
+    expect(isProtectedRoute("/main/epiceries/loirivoire/bons-plans/x")).toBe(true);
+  });
+
+  it("serves the 404 straight away (no sign-in first) for a disabled feature and a bare prefix section", () => {
+    expect(isProtectedRoute(routes.main.preorders)).toBe(false);
+    expect(isProtectedRoute("/main/commercants")).toBe(false);
+    expect(isProtectedRoute("/main/commercants/")).toBe(false);
+    // Real pages around them keep their rules.
+    expect(isProtectedRoute(routes.main.profile)).toBe(true);
   });
 
   it("carves out the new marketing/support pages (About, Contact, Commerçants, legal) as public", () => {
@@ -83,6 +93,41 @@ describe("routes", () => {
     expect(resolveCallbackUrl("//evil.example.com")).toBe(routes.main.home);
     expect(resolveCallbackUrl("https://evil.example.com")).toBe(routes.main.home);
     expect(resolveCallbackUrl(undefined)).toBe(routes.main.home);
+  });
+
+  it.each([
+    "/\\evil.example.com",
+    "/\\/evil.example.com",
+    "/\t/evil.example.com",
+    "/\n/evil.example.com",
+    "/ /evil.example.com",
+    "/\u0000/evil.example.com",
+    "%2F%5Cevil.example.com",
+    "%2F%2Fevil.example.com",
+    "///evil.example.com",
+    "javascript:alert(1)",
+    "JAVASCRIPT:alert(1)",
+    "data:text/html,x",
+    "evil.example.com",
+    "https:/evil.example.com",
+  ])("rejects the open-redirect payload %j", (payload) => {
+    expect(resolveCallbackUrl(payload)).toBe(routes.main.home);
+  });
+
+  it("rejects the same payloads once URL-decoded (as Next hands them over)", () => {
+    expect(resolveCallbackUrl(decodeURIComponent("%2F%5Cevil.example.com"))).toBe(routes.main.home);
+    expect(resolveCallbackUrl(decodeURIComponent("%2F%09%2Fevil.example.com"))).toBe(routes.main.home);
+  });
+
+  it("keeps legitimate paths with their query and hash", () => {
+    expect(resolveCallbackUrl("/main/commandes/abc?tab=avis#avis")).toBe("/main/commandes/abc?tab=avis#avis");
+    expect(resolveCallbackUrl("/main/recherche?q=atti%C3%A9k%C3%A9")).toBe("/main/recherche?q=atti%C3%A9k%C3%A9");
+    expect(resolveCallbackUrl("/main/epiceries/loirivoire/bons-plans")).toBe("/main/epiceries/loirivoire/bons-plans");
+    expect(resolveCallbackUrl("/")).toBe("/");
+  });
+
+  it("normalizes dot segments without leaving the site", () => {
+    expect(resolveCallbackUrl("/main/../../evil")).toBe("/evil");
   });
 });
 

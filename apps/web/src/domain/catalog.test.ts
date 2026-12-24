@@ -23,11 +23,12 @@ describe("formatEditorialTag", () => {
 
 describe("getPickupAvailabilityLabel", () => {
   it("shows the pickup delay when open", () => {
-    expect(getPickupAvailabilityLabel(true, 15)).toBe("Retrait immédiat 15 min");
+    expect(getPickupAvailabilityLabel(true, "15–20 min")).toBe("Retrait 15–20 min");
   });
 
   it("shows an alternative label when closed", () => {
-    expect(getPickupAvailabilityLabel(false, 15)).toBe("Retrait dès la réouverture de la boutique");
+    expect(getPickupAvailabilityLabel(false, "15–20 min")).toBe("Retrait dès la réouverture de la boutique");
+    expect(getPickupAvailabilityLabel(false, "15–20 min", false)).toBe("Commande indisponible : horaires non renseignés");
   });
 });
 

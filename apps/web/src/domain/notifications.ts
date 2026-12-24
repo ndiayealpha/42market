@@ -266,11 +266,9 @@ export interface NotificationBadge {
   tone: "success" | "promo";
 }
 
-/** The small badge next to the title ("Fraîcheur garantie", the flash-sale deadline, "Retrait disponible") — exhaustive over `NotificationType`, `null` for the 5 types with none. Reuses `formatFlashDeadline` from the promotions domain (rule: "réutilise formatFlashDeadline de la Page B"). */
+/** The small badge next to the title (the flash-sale deadline, "Retrait disponible") — exhaustive over `NotificationType`, `null` for the 6 types with none (no promise the data can't back, such as a freshness guarantee). Reuses `formatFlashDeadline` from the promotions domain (rule: "réutilise formatFlashDeadline de la Page B"). */
 export function getNotificationBadge(notification: Notification, now: Date): NotificationBadge | null {
   switch (notification.type) {
-    case "new-arrival":
-      return { text: "Fraîcheur garantie", tone: "success" };
     case "flash-sale":
       return { text: `Jusqu'à ${formatFlashDeadline(notification.endsAtIso, now)}`, tone: "promo" };
     case "order-ready":
@@ -279,6 +277,7 @@ export function getNotificationBadge(notification: Notification, now: Date): Not
       return { text: "Retrait bientôt", tone: "success" };
     case "order-cancelled":
       return { text: "Annulée", tone: "promo" };
+    case "new-arrival":
     case "back-in-stock":
     case "recipe-inspiration":
     case "loyalty-voucher":

@@ -30,6 +30,8 @@ export interface ButtonProps {
   /** Inline style overrides (radius, height, colors, ...) for one-off treatments */
   style?: CSSProperties;
   title?: string;
+  /** `submit` inside a form (Enter in a field then submits it); defaults to `button`. */
+  type?: 'button' | 'submit';
 }
 
 /** Primary UI component for user interaction */

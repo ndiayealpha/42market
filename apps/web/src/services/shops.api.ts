@@ -1,4 +1,4 @@
-import type { ProductDto, ProductsPageDto, ProductsQuery, ProductSearchQuery, ShopCategoryDto, ShopDetailDto, ShopSummaryDto } from "@42markets/contracts";
+import type { ProductDto, ProductsPageDto, ProductsQuery, ProductSearchQuery, PromotionFiguresDto, PromotionsByShopDto, ShopCategoryDto, ShopDetailDto, ShopSummaryDto } from "@42markets/contracts";
 
 import type { Product } from "@/src/domain/catalog";
 import type { Store } from "@/src/domain/store";
@@ -71,17 +71,46 @@ export function toCategory(shopSlug: string, category: ShopCategoryDto): Categor
 /** `GET /shops*` on apps/api — every ACTIVE épicerie lives in the `shops` table now, none are hard-coded. Works from Server and Client Components alike (see `publicApiUrl`). */
 export type { ProductDto, ShopSummaryDto } from "@42markets/contracts";
 
+/**
+ * The public shop list is the same for every visitor and several screens load
+ * it at once (home stores, deals, promotions, new arrivals, search): in the
+ * browser one `GET /shops` is shared by every caller for a short while — the
+ * concurrent ones reuse the request in flight. Never on the server (no state
+ * shared between requests there); a failed request is not kept.
+ */
+const SHOP_SUMMARIES_TTL_MS = 30_000;
+let sharedSummaries: { promise: Promise<ShopSummaryDto[]>; at: number } | null = null;
+
+async function fetchSummaries(): Promise<ShopSummaryDto[]> {
+  const data = await getJson<{ shops: ShopSummaryDto[] }>("/shops");
+  return data?.shops ?? [];
+}
+
+function loadSummaries(): Promise<ShopSummaryDto[]> {
+  if (typeof window === "undefined") return fetchSummaries();
+  if (sharedSummaries && Date.now() - sharedSummaries.at < SHOP_SUMMARIES_TTL_MS) return sharedSummaries.promise;
+  const entry = { promise: fetchSummaries(), at: Date.now() };
+  sharedSummaries = entry;
+  entry.promise.catch(() => {
+    if (sharedSummaries === entry) sharedSummaries = null;
+  });
+  return entry.promise;
+}
+
+/** Tests only: forget the shared shop list. */
+export function resetSharedShopSummaries(): void {
+  sharedSummaries = null;
+}
+
 export const shopsApi = {
   /** Raw summaries (opening hours, promo, coordinates…) for screens that need more than a `Store` card. */
   async listSummaries(): Promise<ShopSummaryDto[]> {
-    const data = await getJson<{ shops: ShopSummaryDto[] }>("/shops");
-    return data?.shops ?? [];
+    return loadSummaries();
   },
 
   async list(): Promise<Store[]> {
-    const data = await getJson<{ shops: ShopSummaryDto[] }>("/shops");
     const now = new Date();
-    return (data?.shops ?? []).map((shop) => toStore(shop, now));
+    return (await loadSummaries()).map((shop) => toStore(shop, now));
   },
 
   async get(slug: string): Promise<StoreDetail | null> {
@@ -108,6 +137,7 @@ export function toCatalogProduct(dto: ProductDto): Product {
     image: { src: dto.imageUrl ?? undefined, alt: dto.name },
     tag: dto.tag ?? undefined,
     isOutOfStock: dto.isOutOfStock,
+    stockQuantity: dto.stockQuantity,
     isNew: dto.isNew,
     origin: dto.origin ?? undefined,
     aisleSlug: dto.aisleSlug,
@@ -134,6 +164,24 @@ export const productsApi = {
   async getBestSellers(shopSlug: string, limit = 4): Promise<Array<{ rank: number; product: ProductDto }>> {
     const data = await getJson<{ bestSellers: Array<{ rank: number; product: ProductDto }> }>(`/shops/${encodeURIComponent(shopSlug)}/best-sellers?limit=${limit}`);
     return data?.bestSellers ?? [];
+  },
+
+  /** Every listed shop's running promotions in ONE request (only shops that have some) — never one call per shop. */
+  async promotionsByShop(perShop = 100): Promise<PromotionsByShopDto["shops"]> {
+    const data = await getJson<PromotionsByShopDto>(`/promotions/by-shop?perShop=${perShop}`);
+    return data?.shops ?? [];
+  },
+
+  /**
+   * Home figures only (running promo count + best discount) computed in SQL —
+   * no product rows. `shops` restricts them to these slugs (the nearby shops);
+   * an empty list means "none" and skips the request.
+   */
+  async promotionFigures(shops?: readonly string[]): Promise<PromotionFiguresDto> {
+    if (shops && shops.length === 0) return { promoCount: 0, maxDiscountPercent: 0 };
+    const query = shops ? `?shops=${encodeURIComponent(shops.join(","))}` : "";
+    const data = await getJson<PromotionFiguresDto>(`/promotions/figures${query}`);
+    return data ?? { promoCount: 0, maxDiscountPercent: 0 };
   },
 
   /** `ids` and `shops` (slugs) are comma-separated on the wire (the API splits them). */

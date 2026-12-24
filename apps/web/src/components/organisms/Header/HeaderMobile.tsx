@@ -37,7 +37,8 @@ export function HeaderMobile({ location, user, onLocationClick }: HeaderMobilePr
       >
         <Icon name="location" size={14} className="shrink-0" decorative />
         <span className="truncate">
-          {location.location} ({location.radiusLabel})
+          {location.location}
+          {location.radiusLabel ? ` (${location.radiusLabel})` : null}
         </span>
         <Icon name="chevron-down" size={12} className="shrink-0" decorative />
       </button>

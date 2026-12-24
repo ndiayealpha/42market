@@ -26,6 +26,8 @@ export const SurfaceOn: Story = { args: { isFavorite: true } };
 export const Solid: Story = { args: { tone: "solid", label: "Ajouter LoirIvoire aux favoris" } };
 
 export const TogglesOnClick: Story = {
+  // A visitor who isn't signed in is sent to the login page instead — the toggle needs a session.
+  globals: { session: "authenticated" },
   render: (args) => <FavoriteButtonDemo itemId="favorite-button-demo-item" label={args.label} tone={args.tone} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

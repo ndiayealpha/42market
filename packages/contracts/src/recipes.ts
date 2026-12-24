@@ -40,6 +40,8 @@ export const recipeIngredientProductSchema = z.object({
   shopName: z.string(),
   /** Listed and in stock right now. */
   isAvailable: z.boolean(),
+  /** Units the shop has, so the cabas never goes above it. */
+  stockQuantity: z.number().int(),
 });
 export type RecipeIngredientProductDto = z.infer<
   typeof recipeIngredientProductSchema

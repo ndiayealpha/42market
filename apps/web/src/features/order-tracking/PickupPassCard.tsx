@@ -17,6 +17,15 @@ const STATUS_MESSAGE: Partial<Record<FullOrder["status"], string>> = {
   AWAITING_PAYMENT: "Votre QR code et votre PIN apparaîtront ici une fois le paiement par carte confirmé.",
 };
 
+/** The pass's badge once it can't be used (or not yet): never "Créneau réservé" on a cancelled order. */
+const TERMINAL_BADGE: Record<FullOrder["status"], { label: string; color: "danger" | "info" | "brown" }> = {
+  PREPARING: { label: "En préparation", color: "info" },
+  READY: { label: "Prête", color: "info" },
+  COMPLETED: { label: "Retirée", color: "brown" },
+  CANCELLED: { label: "Annulée", color: "danger" },
+  AWAITING_PAYMENT: { label: "Paiement en attente", color: "info" },
+};
+
 /** S2 — the Click & Collect pass: reassurance tiles on the left, the live QR/PIN (or a status message once terminal) on the right. QR/PIN only shown while PREPARING/READY (rule: jamais un QR obsolète). */
 export function PickupPassCard({ order, now }: PickupPassCardProps) {
   const showPass = order.status === "PREPARING" || order.status === "READY";
@@ -30,23 +39,26 @@ export function PickupPassCard({ order, now }: PickupPassCardProps) {
               <Icon name="qr-code" size={14} decorative />
               Pass Click &amp; Collect
             </span>
-            <Badge color="success">✓ Créneau réservé</Badge>
+            {showPass ? <Badge color="success">✓ Créneau réservé</Badge> : <Badge color={TERMINAL_BADGE[order.status].color}>{TERMINAL_BADGE[order.status].label}</Badge>}
           </div>
           <div>
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Créneau de mise à disposition</p>
             <h2 className="text-lg font-extrabold text-foreground-strong">
               {formatPickupWindow(now, order.pickupWindow.startIso, order.pickupWindow.endIso)}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">Présentez votre QR code ou votre PIN en caisse pour récupérer votre commande.</p>
+            {showPass && <p className="mt-1 text-sm text-muted-foreground">Présentez votre QR code ou votre PIN en caisse pour récupérer votre commande.</p>}
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {order.payment.method === "online" ? (
-              <InfoTile icon="shield" title="Carte autorisée" subtitle="Débitée au retrait du montant réel" layout="tile" />
-            ) : (
-              <InfoTile icon="shield" title="Paiement au retrait" subtitle="Rien n'est débité en ligne" layout="tile" />
-            )}
-            <InfoTile icon="zap" title="Retrait gratuit" subtitle="Aucun frais de service" layout="tile" />
-          </div>
+          {/* Payment promises only while the order can still be collected: nothing is due on a cancelled one. */}
+          {order.status !== "CANCELLED" && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {order.payment.method === "online" ? (
+                <InfoTile icon="shield" title="Carte autorisée" subtitle="Débitée au retrait du montant réel" layout="tile" />
+              ) : (
+                <InfoTile icon="shield" title="Paiement au retrait" subtitle="Rien n'est débité en ligne" layout="tile" />
+              )}
+              <InfoTile icon="zap" title="Retrait gratuit" subtitle="Aucun frais de service" layout="tile" />
+            </div>
+          )}
         </div>
         <div className="flex items-center justify-center">
           {showPass ? (

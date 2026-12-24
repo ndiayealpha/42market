@@ -23,7 +23,6 @@ export interface HomeMobileFiltersProps {
   onChange: (filters: HomeStoreFilters) => void;
   counts: { all: number; open: number; promos: number };
   origins: string[];
-  clickCollectLabel: string;
   declaredServices: MerchantServiceDto[];
   newArrivalsHref: string;
   /** Shops matching the current filters (the sheet's "Voir N épiceries"). */
@@ -48,7 +47,7 @@ function Check({ checked, onToggle, children }: { checked: boolean; onToggle: ()
  * as a scrolling row of chips, origins and services in a bottom sheet. Same
  * state and rules as the rail (`home-store-filters`).
  */
-export function HomeMobileFilters({ filters, onChange, counts, origins, clickCollectLabel, declaredServices, newArrivalsHref, resultCount }: HomeMobileFiltersProps) {
+export function HomeMobileFilters({ filters, onChange, counts, origins, declaredServices, newArrivalsHref, resultCount }: HomeMobileFiltersProps) {
   const [open, setOpen] = useState(false);
 
   const activeCount = filters.origins.length + filters.services.length;
@@ -118,9 +117,6 @@ export function HomeMobileFilters({ filters, onChange, counts, origins, clickCol
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-[11px] font-bold tracking-[0.5px] text-mk-muted uppercase">Services en boutique</legend>
-            <Check checked={filters.services.includes("click-collect")} onToggle={() => toggleService("click-collect")}>
-              {clickCollectLabel}
-            </Check>
             {homeServiceOptions(declaredServices).map((service) => (
               <Check key={service} checked={filters.services.includes(service)} onToggle={() => toggleService(service)}>
                 {STORE_SERVICE_SHORT_LABELS[service]}

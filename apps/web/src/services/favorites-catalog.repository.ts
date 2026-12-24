@@ -32,6 +32,7 @@ function toFavoriteProduct(dto: ProductDto): FavoriteProduct {
     price: dto.price,
     storeSlug: dto.storeSlug,
     storeName: dto.storeName,
+    stockQuantity: dto.stockQuantity,
     stockStatus: dto.isOutOfStock ? "out-of-stock" : dto.isLowStock ? "low-stock" : "in-stock",
     terroirRegion: terroirRegionFromOrigin(dto.origin),
     image: { src: dto.imageUrl ?? undefined, alt: dto.name },

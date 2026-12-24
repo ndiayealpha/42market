@@ -14,11 +14,14 @@ import { routes } from "@/src/lib/routing/routes";
 
 export interface AlertSettingsCardProps {
   userId: string;
-  isPhoneVerified: boolean;
 }
 
-/** N6 — "Alertes e-mail de retrait" is the exact same preference/mutation as the Profile's "Notifications" switch (rule 7): toggling either one updates both. */
-export function AlertSettingsCard({ userId, isPhoneVerified }: AlertSettingsCardProps) {
+/**
+ * N6 — "Alertes e-mail de retrait" is the exact same preference/mutation as the
+ * Profile's "Notifications" switch (rule 7): toggling either one updates both.
+ * An e-mail alert needs no phone number, so it is never locked behind one.
+ */
+export function AlertSettingsCard({ userId }: AlertSettingsCardProps) {
   const { preferences } = useNotificationPreferences(userId);
   const toggle = useToggleNotificationPreference(userId);
   const webPush = useWebPush();
@@ -83,13 +86,13 @@ export function AlertSettingsCard({ userId, isPhoneVerified }: AlertSettingsCard
         <li>
           <SettingsListItem
             title="Alertes e-mail de retrait"
-            description={isPhoneVerified ? "Quand la commande est au comptoir" : "Numéro non vérifié — voir Informations personnelles"}
+            description="Quand la commande est au comptoir"
             trailing="switch"
           >
             <Switch
               checked={currentPreferences.emailOnOrderReady}
               onChange={(checked) => toggle.mutate({ ...currentPreferences, emailOnOrderReady: checked })}
-              disabled={!isPhoneVerified || toggle.isPending}
+              disabled={toggle.isPending}
               aria-label="Activer les alertes e-mail de retrait"
             />
           </SettingsListItem>

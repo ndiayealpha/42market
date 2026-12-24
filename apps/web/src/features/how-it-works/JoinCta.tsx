@@ -6,7 +6,7 @@ import { IconTile } from "@/src/components/atoms/IconTile/IconTile";
 import { routes } from "@/src/lib/routing/routes";
 
 const MENTIONS: { icon: IconName; label: string }[] = [
-  { icon: "zap", label: "Inscription instantanée" },
+  { icon: "zap", label: "Inscription en ligne" },
   { icon: "check-circle", label: "Aucun engagement" },
   { icon: "heart", label: "Pensé par et pour la diaspora" },
 ];

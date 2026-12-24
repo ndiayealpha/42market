@@ -18,7 +18,7 @@ import { Card } from "@/src/components/atoms/Card/Card";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { type DealFigures, toHomePromoTile } from "@/src/domain/home-promos";
 import { HomePromoRail } from "@/src/features/home/HomePromoRail";
-import { useStoreDeals } from "@/src/hooks/useStoreDeals";
+import { usePromotionFigures } from "@/src/hooks/usePromotionFigures";
 import { adminApi } from "@/src/lib/backend/admin-api";
 import { useToast } from "@/src/providers/toast-provider";
 
@@ -183,18 +183,16 @@ export function AdminHomePromosView() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: () => adminApi<AdminHomePromosResponse>("home-promos") });
-  const deals = useStoreDeals();
+  // Whole-network figures (the preview is not tied to a visitor's location).
+  const networkFigures = usePromotionFigures();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [previewDrafts, setPreviewDrafts] = useState(false);
 
-  const figures: DealFigures | null = deals.isLoading
+  const figures: DealFigures | null = networkFigures.isLoading
     ? null
-    : {
-        promoCount: deals.stores.reduce((sum, store) => sum + store.promoCount, 0),
-        maxDiscountPercent: deals.stores.reduce((max, store) => Math.max(max, store.maxDiscountPercent), 0),
-      };
+    : { promoCount: networkFigures.promoCount, maxDiscountPercent: networkFigures.maxDiscountPercent };
 
   const setData = (update: (data: AdminHomePromosResponse) => AdminHomePromosResponse) =>
     queryClient.setQueryData<AdminHomePromosResponse>(QUERY_KEY, (data) => (data ? update(data) : data));

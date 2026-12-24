@@ -37,6 +37,7 @@ export function RecipeOrderPanel({ recipe }: RecipeOrderPanelProps) {
       image: { src: product.imageUrl ?? undefined, alt: product.name },
       storeSlug: product.storeSlug,
       storeName: product.storeName,
+      stockQuantity: product.stockQuantity,
     });
   }
 

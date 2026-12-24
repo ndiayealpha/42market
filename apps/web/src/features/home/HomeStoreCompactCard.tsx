@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useState } from "react";
 
 import type { BadgeTone, Store } from "@/src/domain/store";
-import { isPlaceholderText, STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
+import { getStatusLabel, getStatusToneClass, getStorePickupLine, isPlaceholderText, STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { formatDistance, formatRating } from "@/src/lib/format";
 
 import { MaskIcon } from "./MaskIcon";
+import { usePickupTime } from "@/src/hooks/usePickupTime";
 
 const ICONS = "/figma/home";
 
@@ -26,6 +27,7 @@ const PROMO_PILL: Record<BadgeTone, { className: string; icon: string }> = {
 
 /** Figma "Article" card of the stores grid: 56px photo, name + rating + favorite, distance · status, description, services, pickup + promo. */
 export function HomeStoreCompactCard({ store, isFavorite }: { store: Store; isFavorite: boolean }) {
+  const pickupTime = usePickupTime();
   const [imageFailed, setImageFailed] = useState(false);
   const toggleFavorite = useToggleFavorite("store");
   const pill = store.promo ? PROMO_PILL[store.promo.tone] : null;
@@ -76,8 +78,8 @@ export function HomeStoreCompactCard({ store, isFavorite }: { store: Store; isFa
           </div>
           <p className="text-[10px] leading-[15px] text-mk-muted">
             {formatDistance(store.distanceMeters)} ·{" "}
-            <span className={`font-semibold ${store.status.kind === "open" ? "text-mk-forest" : "text-mk-red"}`}>
-              {store.status.kind === "open" ? "Ouvert" : store.status.opensAt ? `Fermé (Ouvre à ${store.status.opensAt})` : "Fermé"}
+            <span className={`font-semibold ${getStatusToneClass(store.status)}`}>
+              {getStatusLabel(store.status)}
             </span>
           </p>
           {description && <p className="line-clamp-2 text-[11px] leading-[16.5px] text-mk-ink">{description}</p>}
@@ -95,7 +97,7 @@ export function HomeStoreCompactCard({ store, isFavorite }: { store: Store; isFa
 
       <div className="mt-auto flex items-center gap-2 border-t border-mk-line/60 pt-[7px]">
         <span className="shrink-0 text-[10px] leading-[15px] font-medium text-mk-ink">
-          {store.acceptsOrders === false ? "Commandes en pause" : `Retrait ${store.pickupMinutes} min`}
+          {getStorePickupLine(store, pickupTime)}
         </span>
         {store.promo && pill && (
           <span className={`flex h-[19px] min-w-0 items-center gap-1 px-2.5 ${pill.className}`}>

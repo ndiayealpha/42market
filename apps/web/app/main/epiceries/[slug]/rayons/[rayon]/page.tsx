@@ -14,10 +14,14 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, rayon } = await params;
   const store = await storeDetailRepository.getStore(slug);
-  const categories = await storeDetailRepository.getCategories(slug);
-  const aisle = categories.find((category) => category.id === rayon);
+  const categories = store ? await storeDetailRepository.getCategories(slug) : [];
+  // Same rule as the page below: an unknown aisle (or the "deals" pseudo-aisle) is a 404 — no canonical for a page that doesn't exist.
+  const aisle = categories.find((category) => category.id === rayon && category.variant !== "deals");
+  if (!store || !aisle) {
+    return { title: "Rayon introuvable | 42 Markets", robots: { index: false, follow: false } };
+  }
   return {
-    title: store && aisle ? `${aisle.label} — ${store.name} | 42 Markets` : "Rayon | 42 Markets",
+    title: `${aisle.label} — ${store.name} | 42 Markets`,
     alternates: { canonical: routes.main.epicerieRayon(slug, rayon) },
   };
 }

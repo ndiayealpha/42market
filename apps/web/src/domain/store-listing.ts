@@ -3,22 +3,18 @@ import { getDistanceMeters } from "@/src/domain/geolocation";
 import type { Store } from "@/src/domain/store";
 import { merchantServiceSchema, type MerchantServiceDto } from "@42markets/contracts";
 
-/** Below this, a store counts as "Retrait < 15 min" for the quick-pickup toggle. */
-export const QUICK_PICKUP_MAX_MINUTES = 15;
-
-export type StoreListingSort = "distance" | "rating" | "pickup";
+/** No "fastest pickup" sort or "< 15 min" filter: shops carry no real per-shop pickup delay (it is a platform-wide rule, `usePickupTime`). */
+export type StoreListingSort = "distance" | "rating";
 
 export const STORE_LISTING_SORT_OPTIONS: { value: StoreListingSort; label: string }[] = [
   { value: "distance", label: "Distance (la plus proche)" },
   { value: "rating", label: "Note (la plus élevée)" },
-  { value: "pickup", label: "Retrait (le plus rapide)" },
 ];
 
 export interface StoreListingFilters {
   /** `null` = "Tous les quartiers". */
   neighborhood: string | null;
   openNow: boolean;
-  quickPickup: boolean;
   activePromosOnly: boolean;
   /** Shops carrying products from any of these origins (empty = no origin filter). */
   origins: string[];
@@ -29,7 +25,6 @@ export interface StoreListingFilters {
 export const DEFAULT_STORE_LISTING_FILTERS: StoreListingFilters = {
   neighborhood: null,
   openNow: false,
-  quickPickup: false,
   activePromosOnly: false,
   origins: [],
   services: [],
@@ -63,7 +58,7 @@ export function getDeclaredStoreServices(stores: Store[]): MerchantServiceDto[] 
 
 /** Validates a `?tri=` URL param, same convention as `parsePromoFilterType`. */
 export function parseStoreListingSort(value: string | string[] | undefined): StoreListingSort {
-  const candidates: StoreListingSort[] = ["distance", "rating", "pickup"];
+  const candidates: StoreListingSort[] = ["distance", "rating"];
   return candidates.includes(value as StoreListingSort) ? (value as StoreListingSort) : "distance";
 }
 
@@ -86,7 +81,6 @@ export function filterStores(stores: Store[], filters: StoreListingFilters): Sto
   return stores
     .filter((store) => !filters.neighborhood || store.neighborhood === filters.neighborhood)
     .filter((store) => !filters.openNow || store.status.kind === "open")
-    .filter((store) => !filters.quickPickup || store.pickupMinutes <= QUICK_PICKUP_MAX_MINUTES)
     .filter((store) => !filters.activePromosOnly || Boolean(store.promo))
     .filter((store) => filters.origins.length === 0 || filters.origins.some((origin) => store.origins?.includes(origin)))
     .filter((store) => filters.services.every((service) => store.services?.includes(service)));
@@ -123,8 +117,6 @@ export function sortStores(stores: Store[], sort: StoreListingSort): Store[] {
       return sorted.sort((a, b) => a.distanceMeters - b.distanceMeters);
     case "rating":
       return sorted.sort((a, b) => b.rating - a.rating);
-    case "pickup":
-      return sorted.sort((a, b) => a.pickupMinutes - b.pickupMinutes);
     default: {
       const exhaustive: never = sort;
       throw new Error(`Unhandled store listing sort: ${JSON.stringify(exhaustive)}`);

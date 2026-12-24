@@ -25,6 +25,8 @@ export const placeOrderRequestSchema = z.object({
   lines: z.array(cartLineSchema),
   slot: pickupSlotRequestSchema,
   paymentMethod: z.enum(["online", "onsite"]),
+  /** One random key per checkout attempt: sending it again returns the order already placed (double click, retry). */
+  idempotencyKey: z.string().trim().min(8).max(100).optional(),
 });
 export type PlaceOrderRequest = z.infer<typeof placeOrderRequestSchema>;
 
@@ -105,6 +107,10 @@ export const orderHistoryEntryDtoSchema = z.object({
   /** What the customer pays: unavailable items excluded. */
   amount: z.number(),
   status: orderStatusSchema,
+  /** The receipt exists only once the order is paid. */
+  isPaid: z.boolean(),
+  /** The customer already reviewed it (one review per collected order). */
+  hasReview: z.boolean(),
 });
 export type OrderHistoryEntryDto = z.infer<typeof orderHistoryEntryDtoSchema>;
 

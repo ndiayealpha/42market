@@ -2,11 +2,9 @@ import { Breadcrumb } from "@/src/components/atoms/Breadcrumb/Breadcrumb";
 import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
 import { Container } from "@/src/components/layout/Container/Container";
 import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
-import { ReassuranceBand } from "@/src/components/organisms/ReassuranceBand/ReassuranceBand";
 import type { Category } from "@/src/domain/store-merchandising";
 import type { FlashSale, PromoCategorySectionData, PromoFilterType, PromoScopeOption, StorePromoSummary } from "@/src/domain/promotions";
 import type { StoreDetail } from "@/src/domain/store-detail";
-import type { TrustItemConfig } from "@/src/components/organisms/Footer/Footer.types";
 import { CategoriesSection } from "@/src/features/store-page/CategoriesSection";
 import { StoreHeaderCard } from "@/src/features/store-page/StoreHeaderCard";
 import { routes } from "@/src/lib/routing/routes";
@@ -17,6 +15,8 @@ import { PromoFilterBar } from "./PromoFilterBar";
 import { StorePromoList } from "./StorePromoList";
 
 export interface StorePromosTemplateProps {
+  /** The page already renders the shared `h1` (desktop and phone layouts live in the same DOM): don't add a second one. */
+  hidePageHeading?: boolean;
   store: StoreDetail;
   now: Date;
   aisles: Category[];
@@ -40,7 +40,6 @@ export interface StorePromosTemplateProps {
   isStorePromosLoading: boolean;
   isStorePromosError: boolean;
   onRetryStorePromos: () => void;
-  reassuranceCards: TrustItemConfig[];
 }
 
 /** Pure template — no data fetching of its own; `StorePromosView` wires every hook (same split as `StoreCatalogTemplate`/`StoreCatalogView`). */
@@ -68,7 +67,7 @@ export function StorePromosTemplate({
   isStorePromosLoading,
   isStorePromosError,
   onRetryStorePromos,
-  reassuranceCards,
+  hidePageHeading = false,
 }: StorePromosTemplateProps) {
   const hasAnyPromoContent = featuredProducts.length > 0 || sections.some((section) => section.products.length > 0);
   const hasActiveFilter = activeType !== "all" || Boolean(activeAisleId);
@@ -77,18 +76,18 @@ export function StorePromosTemplate({
 
   return (
     <Container className="flex flex-col gap-8 py-6">
-      <h1 className="sr-only">Bons plans de {store.name}</h1>
+      {!hidePageHeading && <h1 className="sr-only">Bons plans de {store.name}</h1>}
 
       <Breadcrumb
         items={[
           { label: "Accueil", href: routes.main.home },
           { label: "Épiceries", href: routes.main.epiceries },
-          { label: `${store.name} (Saint-Étienne)`, href: routes.main.epicerieDetail(store.id) },
+          { label: store.address?.city ? `${store.name} (${store.address.city})` : store.name, href: routes.main.epicerieDetail(store.id) },
           { label: `Bons plans de ${store.name}` },
         ]}
       />
 
-      <StoreHeaderCard store={store} now={now} />
+      <StoreHeaderCard store={store} now={now} titleAs="h2" />
 
       <CategoriesSection
         categories={aisles}
@@ -150,7 +149,6 @@ export function StorePromosTemplate({
         onRetry={onRetryStorePromos}
       />
 
-      <ReassuranceBand items={reassuranceCards} variant="cards" />
     </Container>
   );
 }

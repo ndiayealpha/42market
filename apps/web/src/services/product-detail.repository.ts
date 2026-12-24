@@ -21,6 +21,7 @@ function toRelated(dto: ProductDto): RelatedProduct {
     storeSlug: dto.storeSlug,
     storeName: dto.storeName,
     isOutOfStock: dto.isOutOfStock,
+    stockQuantity: dto.stockQuantity,
     annotation: dto.compareAtPrice != null ? { kind: "compareAt", amount: dto.compareAtPrice } : undefined,
   };
 }

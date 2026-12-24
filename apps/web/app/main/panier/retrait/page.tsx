@@ -33,7 +33,7 @@ export default async function CheckoutPage() {
   // client-only — a relative `fetch` doesn't resolve from a Server
   // Component, see order-tracking.repository.ts's own comment on this).
   const [settingsResponse, cartResponse] = await Promise.all([callBackend("/api/v1/account/settings"), callBackend("/api/v1/cart")]);
-  const settings: { isPhoneVerified?: boolean } | null = settingsResponse && settingsResponse.ok ? (await settingsResponse.json()).data : null;
+  const settings: { notificationPreferences?: { emailOnOrderReady?: boolean } } | null = settingsResponse && settingsResponse.ok ? (await settingsResponse.json()).data : null;
   const cart: { storeSlug: string | null } | null = cartResponse && cartResponse.ok ? (await cartResponse.json()).data : null;
 
   const [store, paymentsResponse] = cart?.storeSlug
@@ -50,5 +50,5 @@ export default async function CheckoutPage() {
   }
   const now = new Date();
 
-  return <CheckoutView now={now} store={store as StoreDetailWithContact} isPhoneVerified={settings?.isPhoneVerified ?? false} cardPaymentEnabled={payments?.cardPaymentEnabled ?? false} />;
+  return <CheckoutView now={now} store={store as StoreDetailWithContact} emailOnOrderReady={settings?.notificationPreferences?.emailOnOrderReady ?? false} cardPaymentEnabled={payments?.cardPaymentEnabled ?? false} />;
 }

@@ -118,8 +118,12 @@ export default async function proxy(request: NextRequest) {
     return withTokens(NextResponse.redirect(new URL(buildLoginUrl(callbackUrl), request.url)), tokens, null);
   }
 
-  if (isPublicRoute(pathname) && pathname !== "/" && signedIn) {
-    return withTokens(NextResponse.redirect(new URL(resolveCallbackUrl(null), request.url)), tokens, signedIn);
+  // An e-mailed link (reset password, verify e-mail) must work even while signed in — only the login/sign-up screens send a signed-in user home.
+  const isEmailLinkPage = pathname === routes.auth.resetPassword || pathname === routes.auth.verifyEmail;
+  if (isPublicRoute(pathname) && pathname !== "/" && !isEmailLinkPage && signedIn) {
+    // Back to where they were headed (validated same-site path), home otherwise.
+    const destination = resolveCallbackUrl(request.nextUrl.searchParams.get("callbackUrl"));
+    return withTokens(NextResponse.redirect(new URL(destination, request.url)), tokens, signedIn);
   }
 
   return withTokens(NextResponse.next({ request: { headers: request.headers } }), tokens, signedIn);

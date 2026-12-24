@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDirectionsUrl, buildTelUrl, getCompactOpeningLabel, getOpeningStatus, getStoreStatus } from "./store-detail";
+import { buildDirectionsUrl, buildTelUrl, getCompactOpeningLabel, getOpeningStatus, getOrdersUnavailableMessage, getStoreStatus } from "./store-detail";
 
 const MONDAY_HOURS = { mon: { open: "08:00", close: "19:30" } };
 
@@ -67,5 +67,27 @@ describe("getCompactOpeningLabel", () => {
     expect(getCompactOpeningLabel(MONDAY_HOURS, new Date("2026-08-10T07:00:00+02:00"))).toEqual({ isOpen: false, label: "FERMÉ · OUVRE À 08H00" });
     expect(getCompactOpeningLabel(MONDAY_HOURS, new Date("2026-08-10T20:00:00+02:00"))).toEqual({ isOpen: false, label: "FERMÉ" });
     expect(getCompactOpeningLabel(MONDAY_HOURS, new Date("2026-08-11T12:00:00+02:00"))).toEqual({ isOpen: false, label: "FERMÉ" });
+  });
+});
+
+describe("a shop with no opening hours at all", () => {
+  const monday = new Date("2026-08-10T12:00:00+02:00");
+
+  it("says the hours are missing rather than a permanent \"Fermé\"", () => {
+    expect(getStoreStatus({}, monday)).toEqual({ kind: "closed", noHours: true });
+    expect(getOpeningStatus({}, monday)).toEqual({ isOpen: false, label: "Horaires non renseignés" });
+    expect(getCompactOpeningLabel({}, monday)).toEqual({ isOpen: false, label: "HORAIRES NON RENSEIGNÉS" });
+  });
+
+  it("keeps a plain \"Fermé\" on a day off of a shop that has hours", () => {
+    expect(getStoreStatus({ tue: { open: "08:00", close: "19:00" } }, monday)).toEqual({ kind: "closed" });
+  });
+});
+
+describe("getOrdersUnavailableMessage", () => {
+  it("says why a shop takes no order: no hours first, then a merchant's pause", () => {
+    expect(getOrdersUnavailableMessage({ name: "Saveurs", openingHours: {}, acceptsOrders: false })).toBe("Commande indisponible : horaires non renseignés.");
+    expect(getOrdersUnavailableMessage({ name: "Saveurs", openingHours: MONDAY_HOURS, acceptsOrders: false })).toBe("Saveurs ne prend pas de nouvelles commandes pour le moment.");
+    expect(getOrdersUnavailableMessage({ name: "Saveurs", openingHours: MONDAY_HOURS, acceptsOrders: true })).toBeNull();
   });
 });

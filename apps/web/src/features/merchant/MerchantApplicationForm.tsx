@@ -194,7 +194,7 @@ function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerN
         <p className="text-lg font-bold text-foreground-strong">Demande d&apos;adhésion transmise !</p>
         <p className="max-w-sm text-sm text-ink-muted">
           Merci {managerName || ""}. {storeName || "Votre épicerie"} est créée sur votre compte : notre équipe vérifie votre Kbis
-          et l&apos;active sous 24h. Vous pouvez déjà préparer votre catalogue.
+          avant de l&apos;activer. Vous pouvez déjà préparer votre catalogue.
         </p>
         <Link href={routes.commercant.root} className="mt-2 rounded-full bg-foreground px-5 py-2 text-sm font-semibold text-white">
           Accéder à mon espace épicier
@@ -216,7 +216,7 @@ function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerN
       <div>
         <p className="text-[13px] font-bold uppercase text-ink-muted">Demande d&apos;adhésion commerçant</p>
         <h2 className="mt-1 font-heading text-xl font-extrabold text-foreground-strong sm:text-2xl">Ouvrir ma boutique 42 Markets</h2>
-        <p className="mt-1 text-sm text-ink-muted">Remplissez ce formulaire court pour être contacté sous 24h par votre responsable de secteur dédié.</p>
+        <p className="mt-1 text-sm text-ink-muted">Remplissez ce formulaire court : notre équipe étudie votre demande et vous recontacte.</p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -294,7 +294,7 @@ function ApplicationForm({ defaultManagerName, defaultEmail }: { defaultManagerN
         <Button variant="primary-lg" type="submit" disabled={submitApplication.isPending} className="w-full sm:w-auto">
           {submitApplication.isPending ? "Envoi…" : "Transmettre ma demande d'adhésion complète"}
         </Button>
-        <p className="text-center text-xs text-ink-muted">Conforme RGPD &amp; contrôle DGCCRF garantis. Vos données d&apos;entreprise restent protégées.</p>
+        <p className="text-center text-xs text-ink-muted">Vos données d&apos;entreprise servent uniquement à étudier votre demande.</p>
         {submitApplication.isError && (
           <p role="alert" className="text-sm text-danger">
             {submitApplication.error instanceof MerchantApplicationError
