@@ -71,7 +71,13 @@ export function hasActiveStoreCatalogFilters(filters: StoreCatalogFilters): bool
 /** The page heading of a store's catalogue: the aisle's own label on a rayon page, the store's name otherwise (shared by the desktop and phone layouts so the page carries a single `h1`). */
 export function getStoreCatalogTitle({ storeName, view, aisleLabel, isAisle }: { storeName: string; view: StoreCatalogView; aisleLabel?: string; isAisle: boolean }): string {
   if (view === "bons-plans") return aisleLabel ? `Bons plans · ${aisleLabel}` : `Bons plans de ${storeName}`;
-  if (isAisle) return aisleLabel ?? "Rayon";
+  if (isAisle) {
+    const label = aisleLabel ?? "Rayon";
+    // The rail's "Rayons en arrivage" narrows the new arrivals to one aisle.
+    if (view === "nouveautes") return `Nouveautés · ${label}`;
+    if (view === "meilleures-ventes") return `Meilleures ventes · ${label}`;
+    return label;
+  }
   if (view === "nouveautes") return `Nouveautés de ${storeName}`;
   if (view === "meilleures-ventes") return `Meilleures ventes de ${storeName}`;
   return `Les rayons de ${storeName}`;

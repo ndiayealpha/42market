@@ -1,38 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { MAX_SHOPS_PER_FIGURES_QUERY } from "@42markets/contracts";
 
-import { MAX_SHOPS_PER_FIGURES_QUERY, type MerchantServiceDto } from "@42markets/contracts";
-
-import { InfoBubble } from "@/src/components/molecules/InfoBubble/InfoBubble";
 import { CountdownBar } from "@/src/components/organisms/CountdownBar/CountdownBar";
-import { toHomePromoTiles } from "@/src/domain/home-promos";
 import { FEATURE_FLAGS } from "@/src/config/feature-flags";
-import { formatSearchArea } from "@/src/domain/user-location";
+import { storeSlugsOf } from "@/src/domain/home-store-filters";
 import { sortStores, storesNear } from "@/src/domain/store-listing";
-import { StoreGridSection } from "@/src/features/stores/StoreGridSection";
-import { PreordersSection } from "@/src/features/preorders/PreordersSection";
-import { RecipesSection } from "@/src/features/recipes/RecipesSection";
+import { HomeDesktop } from "@/src/features/home/HomeDesktop";
 import { useAllStores } from "@/src/hooks/useAllStores";
 import { useHomePromos } from "@/src/hooks/useHomePromos";
-import { usePromotionFigures } from "@/src/hooks/usePromotionFigures";
 import { usePreorderCampaigns } from "@/src/hooks/usePreorderCampaigns";
+import { usePromotionFigures } from "@/src/hooks/usePromotionFigures";
 import { useUserLocationHydrated, useUserLocationState } from "@/src/lib/location/location.store";
-import { routes } from "@/src/lib/routing/routes";
-import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
-import { HomeDesktop } from "@/src/features/home/HomeDesktop";
-import { HomeHowItWorks } from "@/src/features/home/HomeHowItWorks";
-import { HomeProductRail } from "@/src/features/home/HomeProductRail";
-import { HomePromoRail } from "@/src/features/home/HomePromoRail";
-import { HomeMobileFilters } from "@/src/features/home/HomeMobileFilters";
-import {
-  DEFAULT_HOME_STORE_FILTERS,
-  filterHomeStores,
-  type HomeStoreFilters,
-  matchesQuickFilter,
-  storeSlugsOf,
-  topStoreOrigins,
-} from "@/src/domain/home-store-filters";
 
 export function DashboardView({ title }: { title: string }) {
   const { stores, isLoading: allStoresLoading } = useAllStores();
@@ -42,7 +21,6 @@ export function DashboardView({ title }: { title: string }) {
   const storesLoading = allStoresLoading || !locationHydrated;
   const preorders = usePreorderCampaigns();
   const homePromos = useHomePromos();
-  const promoSettings = homePromos.data?.settings;
   // Real distances from the visitor's chosen place (header picker), within their radius.
   const sortedStores = sortStores(storesNear(stores, place.coordinates, radiusKm), "distance");
   const storeSlugs = storeSlugsOf(sortedStores);
@@ -52,11 +30,6 @@ export function DashboardView({ title }: { title: string }) {
     storesLoading || nearbyFigures.isLoading
       ? null
       : { promoCount: nearbyFigures.promoCount, maxDiscountPercent: nearbyFigures.maxDiscountPercent };
-  // Below 1024px: the filters as chips + a bottom sheet (HomeDesktop keeps its own state, in its left rail).
-  const [mobileFilters, setMobileFilters] = useState<HomeStoreFilters>(DEFAULT_HOME_STORE_FILTERS);
-  const filteredStores = filterHomeStores(sortedStores, mobileFilters);
-  const declaredServices = Array.from(new Set(sortedStores.flatMap((store) => store.services ?? []))) as MerchantServiceDto[];
-  const noShopNearby = !storesLoading && sortedStores.length === 0;
 
   return (
     // The home is on white (the rest of the site keeps its warm background): the photos and illustrations carry the color.
@@ -70,107 +43,17 @@ export function DashboardView({ title }: { title: string }) {
       {/* No visible title: the desktop banner introduces the service; the title stays for screen readers and search engines. */}
       <h1 className="sr-only">{title}</h1>
 
-      <div>
-        {/* ≥1024px: the Figma home, square like its mockup. Below, the mobile home keeps its own (rounded) cards and filters. */}
-        <div className="mk-square mx-auto hidden w-full max-w-[1440px] px-4 pt-3 pb-10 lg:block">
-          <HomeDesktop
-            nearbyStores={sortedStores}
-            storesLoading={storesLoading}
-            place={place}
-            radiusKm={radiusKm}
-            dealFigures={dealFigures}
-            homePromos={homePromos}
-            preorders={preorders}
-          />
-        </div>
-      </div>
-
-      <div className="lg:hidden">
-        {/* Configured in the admin space; switched off (or failing to load) = no section at all, no gap. Hidden with no shop within reach (its tiles lead to the network's shops). */}
-        {!noShopNearby && (homePromos.isLoading || promoSettings?.enabled) && (
-          <section className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-6">
-            {/* The desktop tiles (same designs), shrunk so the rail doesn't fill the phone screen; no heading, as on desktop. */}
-            <div className="mk-type-native">
-              <HomePromoRail
-                title={promoSettings?.title ?? "Offres en cours & Arrivages"}
-                items={toHomePromoTiles(homePromos.data?.promos ?? [], dealFigures)}
-                loading={homePromos.isLoading}
-                scale={0.8}
-                autoScroll={
-                  promoSettings
-                    ? { enabled: promoSettings.autoScroll, speedPxPerSecond: promoSettings.speedPxPerSecond, pauseOnHover: promoSettings.pauseOnHover }
-                    : undefined
-                }
-              />
-            </div>
-          </section>
-        )}
-
-        <div className="mx-auto max-w-[1280px] space-y-10 px-4 pt-6 pb-12 sm:px-6 xl:px-0">
-          {noShopNearby ? (
-            <div id="nearby-stores" className="scroll-mt-24">
-              <WaitlistCard place={place} radiusKm={radiusKm} />
-            </div>
-          ) : (
-            <StoreGridSection
-              id="nearby-stores"
-              title="Épiceries près de vous"
-              action={
-                <InfoBubble label="Comment cette liste est établie">
-                  <p>
-                    Épiceries {formatSearchArea(place, radiusKm)}, <strong>classées par distance la plus courte</strong>.
-                  </p>
-                  <p className="mt-1 text-white/75">Changez de lieu ou de rayon en haut de la page.</p>
-                </InfoBubble>
-              }
-              stores={filteredStores}
-              isLoading={storesLoading}
-              emptyMessage={
-                filteredStores.length === sortedStores.length ? "Aucune épicerie à afficher pour l'instant." : "Aucune épicerie ne correspond à ces filtres."
-              }
-              twoPerRowOnPhone
-              pageSize={6}
-              toolbar={
-                <HomeMobileFilters
-                  filters={mobileFilters}
-                  onChange={setMobileFilters}
-                  counts={{
-                    all: sortedStores.length,
-                    open: sortedStores.filter((store) => matchesQuickFilter(store, "open")).length,
-                    promos: sortedStores.filter((store) => matchesQuickFilter(store, "promos")).length,
-                  }}
-                  origins={topStoreOrigins(sortedStores)}
-                  declaredServices={declaredServices}
-                  newArrivalsHref={routes.main.newArrivals}
-                  resultCount={filteredStores.length}
-                />
-              }
-            />
-          )}
-
-          <HomeProductRail
-            kind="promo"
-            title="Les promos du moment"
-            subtitle="Prix barrés en cours près de chez vous."
-            storeSlugs={storeSlugs}
-            seeAll={{ href: routes.main.bonsPlans, label: "Tout voir" }}
-          />
-          <HomeProductRail kind="best" title="Les plus commandés" subtitle="Ce que les clients de vos épiceries achètent le plus." storeSlugs={storeSlugs} />
-          {/* Between two product rows, so the shelves don't run into each other. */}
-          <HomeHowItWorks />
-          <HomeProductRail
-            kind="new"
-            title="Tout juste arrivés"
-            subtitle="Ajoutés ces 14 derniers jours."
-            storeSlugs={storeSlugs}
-            seeAll={{ href: routes.main.newArrivals, label: "Tout voir" }}
-          />
-
-          <PreordersSection campaigns={preorders.campaigns} isLoading={preorders.isLoading} />
-
-          {/* Recipes fill a basket at a partner shop: hidden while none is within reach. */}
-          {!noShopNearby && <RecipesSection />}
-        </div>
+      {/* The Figma home on every screen size (filters as chips below 1024px). */}
+      <div className="mk-square mx-auto w-full max-w-[1440px] px-4 pt-3 pb-10">
+        <HomeDesktop
+          nearbyStores={sortedStores}
+          storesLoading={storesLoading}
+          place={place}
+          radiusKm={radiusKm}
+          dealFigures={dealFigures}
+          homePromos={homePromos}
+          preorders={preorders}
+        />
       </div>
     </div>
   );

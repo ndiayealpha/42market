@@ -62,6 +62,19 @@ export interface Store {
 }
 
 /** Short labels for the store card tags and the home filters (Figma wording). */
+/** The service filters offered to customers (Figma: 4). Click & Collect = the shop takes orders right now (not paused, hours set). */
+export type StoreServiceFilter = "click-collect" | "point-relais-colis" | "transfert-argent" | "envoi-colis";
+export const STORE_SERVICE_FILTERS: StoreServiceFilter[] = ["click-collect", "point-relais-colis", "transfert-argent", "envoi-colis"];
+export const STORE_SERVICE_FILTER_LABELS: Record<StoreServiceFilter, string> = {
+  "click-collect": "Click & Collect",
+  "point-relais-colis": "Relais Colis",
+  "transfert-argent": "Transfert d'argent",
+  "envoi-colis": "Envoi de colis",
+};
+export function storeOffersService(store: Pick<Store, "acceptsOrders" | "services">, service: StoreServiceFilter): boolean {
+  return service === "click-collect" ? store.acceptsOrders !== false : (store.services?.includes(service) ?? false);
+}
+
 export const STORE_SERVICE_SHORT_LABELS: Record<MerchantServiceDto, string> = {
   "point-relais-colis": "Relais Colis",
   "transfert-argent": "Transfert d'argent",

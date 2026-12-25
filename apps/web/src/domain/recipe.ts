@@ -68,11 +68,17 @@ export interface Recipe {
   countries: string[];
   flag: FlagCode;
   region: TerroirRegionSlug;
+  /** Total time, rests included. */
   durationMinutes: number;
+  /** Optional split of the total — both absent = not detailed. */
+  prepMinutes?: number;
+  cookMinutes?: number;
   servings: number;
   difficulty: RecipeDifficulty;
   description: string;
   image: Media;
+  /** Customers' rating — absent until at least one real review exists. */
+  rating?: { average: number; count: number };
   originTag?: string;
   originBadge?: string;
   publishedAtIso: string;
@@ -102,6 +108,49 @@ export function getAvailableIngredientProducts(
     ): ingredient is RecipeIngredient & { product: RecipeIngredientProduct } =>
       ingredient.product?.isAvailable === true,
   );
+}
+
+/** Sum of prices, to the cent (no float drift: 0.1 + 0.2). */
+export function sumProductPrices(products: ReadonlyArray<{ price: number }>): number {
+  return Math.round(products.reduce((sum, product) => sum + product.price, 0) * 100) / 100;
+}
+
+export interface RecipeShop {
+  slug: string;
+  name: string;
+}
+
+type PurchasableIngredient = RecipeIngredient & { product: RecipeIngredientProduct };
+
+/** The ingredients one shop can sell right now (the cabas holds a single shop). */
+export function getShopIngredientProducts(recipe: Recipe, shopSlug: string): PurchasableIngredient[] {
+  return getAvailableIngredientProducts(recipe).filter((ingredient) => ingredient.product.storeSlug === shopSlug);
+}
+
+/** The shops selling at least one in-stock ingredient, the one covering the most ingredients first. */
+export function getRecipeShops(recipe: Recipe): RecipeShop[] {
+  const shops = new Map<string, RecipeShop & { count: number }>();
+  for (const { product } of getAvailableIngredientProducts(recipe)) {
+    const known = shops.get(product.storeSlug);
+    if (known) known.count += 1;
+    else shops.set(product.storeSlug, { slug: product.storeSlug, name: product.storeName, count: 1 });
+  }
+  return [...shops.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "fr"))
+    .map(({ slug, name }) => ({ slug, name }));
+}
+
+/** What the in-stock ingredients of the best-covered shop cost together; null when none is in stock. */
+export function recipeBasketFrom(recipe: Recipe): number | null {
+  const [shop] = getRecipeShops(recipe);
+  if (!shop) return null;
+  return sumProductPrices(getShopIngredientProducts(recipe, shop.slug).map((ingredient) => ingredient.product));
+}
+
+/** True when one shop has every ingredient of the recipe in stock. */
+export function isRecipeBasketComplete(recipe: Recipe): boolean {
+  const [shop] = getRecipeShops(recipe);
+  return shop !== undefined && getShopIngredientProducts(recipe, shop.slug).length === recipe.detail.ingredients.length;
 }
 
 /** Server-side sorts (apps/api): latest published first, or quickest first. */
@@ -197,6 +246,12 @@ export function buildRecipeJsonLd({
     recipeCuisine: recipe.countries.join(", "),
     recipeYield: `${recipe.servings} portions`,
     totalTime: `PT${recipe.durationMinutes}M`,
+    ...(recipe.prepMinutes !== undefined && { prepTime: `PT${recipe.prepMinutes}M` }),
+    ...(recipe.cookMinutes !== undefined && { cookTime: `PT${recipe.cookMinutes}M` }),
+    // Only real customer reviews: never a rating the page doesn't show.
+    ...(recipe.rating && {
+      aggregateRating: { "@type": "AggregateRating", ratingValue: recipe.rating.average, reviewCount: recipe.rating.count },
+    }),
     recipeIngredient: recipe.detail.ingredients.map(
       (ingredient) => `${ingredient.label} (${ingredient.quantityLabel})`,
     ),

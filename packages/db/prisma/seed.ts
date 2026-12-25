@@ -124,6 +124,11 @@ async function main() {
     UPDATE shops SET location = ST_SetSRID(ST_MakePoint(${LOIRIVOIRE.lng}, ${LOIRIVOIRE.lat}), 4326)
     WHERE id = ${shop.id}
   `;
+  // The zones migration seeds Saint-Étienne; a re-seed never moves a shop the team placed elsewhere.
+  await prisma.$executeRaw`
+    UPDATE shops SET zone_id = (SELECT id FROM zones WHERE slug = 'saint-etienne')
+    WHERE id = ${shop.id} AND zone_id IS NULL
+  `;
   await upsertMember(shop.id, merchant.id, "OWNER");
   await upsertMember(shop.id, staff.id, "MEMBER");
   const aisles = await upsertAisles(shop.id);

@@ -12,12 +12,13 @@ import { useToast } from "@/src/providers/toast-provider";
 
 import { formatDateTime, formatShortDate } from "./admin-labels";
 import { AdminPage } from "./AdminShell";
+import { AdminZonesSection } from "./AdminZonesSection";
 import { AdminCard, AdminCardHeader, AdminEmpty, AdminError, AdminPill, AdminSkeletonBlock, AdminTable, adminButtonClass, ConfirmDialog, Initials, Td, Th } from "./ui/admin-ui";
 
 /**
  * Figma "Paramètres": the order rules are edited here (`platform_settings`,
- * new orders only); services, zones and the team are shown as they are —
- * services depend on the server's secrets, zones and admins on real data.
+ * new orders only); services, cities and the team are shown as they are —
+ * services depend on the server's secrets, cities and admins on real data; the launch zones are edited below.
  */
 export function AdminSettingsView() {
   const platform = useQuery({ queryKey: ["admin", "platform"], queryFn: () => adminApi<AdminPlatformDto>("platform") });
@@ -54,10 +55,12 @@ export function AdminSettingsView() {
             </AdminCard>
           </div>
 
+          <AdminZonesSection />
+
           <AdminCard aria-labelledby="zones-title">
             <AdminCardHeader
               id="zones-title"
-              title="Zones"
+              title="Villes"
               subtitle={
                 <>
                   Villes avec au moins une épicerie ou une inscription confirmée sur la{" "}
@@ -69,9 +72,9 @@ export function AdminSettingsView() {
               }
             />
             {data.zones.length === 0 ? (
-              <AdminEmpty title="Aucune zone pour l'instant" icon="location" />
+              <AdminEmpty title="Aucune ville pour l'instant" icon="location" />
             ) : (
-              <AdminTable caption="Zones" minWidth={560}>
+              <AdminTable caption="Villes" minWidth={560}>
                 <thead>
                   <tr>
                     <Th>Ville</Th>

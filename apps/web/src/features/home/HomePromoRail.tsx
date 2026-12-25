@@ -6,6 +6,7 @@ import { useCarousel } from "@/src/components/organisms/Carousel/useCarousel";
 import type { HomePromoTileItem } from "@/src/domain/home-promos";
 
 import { HOME_PROMO_TILE_SIZE, HomePromoTile } from "./HomePromoTile";
+import { PromoTileTracker } from "./PromoTileTracker";
 
 const NO_AUTO_SCROLL: AutoScrollOptions = { enabled: false, speedPxPerSecond: 0, pauseOnHover: true };
 
@@ -15,7 +16,7 @@ export interface HomePromoRailProps {
   items: HomePromoTileItem[];
   loading?: boolean;
   autoScroll?: AutoScrollOptions;
-  /** Admin preview: tiles are not links. */
+  /** Admin preview: tiles are not links, and nothing is measured. */
   preview?: boolean;
   /** Uniform shrink of the whole rail (tiles, text, dots), e.g. 0.8 on phones: same look as desktop, smaller. */
   scale?: number;
@@ -48,9 +49,14 @@ export function HomePromoRail({ title, items, loading, autoScroll = NO_AUTO_SCRO
           rows={1}
           rowHeights={[HOME_PROMO_TILE_SIZE.height, 0]}
           continuous={loop}
+          // Every tile is a link wherever the loop has scrolled to: the copy stays clickable.
+          interactiveClones
           gapClassName="gap-2.5"
           getKey={(item) => item.id}
-          renderItem={(item) => <HomePromoTile item={item} preview={preview} />}
+          renderItem={(item, _index, isClone) => {
+            const tile = <HomePromoTile item={item} preview={preview} clone={isClone} />;
+            return preview ? tile : <PromoTileTracker promoId={item.id}>{tile}</PromoTileTracker>;
+          }}
         />
       )}
 

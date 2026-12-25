@@ -1,12 +1,9 @@
-import type { MerchantServiceDto } from "@42markets/contracts";
-
-import type { Store } from "./store";
+import { type Store, type StoreServiceFilter, storeOffersService } from "./store";
 
 /** The rail's quick shortcuts that filter the grid (the others are links). */
 export type HomeQuickFilter = "all" | "open" | "promos";
 
-/** A declared in-store service (every shop listed does Click & Collect: no filter for it). */
-export type HomeServiceFilter = MerchantServiceDto;
+export type HomeServiceFilter = StoreServiceFilter;
 
 export interface HomeStoreFilters {
   quick: HomeQuickFilter;
@@ -21,13 +18,6 @@ export const DEFAULT_HOME_STORE_FILTERS: HomeStoreFilters = { quick: "all", orig
 /** Grid page size, and the "Voir plus" step (Figma: "Affichage de 9 sur 18"): three full rows of 3. */
 export const HOME_STORES_PAGE_SIZE = 9;
 
-/** How many origins the rail offers (Figma lists 5). */
-export const HOME_ORIGINS_LIMIT = 5;
-
-function hasService(store: Store, service: HomeServiceFilter): boolean {
-  return store.services?.includes(service) ?? false;
-}
-
 export function matchesQuickFilter(store: Store, quick: HomeQuickFilter): boolean {
   if (quick === "open") return store.status.kind === "open";
   if (quick === "promos") return Boolean(store.promo);
@@ -39,18 +29,8 @@ export function filterHomeStores(stores: Store[], filters: HomeStoreFilters): St
     (store) =>
       matchesQuickFilter(store, filters.quick) &&
       (filters.origins.length === 0 || filters.origins.some((origin) => store.origins?.includes(origin))) &&
-      filters.services.every((service) => hasService(store, service))
+      filters.services.every((service) => storeOffersService(store, service))
   );
-}
-
-/** The origins most shops around carry (by number of shops, then alphabetically) — only real product origins. */
-export function topStoreOrigins(stores: Store[], limit = HOME_ORIGINS_LIMIT): string[] {
-  const counts = new Map<string, number>();
-  for (const store of stores) for (const origin of new Set(store.origins ?? [])) counts.set(origin, (counts.get(origin) ?? 0) + 1);
-  return [...counts.entries()]
-    .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b, "fr"))
-    .slice(0, limit)
-    .map(([origin]) => origin);
 }
 
 /** Toggles a value in a list (checkbox groups). */
@@ -70,14 +50,6 @@ export function clickCollectLabel(expressReadyMinutes: number, pickupLeadMinutes
   return `Click & Collect ${readyLabel(expressReadyMinutes, pickupLeadMinutes)}`;
 }
 
-/** The services always offered as filters; the others only once a shop around declares them. */
-const ALWAYS_OFFERED_SERVICES: MerchantServiceDto[] = ["point-relais-colis", "transfert-argent", "envoi-colis"];
-const OTHER_SERVICES: MerchantServiceDto[] = ["boucherie-halal", "cosmetiques"];
-
-/** The service checkboxes offered (besides Click & Collect): the usual ones, then those a shop around declares. */
-export function homeServiceOptions(declaredServices: MerchantServiceDto[]): MerchantServiceDto[] {
-  return [...ALWAYS_OFFERED_SERVICES, ...OTHER_SERVICES.filter((service) => declaredServices.includes(service))];
-}
 
 /** The shops' slugs, from their page link ("/main/epiceries/{slug}"): what the product listings filter on. */
 export function storeSlugsOf(stores: Store[]): string[] {

@@ -2,20 +2,21 @@
 
 import type { HomePromoDesign } from "@42markets/contracts";
 import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
 
 import type { HomePromoTileItem } from "@/src/domain/home-promos";
 
 import { PromoShape } from "./PromoShape";
+import { PromoTileLink, PromoTileTarget } from "./PromoTileParts";
 import { PROMO_DESIGNS } from "./promo-designs";
 
 /** One of the Figma "Bannières" models at the tile's 332×166: image on the right, or a decorative shape. */
-export function DesignedPromoTile({ item, design, size, preview }: { item: HomePromoTileItem; design: HomePromoDesign; size: { width: number; height: number }; preview: boolean }) {
+export function DesignedPromoTile({ item, design, size, preview, clone }: { item: HomePromoTileItem; design: HomePromoDesign; size: { width: number; height: number }; preview: boolean; clone?: boolean }) {
   const spec = PROMO_DESIGNS[design];
   const [imageFailed, setImageFailed] = useState(false);
   const media = !spec.shape && !imageFailed ? item.media : undefined;
-  const href = preview ? undefined : item.href;
+  // The whole tile is one link (see PromoTileLink): the visible button is only its label.
+  const linked = !preview && Boolean(item.href);
   const shapeLines = item.shape ?? {};
   const hasShape = spec.shape && (shapeLines.top || shapeLines.value || shapeLines.bottom);
 
@@ -52,7 +53,7 @@ export function DesignedPromoTile({ item, design, size, preview }: { item: HomeP
               {eyebrow && <span className="flex w-full pt-px">{eyebrow}</span>}
             </>
           )}
-          <h3 className="line-clamp-2 w-full pt-0.5 font-heading text-base leading-5 font-bold" style={{ color: spec.title }}>
+          <h3 className={`${item.target ? "line-clamp-1" : "line-clamp-2"} w-full pt-0.5 font-heading text-base leading-5 font-bold`} style={{ color: spec.title }}>
             {item.title}
             {item.highlight && (
               <>
@@ -63,23 +64,26 @@ export function DesignedPromoTile({ item, design, size, preview }: { item: HomeP
               </>
             )}
           </h3>
+          {item.target && (
+            <PromoTileTarget
+              target={item.target}
+              title={item.title}
+              colors={{ title: spec.title, text: spec.text, price: spec.title, badgeBg: spec.highlightBg, badgeFg: spec.highlightFg }}
+            />
+          )}
           {item.description && (
-            <p className="line-clamp-2 w-full text-[11px] leading-[16.5px]" style={{ color: spec.text }}>
+            <p className={`${item.target ? "line-clamp-1" : "line-clamp-2"} w-full text-[11px] leading-[16.5px]`} style={{ color: spec.text }}>
               {item.description}
             </p>
           )}
         </div>
-        {(item.href || item.tag) && (
+        {(item.showCta || item.tag) && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pt-1.5">
-            {item.href &&
-              (href ? (
-                // The whole tile is the link's hit area (::after), the visible button stays the label.
-                <Link href={href} className="shrink-0 after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown">
-                  {cta}
-                </Link>
-              ) : (
-                <span className="shrink-0">{cta}</span>
-              ))}
+            {item.showCta && (
+              <span className="shrink-0" aria-hidden={linked || undefined}>
+                {cta}
+              </span>
+            )}
             {item.tag && (
               <span
                 className={`max-w-full truncate text-[10px] leading-[15px] font-semibold ${spec.tagBg === "transparent" ? "" : "px-2 py-1"}`}
@@ -102,6 +106,7 @@ export function DesignedPromoTile({ item, design, size, preview }: { item: HomeP
           <PromoShape kind={spec.shape} lines={shapeLines} />
         </div>
       )}
+      <PromoTileLink item={item} preview={preview} clone={clone} />
     </article>
   );
 }

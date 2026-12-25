@@ -14,10 +14,12 @@ import { AdminPlatformController } from "./admin-platform.controller.js";
 import { AdminPlatformService } from "./admin-platform.service.js";
 import { GeocodingService } from "./geocoding.service.js";
 import { PlatformModule } from "../platform/platform.module.js";
+import { ZonesModule } from "../zones/zones.module.js";
+import { AdminZonesController } from "./admin-zones.controller.js";
 
 @Module({
-  imports: [PrismaModule, AuthModule, WaitlistModule, NewsletterModule, PlatformModule],
-  controllers: [AdminController, AdminPlatformController, AdminCatalogImportController],
+  imports: [PrismaModule, AuthModule, WaitlistModule, NewsletterModule, PlatformModule, ZonesModule],
+  controllers: [AdminController, AdminPlatformController, AdminCatalogImportController, AdminZonesController],
   providers: [AdminService, AdminPlatformService, AdminCatalogImportService, AdminGuard, GeocodingService, ShopReadinessService],
 })
 export class AdminModule {}

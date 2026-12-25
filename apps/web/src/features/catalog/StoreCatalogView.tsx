@@ -18,7 +18,7 @@ export interface StoreCatalogViewProps {
   now: Date;
   scope: CatalogScope;
   initialSort: CatalogSortOption;
-  /** Desktop only: the left rail's "Nouveautés" / "Meilleures ventes" (`?vue=`). */
+  /** Desktop only: the left rail's "Nouveautés" / "Meilleures ventes" (`?vue=`), on the whole catalogue or narrowed to an aisle. */
   view?: StoreCatalogViewKind;
   /** Desktop only: the sub-aisle picked in the tree (`?sous=`). */
   subcategory?: string;
@@ -37,17 +37,16 @@ export function StoreCatalogView({ store, now, scope, initialSort, view = "tout"
     router.push(sort === "populaires" ? target : `${target}?sort=${sort}`);
   }
 
-  const desktopView = scope.type === "all" ? view : "tout";
   const aisleLabel = scope.type === "rayon" ? aislesQuery.aisles.find((aisle) => aisle.id === scope.slug)?.label : undefined;
   // One `h1` for the page: both layouts below stay in the DOM (one is display:none), so neither renders its own.
-  const pageTitle = getStoreCatalogTitle({ storeName: store.name, view: desktopView, aisleLabel, isAisle: scope.type === "rayon" });
+  const pageTitle = getStoreCatalogTitle({ storeName: store.name, view, aisleLabel, isAisle: scope.type === "rayon" });
 
   return (
     <>
       <h1 className="sr-only">{pageTitle}</h1>
       {/* ≥1024px: the Figma "Home page épicerie" layout; below, the mobile catalogue as it was. */}
       <div className="hidden bg-white lg:block">
-        <StoreCatalogDesktop store={store} now={now} scope={scope} view={desktopView} subcategory={subcategory} titleAs="h2" />
+        <StoreCatalogDesktop store={store} now={now} scope={scope} view={view} subcategory={subcategory} titleAs="h2" />
       </div>
       <div className="lg:hidden">
         <StoreCatalogTemplate

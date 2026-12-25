@@ -17,11 +17,12 @@ import {
 import { type Prisma, type Product, type ProductTag } from "@42markets/db";
 import { createId } from "@paralleldrive/cuid2";
 
-import { getStockStatus, isNewProduct, isPromoRunning, isShortDated, NEW_PRODUCT_DAYS, SHORT_DATED_DAYS, toTagDto } from "../catalog/product-rules.js";
+import { displayablePromoWhere, getStockStatus, isNewProduct, isPromoRunning, isShortDated, NEW_PRODUCT_DAYS, runningPromoWhere, SHORT_DATED_DAYS, toTagDto } from "../catalog/product-rules.js";
 import { AppError } from "../common/app-error.js";
 import { parisDate, parisInstant } from "../common/paris-time.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { PushService } from "../push/push.service.js";
+import { assertValidPromo } from "./promo-validation.js";
 import type { ShopAccess } from "./shop-access.js";
 
 /** Orders whose units are still promised to a customer. */
@@ -45,6 +46,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** A shop alerts its followers about a flash sale at most this often. */
 const FLASH_ALERT_EVERY_MS = DAY_MS;
 
+const toDate = (iso: string | null): Date | null => (iso ? new Date(iso) : null);
+
 function shiftDate(dateIso: string, days: number): string {
   const date = new Date(`${dateIso}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -57,10 +60,7 @@ function stockFilterWhere(fields: Prisma.ProductFieldRefs, now: Date): Record<Me
     actifs: { isActive: true },
     "stock-bas": { isActive: true, stockQuantity: { gt: 0, lte: fields.lowStockThreshold } },
     rupture: { OR: [{ isActive: false }, { stockQuantity: { lte: 0 } }] },
-    promo: {
-      compareAtPrice: { not: null, gt: fields.price },
-      AND: [{ OR: [{ promoStartsAt: null }, { promoStartsAt: { lte: now } }] }, { OR: [{ promoEndsAt: null }, { promoEndsAt: { gte: now } }] }],
-    },
+    promo: runningPromoWhere(fields, now),
     "date-courte": { expiresAt: { not: null, lte: new Date(now.getTime() + SHORT_DATED_DAYS * DAY_MS) } },
     nouveautes: { createdAt: { gt: new Date(now.getTime() - NEW_PRODUCT_DAYS * DAY_MS) } },
   };
@@ -174,11 +174,12 @@ export class MerchantStockService {
     const newPrice = patch.priceCents !== undefined ? centsToEuros(patch.priceCents) : patch.price !== undefined ? centsToEuros(eurosToCents(patch.price)) : undefined;
     const price = newPrice ?? current.price;
     const compareAtPrice = patch.compareAtPrice !== undefined ? patch.compareAtPrice : current.compareAtPrice;
-    if (compareAtPrice != null && compareAtPrice <= price) {
-      throw AppError.badRequest("INVALID_PROMO_PRICE", "Le prix barré doit être supérieur au prix de vente.", [
-        { field: "compareAtPrice", message: "Le prix barré doit être supérieur au prix de vente." },
-      ]);
-    }
+    const promoStartsAt = patch.promoStartsAtIso !== undefined ? toDate(patch.promoStartsAtIso) : current.promoStartsAt;
+    const promoEndsAt = patch.promoEndsAtIso !== undefined ? toDate(patch.promoEndsAtIso) : current.promoEndsAt;
+    assertValidPromo(
+      { price, compareAtPrice, promoStartsAt, promoEndsAt },
+      { pricing: newPrice !== undefined || patch.compareAtPrice !== undefined, window: patch.promoStartsAtIso !== undefined || patch.promoEndsAtIso !== undefined }
+    );
 
     const data: Prisma.ProductUpdateInput = {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
@@ -190,8 +191,8 @@ export class MerchantStockService {
       ...(patch.stockQuantity !== undefined ? { stockQuantity: patch.stockQuantity } : {}),
       ...(patch.lowStockThreshold !== undefined ? { lowStockThreshold: patch.lowStockThreshold } : {}),
       ...(patch.expiresAtIso !== undefined ? { expiresAt: patch.expiresAtIso ? new Date(patch.expiresAtIso) : null } : {}),
-      ...(patch.promoStartsAtIso !== undefined ? { promoStartsAt: patch.promoStartsAtIso ? new Date(patch.promoStartsAtIso) : null } : {}),
-      ...(patch.promoEndsAtIso !== undefined ? { promoEndsAt: patch.promoEndsAtIso ? new Date(patch.promoEndsAtIso) : null } : {}),
+      ...(patch.promoStartsAtIso !== undefined ? { promoStartsAt } : {}),
+      ...(patch.promoEndsAtIso !== undefined ? { promoEndsAt } : {}),
       ...(patch.imageUrl !== undefined ? { imageUrl: patch.imageUrl } : {}),
       ...(patch.galleryImageUrls !== undefined ? { galleryImageUrls: patch.galleryImageUrls } : {}),
       ...(patch.tag !== undefined ? { tag: patch.tag ? toProductTag(patch.tag) : null } : {}),
@@ -209,7 +210,8 @@ export class MerchantStockService {
       this.db.shop.findUniqueOrThrow({ where: { id: access.shopId }, select: { slug: true } }),
       this.db.product.count({ where: shortDated }),
       this.db.product.findMany({ where: { AND: [shortDated, { isActive: true, stockQuantity: { gt: 0 } }] }, select: { price: true, stockQuantity: true } }),
-      this.db.product.count({ where: { AND: [shortDated, filters.promo] } }),
+      // What customers can buy on sale (running and in stock): the flash alert's count.
+      this.db.product.count({ where: { AND: [shortDated, displayablePromoWhere(this.db.product.fields, now)] } }),
       this.lastFlashAlert(access.shopId, now),
     ]);
     const followerCount = await this.db.favorite.count({ where: { kind: "STORE", itemId: shop.slug, user: { isActive: true, deletedAt: null } } });
@@ -301,6 +303,10 @@ export class MerchantStockService {
     const openLines = await this.db.orderItem.count({ where: { productId: product.id, order: { status: { in: [...OPEN_ORDER_STATUSES] } } } });
     if (openLines > 0) {
       throw AppError.conflict("PRODUCT_IN_OPEN_ORDER", "Ce produit fait partie d'une commande en cours : désactivez-le plutôt que de le supprimer.");
+    }
+    // A home page block leads to it (the foreign key restricts the delete): say so rather than failing with a database error.
+    if ((await this.db.homePromo.count({ where: { productId: product.id } })) > 0) {
+      throw AppError.conflict("PRODUCT_IN_HOME_PROMO", "Ce produit est mis en avant sur la page d'accueil de 42markets : désactivez-le plutôt que de le supprimer.");
     }
     await this.db.product.deleteMany({ where: { id: product.id, shopId: access.shopId } });
   }

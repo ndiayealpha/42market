@@ -6,12 +6,14 @@ export interface RecipeSubstitutionTipProps {
 
 export function RecipeSubstitutionTip({ tip }: RecipeSubstitutionTipProps) {
   return (
-    <div className="flex gap-3 rounded-xl border border-catalog-line bg-surface p-4">
-      <Icon name="leaf" size={20} className="shrink-0 text-success" />
-      <div>
-        <p className="text-sm font-bold text-foreground-strong">Astuce de Cuistot &amp; Substitutions Disponibles</p>
-        <p className="mt-1 text-sm text-ink-muted">{tip}</p>
+    <aside className="flex gap-4 bg-mk-page p-5 shadow-card sm:p-6">
+      <span className="flex size-12 shrink-0 items-center justify-center bg-mk-butter text-mk-brown">
+        <Icon name="leaf" size={22} decorative />
+      </span>
+      <div className="min-w-0">
+        <h2 className="font-heading text-lg leading-7 font-bold text-mk-brown">Astuce de Cuistot &amp; Substitutions Disponibles</h2>
+        <p className="mt-1 text-sm leading-[22px] text-mk-slate sm:pr-16">{tip}</p>
       </div>
-    </div>
+    </aside>
   );
 }

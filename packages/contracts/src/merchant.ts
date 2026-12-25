@@ -156,6 +156,21 @@ const priceSchema = z
 /** A selling price in integer cents: 0,01 € to 10 000 €. */
 export const priceCentsSchema = z.number().int("Montant en centimes entiers.").min(1, "Le prix doit être supérieur à 0.").max(1_000_000, "Prix trop élevé.");
 
+/** A promotion deeper than this is refused (a typo guard: 90 % off is already a clearance). */
+export const MAX_PROMO_DISCOUNT_PERCENT = 90;
+/** From this discount on, the merchant UI asks for a second look — a warning, never a refusal. */
+export const PROMO_DISCOUNT_WARNING_PERCENT = 70;
+export const PROMO_DISCOUNT_MESSAGE = `La remise ne peut pas dépasser ${MAX_PROMO_DISCOUNT_PERCENT} % du prix barré.`;
+export const PROMO_WINDOW_MESSAGE = "La fin de la promotion doit être postérieure à son début.";
+
+/**
+ * Integer cents on both sides (no float drift). Half a cent of slack: a price
+ * computed as "90 % off" and rounded to the cent (3,33 € → 0,33 €) still passes.
+ */
+export function exceedsMaxPromoDiscount(priceCents: number, compareAtPriceCents: number): boolean {
+  return (priceCents * 2 + 1) * 100 < compareAtPriceCents * (100 - MAX_PROMO_DISCOUNT_PERCENT) * 2;
+}
+
 export const updateMerchantStockItemSchema = z
   .object({
     /** Sheet fields (name, description, packagingLabel, imageUrl): refused on a listing linked to the global catalog. */
@@ -189,7 +204,19 @@ export const updateMerchantStockItemSchema = z
       message: "Le prix barré doit être supérieur au prix de vente.",
       path: ["compareAtPrice"],
     }
-  );
+  )
+  // The API re-checks all three against the stored product when the patch only carries one side.
+  .refine(
+    (patch) => {
+      const priceCents = patch.priceCents ?? (patch.price != null ? Math.round(patch.price * 100) : null);
+      return patch.compareAtPrice == null || priceCents == null || !exceedsMaxPromoDiscount(priceCents, Math.round(patch.compareAtPrice * 100));
+    },
+    { message: PROMO_DISCOUNT_MESSAGE, path: ["compareAtPrice"] }
+  )
+  .refine((patch) => !patch.promoStartsAtIso || !patch.promoEndsAtIso || Date.parse(patch.promoEndsAtIso) > Date.parse(patch.promoStartsAtIso), {
+    message: PROMO_WINDOW_MESSAGE,
+    path: ["promoEndsAtIso"],
+  });
 export type UpdateMerchantStockItemRequest = z.infer<typeof updateMerchantStockItemSchema>;
 
 // ── Global catalog (Stocks › Ajouter des produits) ──────────────────────────

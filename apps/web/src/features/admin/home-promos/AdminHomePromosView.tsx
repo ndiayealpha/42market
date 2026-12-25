@@ -3,6 +3,8 @@
 import {
   type AdminHomePromo,
   type AdminHomePromosResponse,
+  type AdminHomePromoStatsResponse,
+  HOME_PROMO_MAX_TILES,
   HOME_PROMO_SPEED_RANGE,
   HOME_PROMO_TEMPLATE_DEFINITIONS,
   HOME_PROMO_TEMPLATES,
@@ -22,16 +24,23 @@ import { usePromotionFigures } from "@/src/hooks/usePromotionFigures";
 import { adminApi } from "@/src/lib/backend/admin-api";
 import { useToast } from "@/src/providers/toast-provider";
 
+import { useAdminZones } from "../AdminZonesSection";
 import { HomePromoEditor } from "./HomePromoEditor";
-import { moveId, VISIBILITY_LABELS } from "./home-promo-admin";
+import { diffusionLabel, formatPromoCounts, KIND_LABELS, moveId, pickedFromPromo, promoReachesZone, tileSourceOf, UNAVAILABLE_REASON_LABELS, VISIBILITY_LABELS } from "./home-promo-admin";
 
 const QUERY_KEY = ["admin", "home-promos"];
+const STATS_QUERY_KEY = ["admin", "home-promo-stats"];
+const NO_COUNTS = { impressions: 0, clicks: 0 };
 const INPUT = "w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground-strong";
 const SPEED_PRESETS = [
   { label: "Lente", value: 20 },
   { label: "Normale", value: 35 },
   { label: "Rapide", value: 60 },
 ];
+
+/** The tile of a block as customers get it (its target's real name and prices included), for the preview. */
+const previewTile = (promo: AdminHomePromo, figures: DealFigures | null) =>
+  toHomePromoTile(promo.id, promo.content, figures, tileSourceOf(promo.kind, pickedFromPromo(promo)));
 
 function formatPeriod(promo: AdminHomePromo): string | null {
   const format = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -151,6 +160,20 @@ function SettingsCard({ settings, onSaved }: { settings: HomePromoSettings; onSa
   );
 }
 
+/** A block's impressions, clicks and click rate over the last 7 and 30 days (public visits only: the preview isn't measured). */
+function PromoStats({ stats }: { stats: AdminHomePromoStatsResponse["stats"][number] | undefined }) {
+  return (
+    <span className="mt-1 flex flex-col text-xs text-muted-foreground">
+      <span>
+        <span className="font-semibold text-foreground-strong">7 jours</span> : {formatPromoCounts(stats?.last7Days ?? NO_COUNTS)}
+      </span>
+      <span>
+        <span className="font-semibold text-foreground-strong">30 jours</span> : {formatPromoCounts(stats?.last30Days ?? NO_COUNTS)}
+      </span>
+    </span>
+  );
+}
+
 /** The template library: pick a model, get a draft filled with its defaults. */
 function TemplatePicker({ onPick, busy }: { onPick: (template: HomePromoTemplate) => void; busy: boolean }) {
   return (
@@ -183,12 +206,17 @@ export function AdminHomePromosView() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: () => adminApi<AdminHomePromosResponse>("home-promos") });
+  // Beside the list, never in its way: without figures (still loading, or failed) the rows just don't show them.
+  const statsQuery = useQuery({ queryKey: STATS_QUERY_KEY, queryFn: () => adminApi<AdminHomePromoStatsResponse>("home-promos/stats") });
+  const statsById = new Map(statsQuery.data?.stats.map((entry) => [entry.promoId, entry]));
   // Whole-network figures (the preview is not tied to a visitor's location).
   const networkFigures = usePromotionFigures();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [previewDrafts, setPreviewDrafts] = useState(false);
+  const [zoneFilter, setZoneFilter] = useState("");
+  const zones = useAdminZones();
 
   const figures: DealFigures | null = networkFigures.isLoading
     ? null
@@ -269,12 +297,17 @@ export function AdminHomePromosView() {
 
   const { settings, promos } = query.data;
   const editing = promos.find((promo) => promo.id === editingId) ?? null;
+  // The zone filter answers « what does a visitor of this zone get? » (diffusion only: a hidden target is flagged on its row).
+  const shown = zoneFilter ? promos.filter((promo) => promoReachesZone(promo, zoneFilter)) : promos;
   const previewPromos = promos.filter((promo) => promo.visibility === "LIVE" || (previewDrafts && (promo.visibility === "DRAFT" || promo.visibility === "SCHEDULED")));
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="text-sm text-muted-foreground">Les blocs « {settings.title} » : seuls les blocs publiés, activés et dans leur période apparaissent aux visiteurs.</p>
+        <p className="text-sm text-muted-foreground">
+          Les blocs « {settings.title} » : seuls les blocs publiés, activés et dans leur période apparaissent aux visiteurs, {HOME_PROMO_MAX_TILES} au plus. Les campagnes (liens) passent en premier, dans l&apos;ordre ci-dessous ; les
+          blocs Épicerie et Produit, une fois par épicerie au plus, changent d&apos;ordre chaque jour.
+        </p>
       </div>
 
       <SettingsCard
@@ -291,9 +324,23 @@ export function AdminHomePromosView() {
           <h2 id="promo-blocks" className="font-heading text-lg font-extrabold text-foreground-strong">
             Blocs ({promos.length})
           </h2>
-          <Button variant="primary" onClick={() => setPicking((value) => !value)}>
-            {picking ? "Annuler" : "Nouveau bloc"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-foreground-strong">
+              Zone
+              <select className={`${INPUT} w-auto`} value={zoneFilter} onChange={(event) => setZoneFilter(event.target.value)}>
+                <option value="">Toutes les zones</option>
+                {zones.data?.map((zone) => (
+                  <option key={zone.id} value={zone.id}>
+                    {zone.name}
+                    {zone.isActive ? "" : " (inactive)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button variant="primary" onClick={() => setPicking((value) => !value)}>
+              {picking ? "Annuler" : "Nouveau bloc"}
+            </Button>
+          </div>
         </div>
         {picking && <TemplatePicker onPick={(template) => create.mutate(template)} busy={create.isPending} />}
 
@@ -301,9 +348,13 @@ export function AdminHomePromosView() {
           <Card variant="elevated">
             <p className="text-sm text-muted-foreground">Aucun bloc : la section n&apos;apparaît pas sur la page d&apos;accueil tant qu&apos;aucun bloc n&apos;est publié.</p>
           </Card>
+        ) : shown.length === 0 ? (
+          <Card variant="elevated">
+            <p className="text-sm text-muted-foreground">Aucun bloc n&apos;est diffusé dans cette zone.</p>
+          </Card>
         ) : (
           <ol className="flex flex-col gap-2" aria-label="Ordre d'affichage (glisser-déposer, ou boutons monter/descendre)">
-            {promos.map((promo, index) => {
+            {shown.map((promo, index) => {
               const period = formatPeriod(promo);
               const visibility = VISIBILITY_LABELS[promo.visibility];
               return (
@@ -334,9 +385,24 @@ export function AdminHomePromosView() {
                       {HOME_PROMO_TEMPLATE_DEFINITIONS[promo.template].label}
                       {period && ` · ${period}`}
                     </span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="rounded-full bg-catalog-chip px-2 py-0.5 font-semibold text-foreground-strong">{KIND_LABELS[promo.kind]}</span>
+                      <span className="rounded-full bg-catalog-chip px-2 py-0.5 font-semibold text-foreground-strong">{diffusionLabel(promo)}</span>
+                    </span>
                     {promo.targetInfo && (
                       <span className="truncate text-xs text-muted-foreground">
-                        → {promo.targetInfo.productName ? `${promo.targetInfo.productName} · ${promo.targetInfo.shopName}` : promo.targetInfo.shopName}
+                        → {promo.targetInfo.product ? `${promo.targetInfo.product.name} · ${promo.targetInfo.shop.name}` : promo.targetInfo.shop.name}
+                      </span>
+                    )}
+                    {statsQuery.data && <PromoStats stats={statsById.get(promo.id)} />}
+                    {promo.targetInfo?.unavailableReason && (
+                      <span role="alert" className="text-xs font-semibold text-danger">
+                        Cible indisponible : {UNAVAILABLE_REASON_LABELS[promo.targetInfo.unavailableReason]}
+                      </span>
+                    )}
+                    {promo.scope === "LOCAL" && promo.targetInfo && !promo.targetInfo.shop.zone && (
+                      <span role="alert" className="text-xs font-semibold text-danger">
+                        L&apos;épicerie n&apos;a pas de zone : ce bloc n&apos;est montré à personne.
                       </span>
                     )}
                   </div>
@@ -344,14 +410,14 @@ export function AdminHomePromosView() {
                   <div className="flex items-center gap-2">
                     <Switch checked={promo.isActive} onChange={() => toggleActive.mutate(promo)} aria-label={`${promo.isActive ? "Désactiver" : "Activer"} « ${promo.content.title} »`} />
                     <div className="flex">
-                      <button type="button" className="rounded-lg px-2 py-1 text-sm disabled:opacity-30" disabled={index === 0 || reorder.isPending} onClick={() => move(promo.id, promos[index - 1]!.id)} aria-label={`Monter « ${promo.content.title} »`}>
+                      <button type="button" className="rounded-lg px-2 py-1 text-sm disabled:opacity-30" disabled={index === 0 || reorder.isPending} onClick={() => move(promo.id, shown[index - 1]!.id)} aria-label={`Monter « ${promo.content.title} »`}>
                         ↑
                       </button>
                       <button
                         type="button"
                         className="rounded-lg px-2 py-1 text-sm disabled:opacity-30"
-                        disabled={index === promos.length - 1 || reorder.isPending}
-                        onClick={() => move(promo.id, promos[index + 1]!.id)}
+                        disabled={index === shown.length - 1 || reorder.isPending}
+                        onClick={() => move(promo.id, shown[index + 1]!.id)}
                         aria-label={`Descendre « ${promo.content.title} »`}
                       >
                         ↓
@@ -418,7 +484,7 @@ export function AdminHomePromosView() {
               <p className="mb-2 text-xs font-semibold text-muted-foreground">Ordinateur (à partir de 1024 px)</p>
               <HomePromoRail
                 title={settings.title}
-                items={previewPromos.map((promo) => toHomePromoTile(promo.id, promo.content, figures))}
+                items={previewPromos.map((promo) => previewTile(promo, figures))}
                 autoScroll={{ enabled: settings.autoScroll, speedPxPerSecond: settings.speedPxPerSecond, pauseOnHover: settings.pauseOnHover }}
                 preview
               />
@@ -428,7 +494,7 @@ export function AdminHomePromosView() {
               <div className="mk-type-native max-w-[390px] p-4">
                 <HomePromoRail
                   title={settings.title}
-                  items={previewPromos.map((promo) => toHomePromoTile(promo.id, promo.content, figures))}
+                  items={previewPromos.map((promo) => previewTile(promo, figures))}
                   autoScroll={{ enabled: settings.autoScroll, speedPxPerSecond: settings.speedPxPerSecond, pauseOnHover: settings.pauseOnHover }}
                   scale={0.8}
                   preview

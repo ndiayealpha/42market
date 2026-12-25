@@ -74,9 +74,10 @@ export async function createTestShop(
   return { shopId, products };
 }
 
-/** Orders reference shops with RESTRICT (history is never silently lost), so they go first. */
+/** Orders and home blocks reference shops with RESTRICT (history is never silently lost), so they go first. */
 export async function deleteTestShop(prisma: PrismaService, slug: string): Promise<void> {
   await prisma.client.order.deleteMany({ where: { shop: { slug } } });
+  await prisma.client.homePromo.deleteMany({ where: { OR: [{ shop: { slug } }, { product: { shop: { slug } } }] } });
   // Global sheets the shop created outlive it (SetNull) — a test's own go too, once no other shop lists them.
   const sheets = await prisma.client.catalogProduct.findMany({ where: { createdByShop: { slug } }, select: { id: true } });
   await prisma.client.shop.deleteMany({ where: { slug } });

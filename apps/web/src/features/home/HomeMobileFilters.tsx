@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import type { MerchantServiceDto } from "@42markets/contracts";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { BottomSheet } from "@/src/components/molecules/BottomSheet/BottomSheet";
@@ -12,18 +11,19 @@ import {
   type HomeQuickFilter,
   type HomeServiceFilter,
   type HomeStoreFilters,
-  homeServiceOptions,
+ 
   toggleValue,
 } from "@/src/domain/home-store-filters";
-import { STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
+import { STORE_SERVICE_FILTER_LABELS, STORE_SERVICE_FILTERS } from "@/src/domain/store";
+import type { OriginContinentGroup } from "@/src/domain/store-origins";
 
 
 export interface HomeMobileFiltersProps {
   filters: HomeStoreFilters;
   onChange: (filters: HomeStoreFilters) => void;
   counts: { all: number; open: number; promos: number };
-  origins: string[];
-  declaredServices: MerchantServiceDto[];
+  /** The real product origins of the shops around, by continent (same tree as the rail). */
+  origins: OriginContinentGroup[];
   newArrivalsHref: string;
   /** Shops matching the current filters (the sheet's "Voir N épiceries"). */
   resultCount: number;
@@ -47,7 +47,7 @@ function Check({ checked, onToggle, children }: { checked: boolean; onToggle: ()
  * as a scrolling row of chips, origins and services in a bottom sheet. Same
  * state and rules as the rail (`home-store-filters`).
  */
-export function HomeMobileFilters({ filters, onChange, counts, origins, declaredServices, newArrivalsHref, resultCount }: HomeMobileFiltersProps) {
+export function HomeMobileFilters({ filters, onChange, counts, origins, newArrivalsHref, resultCount }: HomeMobileFiltersProps) {
   const [open, setOpen] = useState(false);
 
   const activeCount = filters.origins.length + filters.services.length;
@@ -103,23 +103,31 @@ export function HomeMobileFilters({ filters, onChange, counts, origins, declared
       >
         <div className="flex flex-col gap-6">
           {origins.length > 0 && (
-            <fieldset className="flex flex-col gap-2">
+            <fieldset className="flex flex-col gap-3">
               <legend className="mb-2 text-[11px] font-bold tracking-[0.5px] text-mk-muted uppercase">Explorer par origine</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {origins.map((origin) => (
-                  <Check key={origin} checked={filters.origins.includes(origin)} onToggle={() => onChange({ ...filters, origins: toggleValue(filters.origins, origin) })}>
-                    {origin}
-                  </Check>
-                ))}
-              </div>
+              {origins.map((group) => (
+                <div key={group.continent} role="group" aria-label={group.label} className="flex flex-col gap-2">
+                  <p className="flex items-baseline justify-between text-xs font-semibold text-mk-brown">
+                    {group.label}
+                    <span className="text-[11px] font-normal text-mk-muted">{group.storeCount}</span>
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {group.origins.map(({ origin }) => (
+                      <Check key={origin} checked={filters.origins.includes(origin)} onToggle={() => onChange({ ...filters, origins: toggleValue(filters.origins, origin) })}>
+                        {origin}
+                      </Check>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </fieldset>
           )}
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-[11px] font-bold tracking-[0.5px] text-mk-muted uppercase">Services en boutique</legend>
-            {homeServiceOptions(declaredServices).map((service) => (
+            {STORE_SERVICE_FILTERS.map((service) => (
               <Check key={service} checked={filters.services.includes(service)} onToggle={() => toggleService(service)}>
-                {STORE_SERVICE_SHORT_LABELS[service]}
+                {STORE_SERVICE_FILTER_LABELS[service]}
               </Check>
             ))}
           </fieldset>

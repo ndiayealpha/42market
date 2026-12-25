@@ -11,6 +11,7 @@ import type { Prisma } from "@42markets/db";
 import { effectivePrice, isPromoRunning } from "../catalog/product-rules.js";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { recipeRatingStats, type RecipeRatingStats } from "./recipe-reviews.service.js";
 
 const RECIPE_INCLUDE = {
   ingredients: {
@@ -106,11 +107,12 @@ export class RecipesService {
       include: RECIPE_INCLUDE,
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
+    const stats = await recipeRatingStats(this.db, pageIds);
 
     return {
       recipes: pageIds.flatMap((id) => {
         const row = byId.get(id);
-        return row ? [toRecipeDto(row, now)] : [];
+        return row ? [toRecipeDto(row, now, stats.get(id))] : [];
       }),
       nextCursor: nextCursorOf(query.cursor, query.limit, sorted.length),
       totalCount: sorted.length,
@@ -127,11 +129,12 @@ export class RecipesService {
     });
     if (!row)
       throw AppError.notFound("RECIPE_NOT_FOUND", "Recette introuvable.");
-    return toRecipeDto(row, now);
+    const stats = await recipeRatingStats(this.db, [row.id]);
+    return toRecipeDto(row, now, stats.get(row.id));
   }
 }
 
-export function toRecipeDto(row: RecipeRow, now: Date): RecipeDto {
+export function toRecipeDto(row: RecipeRow, now: Date, rating?: RecipeRatingStats): RecipeDto {
   const content = (row.content ?? {}) as RecipeContent;
   return {
     id: row.id,
@@ -142,6 +145,8 @@ export function toRecipeDto(row: RecipeRow, now: Date): RecipeDto {
     flag: row.flag,
     region: row.region,
     durationMinutes: row.durationMinutes,
+    prepMinutes: row.prepMinutes,
+    cookMinutes: row.cookMinutes,
     servings: row.servings,
     difficulty: row.difficulty as RecipeDifficultyDto,
     description: row.description,
@@ -150,6 +155,8 @@ export function toRecipeDto(row: RecipeRow, now: Date): RecipeDto {
     originTag: row.originTag,
     originBadge: row.originBadge,
     publishedAtIso: row.publishedAt.toISOString(),
+    ratingAverage: rating?.ratingAverage ?? null,
+    reviewCount: rating?.reviewCount ?? 0,
     chefTipAuthor: content.chefTipAuthor ?? null,
     chefTip: content.chefTip ?? null,
     pairingTip: content.pairingTip ?? null,

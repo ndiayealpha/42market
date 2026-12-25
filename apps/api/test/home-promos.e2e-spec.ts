@@ -35,7 +35,10 @@ describe("Home promos (e2e)", () => {
   const createPromo = async (template = "CUSTOM") => {
     const response = await request(server()).post("/api/v1/admin/home-promos").set(as(admin)).send({ template }).expect(201);
     created.push(response.body.data.id);
-    return response.body.data;
+    if (template !== "CUSTOM") return response.body.data;
+    // The custom template's placeholder title ("Votre titre") can't be published: give it a real one.
+    const content = { ...response.body.data.content, title: "Fête des mangues" };
+    return (await request(server()).patch(`/api/v1/admin/home-promos/${response.body.data.id}`).set(as(admin)).send({ content }).expect(200)).body.data;
   };
   const publish = (id: string, extra: Record<string, unknown> = {}) =>
     request(server()).patch(`/api/v1/admin/home-promos/${id}`).set(as(admin)).send({ status: "PUBLISHED", ...extra });
@@ -82,7 +85,7 @@ describe("Home promos (e2e)", () => {
 
   it("creates a draft from the template's defaults, invisible until published", async () => {
     const promo = await createPromo("ANTI_GASPI");
-    expect(promo).toMatchObject({ template: "ANTI_GASPI", status: "DRAFT", isActive: true, visibility: "DRAFT" });
+    expect(promo).toMatchObject({ template: "ANTI_GASPI", status: "DRAFT", isActive: true, visibility: "DRAFT", kind: "LINK", scope: "NATIONAL", zones: [], targetInfo: null });
     expect(promo.content).toEqual(HOME_PROMO_TEMPLATE_DEFINITIONS.ANTI_GASPI.defaults);
     expect(await publicIds()).not.toContain(promo.id);
 
@@ -181,56 +184,86 @@ describe("Home promos (e2e)", () => {
     await request(server()).put("/api/v1/admin/home-promos/settings").set(as(admin)).send({ ...savedSettings, enabled: true }).expect(200);
   });
 
-  it("links a block to a shop or a product, and hides it while the target isn't visible", async () => {
-    const shop = await createTestShop(prisma, { slug: SHOP_SLUG, products: [{ slug: "mangue-e2e", price: 2, stockQuantity: 3 }] });
+  it("links a block to a shop or a product, delivers it by zone, and hides it while the target can't be shown", async () => {
+    const shop = await createTestShop(prisma, { slug: SHOP_SLUG, products: [{ slug: "mangue-e2e", price: 2, compareAtPrice: 3, stockQuantity: 3 }] });
     const [product] = shop.products;
+    const zone = await prisma.client.zone.findUniqueOrThrow({ where: { slug: "saint-etienne" } });
+    await prisma.client.shop.update({ where: { id: shop.shopId }, data: { zoneId: zone.id } });
 
-    // The pickers: admin only, visible shops / active products.
+    // The pickers: admin only, visible shops / one shop's active products.
     await request(server()).get("/api/v1/admin/home-promos/targets/shops").set(as(customer)).expect(404);
     const shops = await request(server()).get(`/api/v1/admin/home-promos/targets/shops?q=${SHOP_SLUG}`).set(as(admin)).expect(200);
-    expect(shops.body.data.shops).toEqual([expect.objectContaining({ id: shop.shopId, slug: SHOP_SLUG })]);
+    expect(shops.body.data.shops).toEqual([expect.objectContaining({ id: shop.shopId, slug: SHOP_SLUG, zone: expect.objectContaining({ id: zone.id }) })]);
+    await request(server()).get("/api/v1/admin/home-promos/targets/products?q=mangue").set(as(admin)).expect(400);
     const products = await request(server()).get(`/api/v1/admin/home-promos/targets/products?shopId=${shop.shopId}&q=mangue`).set(as(admin)).expect(200);
-    expect(products.body.data.products).toEqual([expect.objectContaining({ id: product.id, shopId: shop.shopId, shopName: `Shop ${SHOP_SLUG}` })]);
+    expect(products.body.data.products).toEqual([
+      expect.objectContaining({ id: product.id, shopId: shop.shopId, shopName: `Shop ${SHOP_SLUG}`, unavailableReason: null, promotion: expect.objectContaining({ price: 2, compareAtPrice: 3, discountPercent: 33 }) }),
+    ]);
 
     const promo = await createPromo();
     const content = { ...promo.content, href: "/main/home" };
-    const unknown = await request(server())
-      .patch(`/api/v1/admin/home-promos/${promo.id}`)
-      .set(as(admin))
-      .send({ content: { ...content, target: { type: "PRODUCT", productId: "nope" } } })
-      .expect(400);
+    const targeting = (target: object, delivery: object = { scope: "LOCAL" }) => ({ content, targeting: { target, delivery } });
+    const saved = (body: object) => request(server()).patch(`/api/v1/admin/home-promos/${promo.id}`).set(as(admin)).send(body);
+    const unknown = await saved(targeting({ kind: "PRODUCT", productId: "nope" })).expect(400);
     expect(unknown.body.code).toBe("TARGET_NOT_FOUND");
+    await saved(targeting({ kind: "LINK" })).expect(400); // a free link has no shop to follow: LOCAL refused
 
-    // The stored link is derived from the target, whatever was typed.
-    const linked = await publish(promo.id, { content: { ...content, target: { type: "PRODUCT", productId: product.id } } }).expect(200);
+    // The stored link is derived from the target, whatever was typed; the product's own prices are untouched.
+    const linked = await publish(promo.id, targeting({ kind: "PRODUCT", productId: product.id })).expect(200);
     const productHref = `/main/epiceries/${SHOP_SLUG}/produits/mangue-e2e`;
-    expect(linked.body.data.content.href).toBe(productHref);
-    expect(linked.body.data.targetInfo).toEqual({ shopName: `Shop ${SHOP_SLUG}`, productName: "Produit mangue-e2e", href: productHref, available: true });
-    expect(linked.body.data.visibility).toBe("LIVE");
+    expect(linked.body.data).toMatchObject({ kind: "PRODUCT", scope: "LOCAL", visibility: "LIVE", content: { href: productHref } });
+    expect(linked.body.data.targetInfo).toMatchObject({ href: productHref, available: true, unavailableReason: null, shop: { id: shop.shopId }, product: { id: product.id, price: 2, compareAtPrice: 3 } });
+
+    const SAINT_ETIENNE = "lat=45.44&lng=4.39";
+    const publicPromo = async (position = SAINT_ETIENNE) => {
+      const response = await request(server()).get(`/api/v1/home-promos${position ? `?${position}` : ""}`).expect(200);
+      return (response.body.data.promos as Array<{ id: string; content: { href: string } }>).find((entry) => entry.id === promo.id);
+    };
+    expect(await publicPromo()).toMatchObject({ kind: "PRODUCT", content: { href: productHref }, product: { name: "Produit mangue-e2e", price: 2, compareAtPrice: 3, discountPercent: 33, shopSlug: SHOP_SLUG } });
+    // Local: not for visitors elsewhere, nor without a position.
+    expect(await publicPromo("lat=48.85&lng=2.35")).toBeUndefined();
+    expect(await publicPromo("")).toBeUndefined();
+    await request(server()).get("/api/v1/home-promos?lat=45.44").expect(400);
+    await request(server()).get("/api/v1/home-promos?lat=10&lng=4.39").expect(400);
 
     // The public link follows a renamed slug.
     await prisma.client.product.update({ where: { id: product.id }, data: { slug: "mangue-e2e-2" } });
-    const publicPromo = async () => ((await request(server()).get("/api/v1/home-promos").expect(200)).body.data.promos as Array<{ id: string; content: { href: string } }>).find((entry) => entry.id === promo.id);
     expect((await publicPromo())?.content.href).toBe(`/main/epiceries/${SHOP_SLUG}/produits/mangue-e2e-2`);
 
-    // Withdrawn product: hidden from the home page, flagged in the admin.
-    await prisma.client.product.update({ where: { id: product.id }, data: { isActive: false } });
-    expect(await publicPromo()).toBeUndefined();
-    const adminView = await request(server()).get("/api/v1/admin/home-promos").set(as(admin)).expect(200);
-    const flagged = adminView.body.data.promos.find((entry: { id: string }) => entry.id === promo.id);
-    expect(flagged.visibility).toBe("UNAVAILABLE");
-    expect(flagged.targetInfo.available).toBe(false);
+    // Hidden — and flagged with the reason in the admin — when the promotion ends, the stock runs out, or the product is withdrawn.
+    const flagged = async () => {
+      const adminView = await request(server()).get("/api/v1/admin/home-promos").set(as(admin)).expect(200);
+      return adminView.body.data.promos.find((entry: { id: string }) => entry.id === promo.id);
+    };
+    for (const [change, reason] of [
+      [{ promoEndsAt: new Date(Date.now() - 1000) }, "PROMO_ENDED"],
+      [{ promoEndsAt: null, stockQuantity: 0 }, "OUT_OF_STOCK"],
+      [{ stockQuantity: 3, isActive: false }, "PRODUCT_INACTIVE"],
+    ] as const) {
+      await prisma.client.product.update({ where: { id: product.id }, data: change });
+      expect(await publicPromo()).toBeUndefined();
+      expect(await flagged()).toMatchObject({ visibility: "UNAVAILABLE", targetInfo: { available: false, unavailableReason: reason } });
+    }
+    await prisma.client.product.update({ where: { id: product.id }, data: { isActive: true } });
+    expect(await publicPromo()).toBeDefined();
 
-    // A shop target: its page, hidden while the shop is suspended.
-    const shopLinked = await publish(promo.id, { content: { ...content, target: { type: "SHOP", shopId: shop.shopId } } }).expect(200);
-    expect(shopLinked.body.data.content.href).toBe(`/main/epiceries/${SHOP_SLUG}`);
-    expect((await publicPromo())?.content.href).toBe(`/main/epiceries/${SHOP_SLUG}`);
+    // A shop block, shown to the zones picked rather than the shop's own; hidden while the shop is suspended.
+    const shopLinked = await publish(promo.id, targeting({ kind: "SHOP", shopId: shop.shopId }, { scope: "ZONES", zoneIds: [zone.id] })).expect(200);
+    expect(shopLinked.body.data).toMatchObject({ kind: "SHOP", scope: "ZONES", content: { href: `/main/epiceries/${SHOP_SLUG}` }, zones: [{ id: zone.id }] });
+    expect(await publicPromo()).toMatchObject({ kind: "SHOP", shop: { slug: SHOP_SLUG } });
+    expect(await publicPromo("lat=48.85&lng=2.35")).toBeUndefined();
     await prisma.client.shop.update({ where: { id: shop.shopId }, data: { status: "SUSPENDED" } });
     expect(await publicPromo()).toBeUndefined();
+    expect(await flagged()).toMatchObject({ visibility: "UNAVAILABLE", targetInfo: { unavailableReason: "SHOP_NOT_LISTED" } });
 
-    // Back to a free link.
-    const free = await publish(promo.id, { content: { ...content, target: null } }).expect(200);
-    expect(free.body.data).toMatchObject({ visibility: "LIVE", targetInfo: null, content: { href: "/main/home", target: null } });
+    // Back to a free link shown to everyone.
+    const free = await publish(promo.id, targeting({ kind: "LINK" }, { scope: "NATIONAL" })).expect(200);
+    expect(free.body.data).toMatchObject({ visibility: "LIVE", kind: "LINK", scope: "NATIONAL", zones: [], targetInfo: null, content: { href: "/main/home" } });
+    expect(await publicPromo("")).toMatchObject({ kind: "LINK" });
+
+    // A block can't be deleted from under its target: the shop's tests clean up the block first.
+    await publish(promo.id, targeting({ kind: "SHOP", shopId: shop.shopId })).expect(200);
+    await expect(prisma.client.shop.delete({ where: { id: shop.shopId } })).rejects.toThrow();
   });
 
   it("stores an uploaded image publicly and refuses non-images", async () => {

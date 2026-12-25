@@ -5,6 +5,7 @@ import {
   pageMetaSchema,
   paginationQuerySchema,
 } from "./common.js";
+import { REVIEW_RULES } from "./reviews.js";
 
 /** Editorial recipes, stored in the database (`recipes` / `recipe_ingredients`). */
 
@@ -64,7 +65,11 @@ export const recipeDtoSchema = z.object({
   countries: z.array(z.string()),
   flag: z.string().nullable(),
   region: z.string(),
+  /** Total time, rests included. */
   durationMinutes: z.number().int(),
+  /** Optional split of the total (both null = not detailed). */
+  prepMinutes: z.number().int().nullable(),
+  cookMinutes: z.number().int().nullable(),
   servings: z.number().int(),
   difficulty: recipeDifficultySchema,
   description: z.string(),
@@ -80,6 +85,9 @@ export const recipeDtoSchema = z.object({
   substitutionTip: z.string().nullable(),
   steps: z.array(recipeStepSchema),
   ingredients: z.array(recipeIngredientSchema),
+  /** Average of the PUBLISHED reviews, one decimal — null while there is none. */
+  ratingAverage: z.number().nullable(),
+  reviewCount: z.number().int(),
 });
 export type RecipeDto = z.infer<typeof recipeDtoSchema>;
 
@@ -119,3 +127,44 @@ export const recipesPageResponseSchema = pageMetaSchema.extend({
   regionCounts: z.array(recipeRegionCountSchema),
 });
 export type RecipesPageResponse = z.infer<typeof recipesPageResponseSchema>;
+
+/**
+ * Customers' reviews of a recipe. Any signed-in customer can rate a recipe
+ * once (re-submitting edits their review); a recipe's rating is the average
+ * of its PUBLISHED reviews and is absent until one exists.
+ */
+export const recipeReviewRequestSchema = z.object({
+  rating: z
+    .number({ error: "Choisissez une note de 1 à 5." })
+    .int("Choisissez une note de 1 à 5.")
+    .min(REVIEW_RULES.minRating, "Choisissez une note de 1 à 5.")
+    .max(REVIEW_RULES.maxRating, "Choisissez une note de 1 à 5."),
+  comment: z
+    .string()
+    .trim()
+    .max(REVIEW_RULES.commentMaxLength, `${REVIEW_RULES.commentMaxLength} caractères maximum.`)
+    .nullish()
+    .transform((value) => (value ? value : null)),
+});
+export type RecipeReviewRequest = z.input<typeof recipeReviewRequestSchema>;
+
+/** A review as anyone sees it: first name + initial only. */
+export const recipeReviewSchema = z.object({
+  id: z.string(),
+  /** "Jane D." — "Client 42 Markets" for a deleted account. */
+  authorName: z.string(),
+  rating: z.number().int(),
+  comment: z.string().nullable(),
+  createdAtIso: isoTimestampSchema,
+});
+export type RecipeReviewDto = z.infer<typeof recipeReviewSchema>;
+
+export const recipeReviewsQuerySchema = paginationQuerySchema(5);
+
+/** `GET /recipes/:slug/reviews` — newest first, PUBLISHED only. */
+export const recipeReviewsPageResponseSchema = pageMetaSchema.extend({
+  ratingAverage: z.number().nullable(),
+  reviewCount: z.number().int(),
+  reviews: z.array(recipeReviewSchema),
+});
+export type RecipeReviewsPageResponse = z.infer<typeof recipeReviewsPageResponseSchema>;

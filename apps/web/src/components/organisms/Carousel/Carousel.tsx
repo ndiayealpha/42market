@@ -13,7 +13,8 @@ import { forwardRef } from "react";
 
 export interface CarouselProps<T> {
   items: T[];
-  renderItem: (item: T, index: number) => ReactNode;
+  /** `isClone`: the item is rendered in the loop's second copy (continuous mode). */
+  renderItem: (item: T, index: number, isClone?: boolean) => ReactNode;
   getKey: (item: T, index: number) => string;
   /** 1 or 2 stacked rows scrolling together. Auto-placement: item 1 → top row, 2 → bottom, 3 → top, ... */
   rows?: 1 | 2;
@@ -25,6 +26,13 @@ export interface CarouselProps<T> {
    * scrolling are off (both fight a frame-by-frame scroll).
    */
   continuous?: boolean;
+  /**
+   * Continuous mode: leave the second copy clickable instead of `inert`, for a
+   * rail whose items must work wherever they are on screen. The copy is still
+   * hidden from assistive tech; `renderItem`'s `isClone` lets an item take its
+   * own links out of the tab order.
+   */
+  interactiveClones?: boolean;
   /** Overrides the default item spacing (`gap-2 md:gap-x-2 md:gap-y-3`). */
   gapClassName?: string;
 }
@@ -46,7 +54,7 @@ export function getCarouselRowTemplate(rows: 1 | 2, rowHeights: [number, number]
 }
 
 function CarouselInner<T>(
-  { items, renderItem, getKey, rows = 2, rowHeights = [230, 220], continuous = false, gapClassName = "gap-2 md:gap-x-2 md:gap-y-3" }: CarouselProps<T>,
+  { items, renderItem, getKey, rows = 2, rowHeights = [230, 220], continuous = false, interactiveClones = false, gapClassName = "gap-2 md:gap-x-2 md:gap-y-3" }: CarouselProps<T>,
   ref: ForwardedRef<HTMLDivElement>
 ) {
   const innerRef = useRef<HTMLDivElement | null>(null);
@@ -119,9 +127,9 @@ function CarouselInner<T>(
       ))}
       {continuous &&
         items.map((item, index) => (
-          // The loop's second copy: purely visual, never focusable or announced.
-          <div key={`clone-${getKey(item, index)}`} aria-hidden inert data-carousel-clone={index === 0 ? "first" : undefined}>
-            {renderItem(item, index)}
+          // The loop's second copy: never announced, and (unless `interactiveClones`) never focusable or clickable.
+          <div key={`clone-${getKey(item, index)}`} aria-hidden inert={interactiveClones ? undefined : true} data-carousel-clone={index === 0 ? "first" : undefined}>
+            {renderItem(item, index, true)}
           </div>
         ))}
     </div>

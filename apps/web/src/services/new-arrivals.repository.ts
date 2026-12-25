@@ -13,7 +13,7 @@ function closesAtToday(shop: ShopSummaryDto, now: Date): string {
   return today ? today.close.replace(":", "h") : "";
 }
 
-function toNewArrival(dto: ProductDto): NewArrivalProduct {
+export function toNewArrival(dto: ProductDto): NewArrivalProduct {
   return {
     id: dto.id,
     storeSlug: dto.storeSlug,
@@ -21,6 +21,7 @@ function toNewArrival(dto: ProductDto): NewArrivalProduct {
     name: dto.name,
     image: dto.imageUrl ? { src: dto.imageUrl, alt: dto.name } : { src: "/logo-mark.svg", alt: dto.name, fit: "contain" },
     price: dto.price,
+    compareAtPrice: dto.compareAtPrice ?? undefined,
     unit: `/ ${dto.packagingLabel}`,
     origin: dto.origin ?? "",
     detail: dto.description || dto.aisleLabel,

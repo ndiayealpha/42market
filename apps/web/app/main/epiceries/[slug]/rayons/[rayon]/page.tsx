@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { parseCatalogSort } from "@/src/domain/catalog";
+import { parseStoreCatalogView } from "@/src/domain/store-catalog-filters";
 import { StoreCatalogView } from "@/src/features/catalog/StoreCatalogView";
 import { routes } from "@/src/lib/routing/routes";
 import { storeDetailRepository } from "@/src/services/store-detail.repository";
 
 interface PageProps {
   params: Promise<{ slug: string; rayon: string }>;
-  searchParams: Promise<{ sort?: string; sous?: string | string[] }>;
+  searchParams: Promise<{ sort?: string; sous?: string | string[]; vue?: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 /** PUBLIC and indexable, same reasoning as the parent `/rayons` route. */
 export default async function StoreCatalogAislePage({ params, searchParams }: PageProps) {
   const { slug, rayon } = await params;
-  const { sort, sous } = await searchParams;
+  const { sort, sous, vue } = await searchParams;
 
   const store = await storeDetailRepository.getStore(slug);
   if (!store) {
@@ -42,5 +43,15 @@ export default async function StoreCatalogAislePage({ params, searchParams }: Pa
     notFound();
   }
 
-  return <StoreCatalogView store={store} now={new Date()} scope={{ type: "rayon", slug: rayon }} initialSort={parseCatalogSort(sort)} subcategory={typeof sous === "string" && sous.trim() ? sous.trim() : undefined} />;
+  return (
+    <StoreCatalogView
+      store={store}
+      now={new Date()}
+      scope={{ type: "rayon", slug: rayon }}
+      initialSort={parseCatalogSort(sort)}
+      // Desktop only: the left rail's "Rayons en arrivage" narrows the new arrivals to this aisle (`?vue=nouveautes`).
+      view={parseStoreCatalogView(vue)}
+      subcategory={typeof sous === "string" && sous.trim() ? sous.trim() : undefined}
+    />
+  );
 }

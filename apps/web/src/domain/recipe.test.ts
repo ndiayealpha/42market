@@ -4,13 +4,18 @@ import {
   buildRecipeJsonLd,
   formatRecipeCountLabel,
   getAvailableIngredientProducts,
+  getRecipeShops,
   getRecipeTotalPages,
+  getShopIngredientProducts,
   hasRecipePhoto,
+  isRecipeBasketComplete,
   parseRecipePage,
   parseRecipeRegionFilter,
   parseRecipeSort,
   RECIPE_PLACEHOLDER_IMAGE,
+  recipeBasketFrom,
   recipesWithPhotoFirst,
+  sumProductPrices,
   toRecipeRegionCounts,
   type Recipe,
   type RecipeIngredientProduct,
@@ -69,6 +74,53 @@ describe("getAvailableIngredientProducts", () => {
         (ingredient) => ingredient.id,
       ),
     ).toEqual(["i1"]);
+  });
+});
+
+describe("shops and basket of a recipe", () => {
+  const otherShop = (id: string, price: number): RecipeIngredientProduct => ({ ...PRODUCT, id, price, storeSlug: "souk", storeName: "Souk des Saveurs" });
+  const twoShops = makeRecipe({
+    detail: {
+      steps: [],
+      ingredients: [
+        { id: "i1", label: "Riz", quantityLabel: "1kg", product: PRODUCT },
+        { id: "i2", label: "Poisson", quantityLabel: "500g", product: otherShop("p2", 6.1) },
+        { id: "i3", label: "Tomate", quantityLabel: "1kg", product: otherShop("p3", 1.2) },
+        { id: "i4", label: "Sel", quantityLabel: "1 pincée", product: null },
+      ],
+    },
+  });
+
+  it("sums prices to the cent", () => {
+    expect(sumProductPrices([{ price: 0.1 }, { price: 0.2 }])).toBe(0.3);
+    expect(sumProductPrices([])).toBe(0);
+  });
+
+  it("lists the shops selling an in-stock ingredient, the best-covered first", () => {
+    expect(getRecipeShops(twoShops)).toEqual([
+      { slug: "souk", name: "Souk des Saveurs" },
+      { slug: "loirivoire", name: "LoirIvoire" },
+    ]);
+    // The out-of-stock poisson and the unlinked sel don't count.
+    expect(getRecipeShops(makeRecipe()).map((shop) => shop.slug)).toEqual(["loirivoire"]);
+  });
+
+  it("keeps one shop's ingredients (the cabas holds a single shop)", () => {
+    expect(getShopIngredientProducts(twoShops, "souk").map((ingredient) => ingredient.id)).toEqual(["i2", "i3"]);
+    expect(getShopIngredientProducts(twoShops, "inconnue")).toEqual([]);
+  });
+
+  it("prices the basket from the best-covered shop only, never mixing shops", () => {
+    expect(recipeBasketFrom(twoShops)).toBe(7.3);
+    expect(recipeBasketFrom(makeRecipe())).toBe(2.5);
+    expect(recipeBasketFrom(makeRecipe({ detail: { steps: [], ingredients: [] } }))).toBeNull();
+  });
+
+  it("calls the basket complete only when one shop has every ingredient", () => {
+    expect(isRecipeBasketComplete(twoShops)).toBe(false);
+    expect(isRecipeBasketComplete(makeRecipe())).toBe(false);
+    const full = makeRecipe({ detail: { steps: [], ingredients: [{ id: "i1", label: "Riz", quantityLabel: "1kg", product: PRODUCT }] } });
+    expect(isRecipeBasketComplete(full)).toBe(true);
   });
 });
 
@@ -153,6 +205,19 @@ describe("buildRecipeJsonLd", () => {
       "Sel (1 pincée)",
     ]);
     expect(parsed.aggregateRating).toBeUndefined();
+  });
+});
+
+describe("buildRecipeJsonLd with customer reviews", () => {
+  it("adds the rating and the time split only when the recipe really has them", () => {
+    const parsed = JSON.parse(
+      buildRecipeJsonLd({
+        recipe: makeRecipe({ rating: { average: 4.5, count: 2 }, prepMinutes: 20, cookMinutes: 40 }),
+        canonicalUrl: "/main/recettes/r1",
+      }),
+    );
+    expect(parsed.aggregateRating).toEqual({ "@type": "AggregateRating", ratingValue: 4.5, reviewCount: 2 });
+    expect(parsed).toMatchObject({ prepTime: "PT20M", cookTime: "PT40M", totalTime: "PT60M" });
   });
 });
 

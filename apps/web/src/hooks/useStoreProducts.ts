@@ -29,11 +29,24 @@ export function useStoreProducts(storeSlug: string, request: StoreProductsReques
   };
 }
 
-/** "Bons plans 100" / "Nouveautés 12" — undefined while loading or on error (the badge is then left out). */
-export function useStoreProductCount(storeSlug: string, filter: NonNullable<ProductsQuery["filter"]>) {
+/** "Bons plans 100" / "Nouveautés 12" / "Ventes flash 47" — undefined while loading, off or on error (the badge is then left out). */
+export function useStoreProductCount(storeSlug: string, filter: NonNullable<ProductsQuery["filter"]>, options: { promoKind?: ProductsQuery["promoKind"]; enabled?: boolean } = {}) {
+  const { promoKind, enabled = true } = options;
   const query = useQuery({
-    queryKey: ["catalog", "store-product-count", storeSlug, filter],
-    queryFn: () => storeCatalogRepository.countProducts(storeSlug, filter),
+    queryKey: ["catalog", "store-product-count", storeSlug, filter, promoKind ?? null],
+    queryFn: () => storeCatalogRepository.countProducts(storeSlug, filter, promoKind),
+    enabled,
+  });
+  return query.data;
+}
+
+/** The products of a shortcut ("Rayons en promotion", "Rayons en arrivage") tallied by aisle slug — undefined while loading, off or on error. */
+export function useStoreAisleCounts(storeSlug: string, filter: NonNullable<ProductsQuery["filter"]>, enabled = true) {
+  const query = useQuery({
+    queryKey: ["catalog", "store-aisle-counts", storeSlug, filter],
+    queryFn: () => storeCatalogRepository.countProductsByAisle(storeSlug, filter),
+    enabled,
+    staleTime: 60_000,
   });
   return query.data;
 }

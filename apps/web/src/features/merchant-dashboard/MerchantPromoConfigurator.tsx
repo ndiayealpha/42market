@@ -1,5 +1,6 @@
 "use client";
 
+import { exceedsMaxPromoDiscount, MAX_PROMO_DISCOUNT_PERCENT, PROMO_DISCOUNT_WARNING_PERCENT } from "@42markets/contracts";
 import { useRouter } from "next/navigation";
 import { forwardRef, useState, type FormEvent, type ReactNode } from "react";
 
@@ -114,13 +115,17 @@ export const MerchantPromoConfigurator = forwardRef<HTMLSelectElement, MerchantP
           ? parsed
           : null
       : null;
+  const previewPercent = preview !== null && reference !== null ? Math.round((1 - preview / reference) * 100) : null;
+  // Deep but allowed: a second look, never a block (the API refuses past MAX_PROMO_DISCOUNT_PERCENT).
+  const deepDiscount = previewPercent !== null && previewPercent > PROMO_DISCOUNT_WARNING_PERCENT && previewPercent <= MAX_PROMO_DISCOUNT_PERCENT;
 
   function publish(event: FormEvent) {
     event.preventDefault();
     if (!product || reference === null) return setError("Choisissez un produit.");
     if (mechanic === "anti-gaspi") return router.push(routes.commercant.stockAntiGaspi(product.id));
-    if (mechanic === "percent" && (!Number.isFinite(parsed) || parsed < 1 || parsed > 90)) return setError("Indiquez une remise entre 1 et 90 %.");
+    if (mechanic === "percent" && (!Number.isFinite(parsed) || parsed < 1 || parsed > MAX_PROMO_DISCOUNT_PERCENT)) return setError(`Indiquez une remise entre 1 et ${MAX_PROMO_DISCOUNT_PERCENT} %.`);
     if (mechanic === "price" && (!Number.isFinite(parsed) || parsed <= 0 || parsed >= reference)) return setError(`Le prix promo doit être inférieur à ${formatPrice(reference)}.`);
+    if (mechanic === "price" && exceedsMaxPromoDiscount(Math.round(parsed * 100), Math.round(reference * 100))) return setError(`La remise ne peut pas dépasser ${MAX_PROMO_DISCOUNT_PERCENT} % du prix habituel.`);
     setError(null);
     // A fresh promo starts now: drop a window left over from an expired one.
     const freshWindow = product.isPromo ? {} : { promoStartIso: undefined, promoEndIso: undefined };
@@ -217,12 +222,17 @@ export const MerchantPromoConfigurator = forwardRef<HTMLSelectElement, MerchantP
           </span>
         ) : preview !== null && product && reference !== null ? (
           <span className="text-catalog-success">
-            Aperçu client : {formatPrice(preview)} au lieu de {formatPrice(reference)} (-{Math.round((1 - preview / reference) * 100)}%)
+            Aperçu client : {formatPrice(preview)} au lieu de {formatPrice(reference)} (-{previewPercent}%)
           </span>
         ) : !canWrite ? (
           <span className="text-ink-muted">Lecture seule : votre rôle ne permet pas de créer une offre.</span>
         ) : null}
       </p>
+      {deepDiscount && !error && (
+        <p role="status" className="text-[13px] text-[#7a5a00]">
+          Remise de {previewPercent} % : c&apos;est une très grosse remise, vérifiez le prix avant de publier.
+        </p>
+      )}
     </section>
   );
 });

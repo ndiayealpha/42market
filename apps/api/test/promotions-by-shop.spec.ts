@@ -1,6 +1,14 @@
-import { MAX_SHOPS_PER_PRODUCT_QUERY, productSearchQuerySchema, promotionFiguresQuerySchema, promotionFiguresSchema, promotionsByShopQuerySchema, promotionsByShopSchema } from "@42markets/contracts";
+import {
+  MAX_SHOPS_PER_PRODUCT_QUERY,
+  productsQuerySchema,
+  productSearchQuerySchema,
+  promotionFiguresQuerySchema,
+  promotionFiguresSchema,
+  promotionsByShopQuerySchema,
+  promotionsByShopSchema,
+} from "@42markets/contracts";
 
-import { CatalogService } from "../src/catalog/catalog.service.js";
+import { CatalogService, pickBestPromos } from "../src/catalog/catalog.service.js";
 import type { PrismaService } from "../src/prisma/prisma.service.js";
 
 /** One running promotion row as Prisma returns it (with the relations `toProductDto` reads). */
@@ -105,6 +113,48 @@ describe("CatalogService.promotionFigures", () => {
   });
 });
 
+describe("public promo lists share the displayable rule", () => {
+  /** What reaches Prisma (and the raw SQL text) when a customer asks for promotions. */
+  function spy() {
+    const wheres: unknown[] = [];
+    const sqls: string[] = [];
+    const client = {
+      shop: { findFirst: async () => ({ id: "a" }) },
+      product: {
+        fields: { price: "price", lowStockThreshold: "threshold" },
+        findMany: async ({ where }: { where: unknown }) => (wheres.push(where), []),
+        count: async () => 0,
+      },
+      $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        sqls.push(strings.join("?") + values.filter((value) => typeof value === "object" && value && "sql" in value).map((value) => (value as { sql: string }).sql).join(" "));
+        return [{ promo_count: 0n, max_ratio: null }];
+      },
+    };
+    return { service: new CatalogService({ client } as unknown as PrismaService), wheres, sqls };
+  }
+
+  it("filter=promo on a shop's products and on the cross-shop search requires stock", async () => {
+    const { service, wheres } = spy();
+    await service.listShopProducts("abidjan-corner", productsQuerySchema.parse({ filter: "promo" }));
+    await service.search(productSearchQuerySchema.parse({ filter: "promo" }));
+    // findMany calls: the shop's page, its origin facet, then the search.
+    const [shopWhere, searchWhere] = [wheres[0], wheres[2]] as Array<Record<string, unknown>>;
+    expect(JSON.stringify(shopWhere)).toContain('"stockQuantity":{"gt":0}');
+    expect(searchWhere).toMatchObject({ stockQuantity: { gt: 0 }, compareAtPrice: { not: null, gt: "price" } });
+    // End excluded: a promotion ending now is over.
+    expect(JSON.stringify(searchWhere)).toContain('"promoEndsAt":{"gt"');
+    expect(JSON.stringify(searchWhere)).not.toContain('"promoEndsAt":{"gte"');
+  });
+
+  it("the by-shop list and the figures filter on stock and the exclusive end in SQL", async () => {
+    const { service, sqls } = spy();
+    await service.promotionFigures(undefined);
+    await service.listPromotionsByShop(5);
+    expect(sqls).toHaveLength(2);
+    for (const sql of sqls) expect(sql).toMatch(/p\.stock_quantity > 0[\s\S]*p\.promo_ends_at > /);
+  });
+});
+
 describe("shop slug lists on the wire", () => {
   it("refuses more shops than allowed instead of silently cutting them", () => {
     const slugs = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`).join(",");
@@ -112,5 +162,70 @@ describe("shop slug lists on the wire", () => {
     expect(productSearchQuerySchema.safeParse({ shops: slugs(MAX_SHOPS_PER_PRODUCT_QUERY + 1) }).success).toBe(false);
     expect(promotionFiguresQuerySchema.parse({ shops: "a,,b" }).shops).toEqual(["a", "b"]);
     expect(promotionFiguresQuerySchema.parse({}).shops).toBeUndefined();
+  });
+});
+
+describe("filter=promo with perShop (the home's promos près de chez vous)", () => {
+  const candidate = (id: string, shopId: string, price: number, sales = 0, name = `Produit ${id}`) => ({ id, shopId, name, price, compareAtPrice: 10, sales });
+
+  it("is only accepted with filter=promo, between 1 and 100", () => {
+    expect(productSearchQuerySchema.safeParse({ filter: "promo", perShop: "2" }).success).toBe(true);
+    expect(productSearchQuerySchema.safeParse({ perShop: "2" }).success).toBe(false);
+    expect(productSearchQuerySchema.safeParse({ filter: "new", perShop: "2" }).success).toBe(false);
+    expect(productSearchQuerySchema.safeParse({ filter: "promo", perShop: "0" }).success).toBe(false);
+    expect(productSearchQuerySchema.safeParse({ filter: "promo", perShop: "101" }).success).toBe(false);
+    expect(productSearchQuerySchema.parse({ filter: "promo" }).perShop).toBeUndefined();
+  });
+
+  it("ranks by discount, then sales, then name; at most perShop per shop; at most limit overall", () => {
+    const candidates = [
+      candidate("a1", "a", 8), // -20 %
+      candidate("a2", "a", 5), // -50 %
+      candidate("a3", "a", 7), // -30 %
+      candidate("b1", "b", 6), // -40 %
+      candidate("b2", "b", 9), // -10 %
+      candidate("c1", "c", 5.5), // -45 %
+    ];
+    expect(pickBestPromos(candidates, 2, 10).map((product) => product.id)).toEqual(["a2", "c1", "b1", "a3", "b2"]);
+    expect(pickBestPromos(candidates, 1, 10).map((product) => product.id)).toEqual(["a2", "c1", "b1"]);
+    expect(pickBestPromos(candidates, 2, 3).map((product) => product.id)).toEqual(["a2", "c1", "b1"]);
+    expect(pickBestPromos([candidate("x", "a", 5, 1, "Zèbre"), candidate("y", "b", 5, 9, "Abricot"), candidate("z", "c", 5, 1, "Abricot")], 2, 10).map((product) => product.id)).toEqual(["y", "z", "x"]);
+    expect(pickBestPromos([], 2, 16)).toEqual([]);
+  });
+
+  /** The two queries `search` makes with perShop: the candidates (selected fields), then the kept products in full. */
+  function searchPrisma(candidates: Array<ReturnType<typeof candidate>>, rows: ReturnType<typeof promoRow>[]) {
+    type FindManyArgs = { where: Record<string, unknown> & { id?: { in: string[] } }; select?: unknown; take?: number; orderBy?: unknown };
+    const calls: FindManyArgs[] = [];
+    const client = {
+      product: {
+        fields: { price: "price" },
+        findMany: async (args: FindManyArgs) => {
+          calls.push(args);
+          return args.select ? candidates.map(({ sales, ...rest }) => ({ ...rest, _count: { orderItems: sales } })) : rows.filter((row) => args.where.id?.in.includes(row.id));
+        },
+      },
+    };
+    return { service: new CatalogService({ client } as unknown as PrismaService), calls };
+  }
+
+  it("filters on the displayable rule, then loads in full only the products it keeps, in rank order", async () => {
+    const { service, calls } = searchPrisma(
+      [candidate("a1", "a", 8), candidate("a2", "a", 5), candidate("a3", "a", 7), candidate("b1", "b", 6)],
+      [promoRow("a1", SHOP_A), promoRow("a2", SHOP_A), promoRow("a3", SHOP_A), promoRow("b1", SHOP_B)]
+    );
+    const products = await service.search(productSearchQuerySchema.parse({ filter: "promo", shops: "abidjan-corner,bazar-oriental", perShop: "2", limit: "16" }));
+    expect(products.map((product) => product.id)).toEqual(["a2", "b1", "a3"]);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.where).toMatchObject({ stockQuantity: { gt: 0 }, compareAtPrice: { not: null, gt: "price" } });
+    expect(calls[0]!.take).toBeUndefined();
+    expect(calls[1]!.where).toEqual({ id: { in: ["a2", "b1", "a3"] } });
+  });
+
+  it("the other callers keep one query, the usual sales order and the limit", async () => {
+    const { service, calls } = searchPrisma([], []);
+    await service.search(productSearchQuerySchema.parse({ filter: "promo", limit: "16" }));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ take: 16, orderBy: [{ orderItems: { _count: "desc" } }, { name: "asc" }] });
   });
 });

@@ -1,11 +1,13 @@
 import type { ProductDto, ProductsPageDto, ProductsQuery, ProductSearchQuery, PromotionFiguresDto, PromotionsByShopDto, ShopCategoryDto, ShopDetailDto, ShopSummaryDto } from "@42markets/contracts";
 
 import type { Product } from "@/src/domain/catalog";
+import { getDistanceMeters } from "@/src/domain/geolocation";
 import type { Store } from "@/src/domain/store";
 import { getStoreStatus, type StoreDetail } from "@/src/domain/store-detail";
 import type { Category } from "@/src/domain/store-merchandising";
 import { publicApiUrl } from "@/src/lib/backend/public-fetch";
 import { routes } from "@/src/lib/routing/routes";
+import { DEFAULT_PLACE } from "@/src/domain/user-location";
 
 /** Shown when a shop has no photo yet — the brand mark, letterboxed rather than cropped. */
 const PLACEHOLDER_IMAGE = { src: "/logo-mark.svg", fit: "contain" as const };
@@ -18,6 +20,16 @@ async function getJson<T>(path: string): Promise<T | null> {
   return json.data;
 }
 
+/**
+ * The API measures from the centre of the shop's zone and says null for a shop
+ * not placed in one yet. Screens replace this with the distance from the
+ * visitor's own place (`withComputedDistance`); it only stands in until then,
+ * so without a zone it falls back to the header's default place — never a gap.
+ */
+export function shopDistanceMeters(shop: Pick<ShopSummaryDto, "distanceMeters" | "coordinates">): number {
+  return shop.distanceMeters ?? Math.round(getDistanceMeters(DEFAULT_PLACE.coordinates, shop.coordinates));
+}
+
 export function toStore(shop: ShopSummaryDto, now: Date): Store {
   return {
     id: shop.slug,
@@ -25,7 +37,7 @@ export function toStore(shop: ShopSummaryDto, now: Date): Store {
     name: shop.name,
     image: shop.image.url ? { src: shop.image.url, alt: shop.name, fit: shop.image.fit } : { ...PLACEHOLDER_IMAGE, alt: shop.name },
     rating: shop.rating,
-    distanceMeters: shop.distanceMeters,
+    distanceMeters: shopDistanceMeters(shop),
     coordinates: shop.coordinates,
     status: getStoreStatus(shop.openingHours, now),
     description: shop.description,
@@ -184,8 +196,8 @@ export const productsApi = {
     return data ?? { promoCount: 0, maxDiscountPercent: 0 };
   },
 
-  /** `ids` and `shops` (slugs) are comma-separated on the wire (the API splits them). */
-  async search(query: { q?: string; ids?: string; filter?: ProductSearchQuery["filter"]; shops?: string; limit?: number }): Promise<ProductDto[]> {
+  /** `ids` and `shops` (slugs) are comma-separated on the wire (the API splits them). `perShop` (with `filter: "promo"`): best discounts first, at most that many per shop. */
+  async search(query: { q?: string; ids?: string; filter?: ProductSearchQuery["filter"]; shops?: string; limit?: number; perShop?: number }): Promise<ProductDto[]> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
     const data = await getJson<{ products: ProductDto[] }>(`/products?${params}`);

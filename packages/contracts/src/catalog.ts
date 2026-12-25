@@ -45,7 +45,7 @@ export const productsQuerySchema = z.object({
   sort: productSortSchema.default("populaires"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(24),
-  /** "promo" → running promotions only, "low-stock" → the limited-stock rail, "new" → listed within the last 14 days, "best" → sold at least once (by units sold). */
+  /** "promo" → promotions on sale (running and in stock), "low-stock" → the limited-stock rail, "new" → listed within the last 14 days, "best" → sold at least once (by units sold). */
   filter: z.enum(["promo", "low-stock", "new", "best"]).optional(),
   /** With `filter=promo`: "flash" → ends within 24h, "anti-gaspi" → best-before within 3 days. */
   promoKind: z.enum(["flash", "anti-gaspi"]).optional(),
@@ -102,23 +102,27 @@ function shopSlugList(max: number) {
     });
 }
 
-export const productSearchQuerySchema = z.object({
-  q: z.string().trim().max(80).optional(),
-  /** Comma-separated product ids (e.g. a user's favorites) — max 100. */
-  ids: z
-    .string()
-    .optional()
-    .transform((value) => (value ? value.split(",").filter(Boolean).slice(0, 100) : undefined)),
-  /** "promo" → running promotions, "new" → listed within the last 14 days, "best" → sold at least once (most sold first). */
-  filter: z.enum(["promo", "new", "best"]).optional(),
-  /**
-   * Comma-separated shop slugs (e.g. the shops around the visitor); omitted =
-   * every listed shop. More than `MAX_SHOPS_PER_PRODUCT_QUERY` is refused
-   * (400) rather than silently cut: callers send the nearest ones.
-   */
-  shops: shopSlugList(MAX_SHOPS_PER_PRODUCT_QUERY),
-  limit: z.coerce.number().int().min(1).max(100).default(24),
-});
+export const productSearchQuerySchema = z
+  .object({
+    q: z.string().trim().max(80).optional(),
+    /** Comma-separated product ids (e.g. a user's favorites) — max 100. */
+    ids: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value.split(",").filter(Boolean).slice(0, 100) : undefined)),
+    /** "promo" → running promotions, "new" → listed within the last 14 days, "best" → sold at least once (most sold first). */
+    filter: z.enum(["promo", "new", "best"]).optional(),
+    /**
+     * Comma-separated shop slugs (e.g. the shops around the visitor); omitted =
+     * every listed shop. More than `MAX_SHOPS_PER_PRODUCT_QUERY` is refused
+     * (400) rather than silently cut: callers send the nearest ones.
+     */
+    shops: shopSlugList(MAX_SHOPS_PER_PRODUCT_QUERY),
+    limit: z.coerce.number().int().min(1).max(100).default(24),
+    /** With `filter=promo`: best discounts first, at most this many products per shop. Without it, the usual order and no per-shop cap. */
+    perShop: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .refine((query) => query.perShop === undefined || query.filter === "promo", { message: "perShop va avec filter=promo.", path: ["perShop"] });
 export type ProductSearchQuery = z.infer<typeof productSearchQuerySchema>;
 
 /** `GET /promotions/by-shop` — the "bons plans" of every listed shop in one response (home + /main/bons-plans), instead of one call per shop. */

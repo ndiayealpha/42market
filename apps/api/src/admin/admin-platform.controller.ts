@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Put, Query, Res, UseFilters, UseGuards } from "@nestjs/common";
 import {
   type AdminCatalogQuery,
+  type AssignShopZoneRequest,
+  assignShopZoneSchema,
   adminCatalogQuerySchema,
   type AdminCatalogSheetsQuery,
   adminCatalogSheetsQuerySchema,
@@ -68,6 +70,11 @@ export class AdminPlatformController {
   @Put("shops/:id/services")
   async shopServices(@CurrentUser() user: AccessTokenPayload, @Param("id") id: string, @Body(new ZodValidationPipe(updateAdminShopServicesSchema)) body: UpdateAdminShopServicesRequest) {
     return { success: true, message: "Services mis à jour.", data: await this.platform.setShopServices(user.sub, id, body) };
+  }
+
+  @Patch("shops/:id/zone")
+  async shopZone(@CurrentUser() user: AccessTokenPayload, @Param("id") id: string, @Body(new ZodValidationPipe(assignShopZoneSchema)) body: AssignShopZoneRequest) {
+    return { success: true, message: "Zone de l'épicerie mise à jour.", data: await this.platform.setShopZone(user.sub, id, body.zoneId) };
   }
 
   @Get("orders")

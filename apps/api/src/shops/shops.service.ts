@@ -8,10 +8,11 @@ import {
   type ShopDetailDto,
   type ShopSummaryDto,
 } from "@42markets/contracts";
-import { Prisma, type Shop } from "@42markets/db";
+import { Prisma } from "@42markets/db";
 import { createId } from "@paralleldrive/cuid2";
 
 import { AppError } from "../common/app-error.js";
+import { displayablePromoWhere } from "../catalog/product-rules.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { UploadsService } from "../storage/uploads.service.js";
 import { LISTED_SHOP } from "./shop-visibility.js";
@@ -19,15 +20,16 @@ import { toShopServices } from "./shop-services.js";
 import { PlatformRulesService } from "../platform/platform-rules.service.js";
 import { SiretRegistryService } from "./siret-registry.service.js";
 
-/** Saint-Étienne city center — the reference point for `distanceMeters` before the visitor shares a real position (the header's default "42000, Saint-Étienne"). */
-const CITY_CENTER = { lat: 45.4397, lng: 4.3872 };
-
 interface GeoRow {
   id: string;
   latitude: number;
   longitude: number;
-  distance_meters: number;
+  /** From the centre of the shop's zone; null when it has none. */
+  distance_meters: number | null;
 }
+
+const SHOP_ZONE = { zone: { select: { slug: true, name: true } } } satisfies Prisma.ShopInclude;
+type ShopWithZone = Prisma.ShopGetPayload<{ include: typeof SHOP_ZONE }>;
 
 /** "Épicerie du Monde !" → "epicerie-du-monde". */
 export function slugify(value: string): string {
@@ -61,7 +63,7 @@ export class ShopsService {
    * so it isn't listed until it has one.
    */
   async listActive(): Promise<ShopSummaryDto[]> {
-    const shops = await this.db.shop.findMany({ where: LISTED_SHOP, orderBy: { name: "asc" } });
+    const shops = await this.db.shop.findMany({ where: LISTED_SHOP, orderBy: { name: "asc" }, include: SHOP_ZONE });
     const ids = shops.map((shop) => shop.id);
     const [geo, promos, ratings, rules, origins] = await Promise.all([this.getGeo(ids), this.runningPromoCounts(ids), this.reviewStats(ids), this.platformRules.get(), this.productOrigins(ids)]);
     return shops.flatMap((shop) => {
@@ -217,8 +219,8 @@ export class ShopsService {
     return `${base}-${suffix}`;
   }
 
-  private async findActiveOrThrow(slug: string): Promise<Shop> {
-    const shop = await this.db.shop.findFirst({ where: { slug, ...LISTED_SHOP } });
+  private async findActiveOrThrow(slug: string): Promise<ShopWithZone> {
+    const shop = await this.db.shop.findFirst({ where: { slug, ...LISTED_SHOP }, include: SHOP_ZONE });
     if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
     return shop;
   }
@@ -226,33 +228,27 @@ export class ShopsService {
   private async getGeo(ids: string[]): Promise<Map<string, GeoRow>> {
     if (ids.length === 0) return new Map();
     const rows = await this.db.$queryRaw<GeoRow[]>`
-      SELECT id,
-             ST_Y(location::geometry) AS latitude,
-             ST_X(location::geometry) AS longitude,
-             ST_Distance(location, ST_SetSRID(ST_MakePoint(${CITY_CENTER.lng}, ${CITY_CENTER.lat}), 4326)::geography) AS distance_meters
-      FROM shops
-      WHERE id = ANY(${ids}) AND location IS NOT NULL
+      SELECT s.id,
+             ST_Y(s.location::geometry) AS latitude,
+             ST_X(s.location::geometry) AS longitude,
+             ST_Distance(s.location, z.center) AS distance_meters
+      FROM shops s
+      LEFT JOIN zones z ON z.id = s.zone_id
+      WHERE s.id = ANY(${ids}) AND s.location IS NOT NULL
     `;
     return new Map(rows.map((row) => [row.id, row]));
   }
 
   /**
-   * Products on sale right now, per shop — the card's promo pill. Same rule
-   * as `product-rules.isPromoRunning` (a genuinely higher crossed-out price,
-   * inside its optional window), on products a customer can actually buy.
+   * Promotions on sale right now, per shop — the card's promo pill. The
+   * public promo rule (`product-rules.displayablePromoWhere`: running and in
+   * stock), on active products, so the pill matches the promo lists.
    */
   private async runningPromoCounts(shopIds: string[]): Promise<Map<string, number>> {
     if (shopIds.length === 0) return new Map();
-    const now = new Date();
     const rows = await this.db.product.groupBy({
       by: ["shopId"],
-      where: {
-        shopId: { in: shopIds },
-        isActive: true,
-        stockQuantity: { gt: 0 },
-        compareAtPrice: { not: null, gt: this.db.product.fields.price },
-        AND: [{ OR: [{ promoStartsAt: null }, { promoStartsAt: { lte: now } }] }, { OR: [{ promoEndsAt: null }, { promoEndsAt: { gte: now } }] }],
-      },
+      where: { shopId: { in: shopIds }, isActive: true, ...displayablePromoWhere(this.db.product.fields, new Date()) },
       _count: { _all: true },
     });
     return new Map(rows.map((row) => [row.shopId, row._count._all]));
@@ -300,7 +296,7 @@ export class ShopsService {
   }
 
   private toSummary(
-    shop: Shop,
+    shop: ShopWithZone,
     point: GeoRow,
     expressReadyMinutes: number,
     runningPromos: number,
@@ -321,7 +317,8 @@ export class ShopsService {
       city: shop.city,
       neighborhood: shop.neighborhood,
       coordinates: { latitude: Number(point.latitude), longitude: Number(point.longitude) },
-      distanceMeters: Math.round(Number(point.distance_meters)),
+      zone: shop.zone,
+      distanceMeters: point.distance_meters === null ? null : Math.round(Number(point.distance_meters)),
       openingHours: hours.success ? hours.data : {},
       // Derived from the shop's real promotions — the `promo_*` columns were
       // free text no merchant screen edits, so they are no longer published.

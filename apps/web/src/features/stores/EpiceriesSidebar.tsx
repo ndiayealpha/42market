@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 
-import type { MerchantServiceDto } from "@42markets/contracts";
 
-import { STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
+import { STORE_SERVICE_FILTER_LABELS, type StoreServiceFilter } from "@/src/domain/store";
 import type { StoreListingFilters } from "@/src/domain/store-listing";
 
 export interface EpiceriesSidebarCounts {
@@ -16,8 +15,8 @@ export interface EpiceriesSidebarProps {
   counts: EpiceriesSidebarCounts;
   /** Real product origins of the shops around (most shared first). */
   origins: string[];
-  /** In-store services at least one shop around declares. */
-  services: MerchantServiceDto[];
+  /** The service filters offered (Figma: 4). */
+  services: StoreServiceFilter[];
   onChange: (filters: StoreListingFilters) => void;
 }
 
@@ -87,7 +86,7 @@ export function EpiceriesSidebar({ filters, counts, origins, services, onChange 
         <Group title="Services en boutique">
           {services.map((service) => (
             <Check key={service} checked={filters.services.includes(service)} onToggle={() => onChange({ ...filters, services: toggle(filters.services, service) })}>
-              {STORE_SERVICE_SHORT_LABELS[service]}
+              {STORE_SERVICE_FILTER_LABELS[service]}
             </Check>
           ))}
         </Group>

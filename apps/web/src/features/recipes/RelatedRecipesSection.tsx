@@ -1,10 +1,10 @@
-import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
+import Link from "next/link";
+
 import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { CardGrid } from "@/src/components/layout/CardGrid/CardGrid";
 import { formatRecipeCountLabel, type Recipe } from "@/src/domain/recipe";
 import { routes } from "@/src/lib/routing/routes";
 
-import { RecipeListingCard } from "./RecipeListingCard";
+import { RelatedRecipeCard } from "./RelatedRecipeCard";
 
 export interface RelatedRecipesSectionProps {
   recipe: Recipe;
@@ -13,30 +13,36 @@ export interface RelatedRecipesSectionProps {
   totalRecipeCount: number;
 }
 
+/** Figma shows one row of 4. */
+const RELATED_COUNT = 4;
+
 /** Same region first, then any other recipe — never the current one, never fabricated. */
 export function RelatedRecipesSection({ recipe, relatedRecipes, totalRecipeCount }: RelatedRecipesSectionProps) {
   const others = relatedRecipes.filter((candidate) => candidate.id !== recipe.id);
   const sameRegion = others.filter((candidate) => candidate.region === recipe.region);
   const rest = others.filter((candidate) => candidate.region !== recipe.region);
-  const related = [...sameRegion, ...rest].slice(0, 3);
+  const related = [...sameRegion, ...rest].slice(0, RELATED_COUNT);
 
   if (related.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-4 border-t border-border pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-heading text-xl font-extrabold text-foreground-strong">Vous Aimerez Aussi Cuisiner</h2>
-        <ButtonLink href={routes.main.recipes} variant="soft" icon={<Icon name="arrow-right" size={14} />}>
+    <section aria-labelledby="related-recipes-title" className="flex flex-col gap-6 pt-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 id="related-recipes-title" className="font-heading text-2xl font-bold text-mk-brown sm:text-[28px]">
+          Vous Aimerez Aussi Cuisiner
+        </h2>
+        <Link href={routes.main.recipes} className="flex items-center gap-2 text-[13px] font-bold text-mk-brown hover:underline">
           Découvrir nos {formatRecipeCountLabel(totalRecipeCount)}
-        </ButtonLink>
+          <Icon name="arrow-right" size={14} decorative />
+        </Link>
       </div>
-      <CardGrid columns={3}>
+      <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {related.map((candidate) => (
           <li key={candidate.id}>
-            <RecipeListingCard recipe={candidate} />
+            <RelatedRecipeCard recipe={candidate} />
           </li>
         ))}
-      </CardGrid>
-    </div>
+      </ul>
+    </section>
   );
 }

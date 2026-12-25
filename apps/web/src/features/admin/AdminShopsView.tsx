@@ -14,7 +14,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Checkbox } from "@/src/components/atoms/Checkbox/Checkbox";
 import { MERCHANT_SERVICE_LABELS } from "@/src/domain/merchant";
@@ -29,6 +29,7 @@ import {
   STRIPE_STATUS_LABELS,
 } from "./admin-labels";
 import { AdminPage, useAdminSummary } from "./AdminShell";
+import { useAdminZones } from "./AdminZonesSection";
 import {
   AdminCard,
   AdminEmpty,
@@ -72,6 +73,7 @@ export function AdminShopsView() {
     status: "ACTIVE" | "SUSPENDED";
   } | null>(null);
   const [servicesShop, setServicesShop] = useState<AdminShopRow | null>(null);
+  const [zoneShop, setZoneShop] = useState<AdminShopRow | null>(null);
   const pending = shops.data?.counts.pending ?? 0;
   const pendingAddressChanges =
     useAdminSummary().data?.pendingAddressChanges ?? 0;
@@ -184,6 +186,7 @@ export function AdminShopsView() {
                     shop={shop}
                     onStatus={(status) => setTarget({ shop, status })}
                     onServices={() => setServicesShop(shop)}
+                    onZone={() => setZoneShop(shop)}
                   />
                 ))}
               </tbody>
@@ -210,6 +213,13 @@ export function AdminShopsView() {
           onClose={() => setServicesShop(null)}
         />
       )}
+      {zoneShop && (
+        <ShopZoneDialog
+          key={zoneShop.id}
+          shop={zoneShop}
+          onClose={() => setZoneShop(null)}
+        />
+      )}
     </AdminPage>
   );
 }
@@ -218,10 +228,12 @@ function ShopRow({
   shop,
   onStatus,
   onServices,
+  onZone,
 }: {
   shop: AdminShopRow;
   onStatus: (status: "ACTIVE" | "SUSPENDED") => void;
   onServices: () => void;
+  onZone: () => void;
 }) {
   const pill = shopPill(shop);
   const stripe = STRIPE_STATUS_LABELS[shop.stripeAccountStatus];
@@ -237,6 +249,9 @@ function ShopRow({
             <p className="text-xs text-ink-muted">
               {[shop.postalCode, shop.city].filter(Boolean).join(" ")}
               {shop.siret && <> • SIRET {shop.siret}</>}
+            </p>
+            <p className="text-xs text-ink-muted">
+              Zone : {shop.zone ? shop.zone.name : "non définie"}
             </p>
             {shop.services.length > 0 && (
               <p className="text-xs text-ink-muted">
@@ -310,6 +325,13 @@ function ShopRow({
                 className={adminButtonClass("outline", "sm")}
               >
                 Services<span className="sr-only"> de {shop.name}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onZone}
+                className={adminButtonClass("outline", "sm")}
+              >
+                Zone<span className="sr-only"> de {shop.name}</span>
               </button>
               {shop.isListed && (
                 <a
@@ -492,6 +514,81 @@ function ShopServicesDialog({
           </label>
         ))}
       </fieldset>
+    </ConfirmDialog>
+  );
+}
+
+/** Where the shop belongs. It joins one by itself once geolocated; this corrects it (or detaches it). */
+function ShopZoneDialog({
+  shop,
+  onClose,
+}: {
+  shop: AdminShopRow;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const zones = useAdminZones();
+  const [zoneId, setZoneId] = useState(shop.zone?.id ?? "");
+  const selectId = useId();
+  const mutation = useMutation({
+    mutationFn: () =>
+      adminApi<AdminShopRow>(`shops/${shop.id}/zone`, {
+        method: "PATCH",
+        body: { zoneId: zoneId || null },
+      }),
+    onSuccess: (saved) => {
+      toast.show(
+        saved.zone
+          ? `« ${shop.name} » est rattachée à la zone ${saved.zone.name}.`
+          : `« ${shop.name} » n'est plus rattachée à une zone.`,
+        "success",
+      );
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (error) => toast.show(error.message, "error"),
+  });
+  return (
+    <ConfirmDialog
+      open
+      title={`Zone de « ${shop.name} »`}
+      confirmLabel="Enregistrer"
+      tone="dark"
+      pending={mutation.isPending}
+      onClose={onClose}
+      onConfirm={() => mutation.mutate()}
+    >
+      <p>
+        Une épicerie géolocalisée rejoint seule la zone qui contient son
+        adresse. Choisissez-en une autre pour la corriger.
+      </p>
+      <label
+        htmlFor={selectId}
+        className="mt-3 block text-sm font-semibold text-foreground-strong"
+      >
+        Zone
+      </label>
+      <select
+        id={selectId}
+        value={zoneId}
+        onChange={(event) => setZoneId(event.target.value)}
+        disabled={zones.isPending}
+        className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground-strong"
+      >
+        <option value="">Aucune zone</option>
+        {zones.data?.map((zone) => (
+          <option key={zone.id} value={zone.id}>
+            {zone.name}
+            {zone.isActive ? "" : " (inactive)"}
+          </option>
+        ))}
+      </select>
+      {zones.isError && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          Impossible de charger les zones.
+        </p>
+      )}
     </ConfirmDialog>
   );
 }

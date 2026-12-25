@@ -1,7 +1,6 @@
 "use client";
 
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
-import { Container } from "@/src/components/layout/Container/Container";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { useRecipe } from "@/src/hooks/useRecipe";
 import { useRecipes } from "@/src/hooks/useRecipes";
@@ -14,10 +13,10 @@ export interface RecipeDetailViewProps {
 
 function RecipeDetailSkeleton() {
   return (
-    <Container className="flex flex-col gap-6 py-6">
-      <Skeleton height={380} radius="2xl" />
-      <Skeleton height={200} radius="2xl" />
-    </Container>
+    <div className="mk-square mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 pt-3 pb-10">
+      <Skeleton height={520} />
+      <Skeleton height={320} />
+    </div>
   );
 }
 

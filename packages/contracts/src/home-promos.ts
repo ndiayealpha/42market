@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { latitudeSchema, longitudeSchema } from "./geo.js";
+
 /**
  * "Offres en cours & Arrivages" — the home page's promotional rail, managed
  * from the admin space.
@@ -80,18 +82,6 @@ export const homePromoImageUrlSchema = z
   .regex(/^\/(?!\/)[A-Za-z0-9/_.-]+\.(?:jpe?g|png|webp)$/i, "Image invalide.")
   .refine((value) => !value.includes(".."), "Image invalide.");
 
-/**
- * What a block links to, picked from the database: a shop's page or one of
- * its products. The API derives `href` from it (on save, and again on every
- * public read, so a renamed slug never leaves a dead link) and hides the
- * block while the target isn't visible to customers.
- */
-export const homePromoTargetSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("SHOP"), shopId: z.string().min(1).max(64) }),
-  z.object({ type: z.literal("PRODUCT"), productId: z.string().min(1).max(64) }),
-]);
-export type HomePromoTarget = z.infer<typeof homePromoTargetSchema>;
-
 const optionalText = (max: number) =>
   z
     .string()
@@ -114,8 +104,6 @@ export const homePromoContentSchema = z.object({
   ctaEnabled: z.boolean(),
   ctaLabel: z.string().trim().min(1, "Texte du bouton requis.").max(40),
   href: homePromoHrefSchema,
-  /** Null: `href` is a free link. Absent in content saved before targets existed. */
-  target: homePromoTargetSchema.nullable().default(null),
   imageUrl: homePromoImageUrlSchema.nullable(),
   imageAlt: optionalText(120),
   layout: z.enum(HOME_PROMO_LAYOUTS),
@@ -131,8 +119,8 @@ export const homePromoContentSchema = z.object({
   shapeBottom: optionalText(24).default(null),
 });
 export type HomePromoContent = z.infer<typeof homePromoContentSchema>;
-/** `target` goes with `href` (the destination), `ctaEnabled`/`ctaLabel` with "cta", the three shape lines with "shape". */
-export type HomePromoField = Exclude<keyof HomePromoContent, "ctaEnabled" | "ctaLabel" | "target" | "shapeTop" | "shapeValue" | "shapeBottom"> | "cta" | "shape";
+/** `ctaEnabled`/`ctaLabel` go with "cta", the three shape lines with "shape". */
+export type HomePromoField = Exclude<keyof HomePromoContent, "ctaEnabled" | "ctaLabel" | "shapeTop" | "shapeValue" | "shapeBottom"> | "cta" | "shape";
 
 const SHAPE_KEYS = new Set<string>(["shapeTop", "shapeValue", "shapeBottom"]);
 
@@ -164,7 +152,6 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       ctaEnabled: true,
       ctaLabel: "Voir les promotions en cours",
       href: "/main/bons-plans",
-      target: null,
       imageUrl: null,
       imageAlt: null,
       layout: "media-framed",
@@ -189,7 +176,6 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       ctaEnabled: true,
       ctaLabel: "Voir les produits anti-gaspi",
       href: "/main/bons-plans",
-      target: null,
       imageUrl: null,
       imageAlt: null,
       layout: "text",
@@ -214,7 +200,6 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       ctaEnabled: true,
       ctaLabel: "Voir les nouveaux arrivages",
       href: "/main/nouveaux-arrivages",
-      target: null,
       imageUrl: null,
       imageAlt: null,
       layout: "text",
@@ -239,7 +224,6 @@ export const HOME_PROMO_TEMPLATE_DEFINITIONS: Record<HomePromoTemplate, HomeProm
       ctaEnabled: true,
       ctaLabel: "Découvrir",
       href: "/main/home",
-      target: null,
       imageUrl: null,
       imageAlt: null,
       layout: "text",
@@ -270,7 +254,7 @@ export function normalizeHomePromoContent(template: HomePromoTemplate, content: 
   const allowed = new Set<string>(definition.fields);
   const result = { ...definition.defaults };
   for (const key of Object.keys(content) as Array<keyof HomePromoContent>) {
-    const field = key === "ctaEnabled" || key === "ctaLabel" ? "cta" : key === "target" ? "href" : SHAPE_KEYS.has(key) ? "shape" : key;
+    const field = key === "ctaEnabled" || key === "ctaLabel" ? "cta" : SHAPE_KEYS.has(key) ? "shape" : key;
     if (allowed.has(field)) (result as Record<string, unknown>)[key] = content[key];
   }
   // An image needs its alternative text field too; dropping the image drops it.
@@ -295,16 +279,103 @@ export const homePromoSettingsSchema = z.object({
 });
 export type HomePromoSettings = z.infer<typeof homePromoSettingsSchema>;
 
+// --- Destination and diffusion ---
+
+export const HOME_PROMO_KINDS = ["SHOP", "PRODUCT", "LINK"] as const;
+export type HomePromoKind = (typeof HOME_PROMO_KINDS)[number];
+
+export const HOME_PROMO_SCOPES = ["LOCAL", "ZONES", "NATIONAL"] as const;
+export type HomePromoScope = (typeof HOME_PROMO_SCOPES)[number];
+
+const entityId = z.string().min(1).max(64);
+
+/**
+ * What a block leads to: a shop's page, one of its products, or a free link
+ * (`content.href`). The API derives `href` for a shop or product — on save
+ * and on every public read, so a renamed slug never leaves a dead link.
+ */
+export const homePromoTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("SHOP"), shopId: entityId }),
+  z.object({ kind: z.literal("PRODUCT"), productId: entityId }),
+  z.object({ kind: z.literal("LINK") }),
+]);
+export type HomePromoTarget = z.infer<typeof homePromoTargetSchema>;
+
+/** Who sees it: customers in the target shop's zone (LOCAL), in chosen zones, or everyone. */
+export const homePromoDeliverySchema = z.discriminatedUnion("scope", [
+  z.object({ scope: z.literal("LOCAL") }),
+  z.object({ scope: z.literal("ZONES"), zoneIds: z.array(entityId).min(1, "Choisissez au moins une zone.").max(100) }),
+  z.object({ scope: z.literal("NATIONAL") }),
+]);
+export type HomePromoDelivery = z.infer<typeof homePromoDeliverySchema>;
+
+/** Always sent together: LOCAL needs a shop to follow, so it can't go with a free link. */
+export const homePromoTargetingSchema = z
+  .object({ target: homePromoTargetSchema, delivery: homePromoDeliverySchema })
+  .refine(({ target, delivery }) => !(target.kind === "LINK" && delivery.scope === "LOCAL"), {
+    message: "Un lien libre n'a pas d'épicerie : choisissez des zones ou « National ».",
+    path: ["delivery"],
+  });
+export type HomePromoTargeting = z.infer<typeof homePromoTargetingSchema>;
+
+/** Why a shop or product block can't be shown to customers right now. */
+export const HOME_PROMO_UNAVAILABLE_REASONS = ["SHOP_NOT_LISTED", "PRODUCT_INACTIVE", "OUT_OF_STOCK", "PROMO_ENDED", "PROMO_NOT_STARTED", "NO_PROMO"] as const;
+export type HomePromoUnavailableReason = (typeof HOME_PROMO_UNAVAILABLE_REASONS)[number];
+
 // --- Public read ---
 
-export const publicHomePromoSchema = z.object({
-  id: z.string(),
-  template: z.enum(HOME_PROMO_TEMPLATES),
-  content: homePromoContentSchema,
+/** The public rail never carries more blocks than this. */
+export const HOME_PROMO_MAX_TILES = 10;
+
+/** The shop a block leads to, as read live in the database. */
+export const homePromoShopCardSchema = z.object({
+  name: z.string(),
+  slug: z.string(),
+  imageUrl: z.string().nullable(),
+  city: z.string().nullable(),
 });
+export type HomePromoShopCard = z.infer<typeof homePromoShopCardSchema>;
+
+/**
+ * The product a block leads to, read live: prices are the product's own,
+ * never typed in the admin. `compareAtPrice` and `discountPercent` are set
+ * while its promotion runs — always, on the public rail, which only shows such products.
+ */
+export const homePromoProductCardSchema = z.object({
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  price: z.number(),
+  compareAtPrice: z.number().nullable(),
+  discountPercent: z.number().int().nullable(),
+  shopName: z.string(),
+  shopSlug: z.string(),
+});
+export type HomePromoProductCard = z.infer<typeof homePromoProductCardSchema>;
+
+const publicPromoBase = { id: z.string(), template: z.enum(HOME_PROMO_TEMPLATES), content: homePromoContentSchema };
+
+/** For a shop or product block, `content.href` is the target's current page. */
+export const publicHomePromoSchema = z.discriminatedUnion("kind", [
+  z.object({ ...publicPromoBase, kind: z.literal("LINK") }),
+  z.object({ ...publicPromoBase, kind: z.literal("SHOP"), shop: homePromoShopCardSchema }),
+  z.object({ ...publicPromoBase, kind: z.literal("PRODUCT"), product: homePromoProductCardSchema }),
+]);
 export type PublicHomePromo = z.infer<typeof publicHomePromoSchema>;
 
-/** `promos` is empty when the section is off; only published, active, in-period promos, in order. */
+/**
+ * `GET /home-promos?lat=&lng=` — the visitor's place decides which blocks
+ * apply (same bounds as the other geo endpoints). Both or neither: without
+ * them, only the national blocks show.
+ */
+export const homePromosQuerySchema = z
+  .object({
+    lat: z.coerce.number().pipe(latitudeSchema).optional(),
+    lng: z.coerce.number().pipe(longitudeSchema).optional(),
+  })
+  .refine((query) => (query.lat === undefined) === (query.lng === undefined), { message: "lat et lng vont ensemble.", path: ["lat"] });
+export type HomePromosQuery = z.infer<typeof homePromosQuerySchema>;
+
+/** `promos` is empty when the section is off; only published, active, in-period promos meant for the visitor, in order. */
 export const homePromosResponseSchema = z.object({
   settings: homePromoSettingsSchema,
   promos: z.array(publicHomePromoSchema),
@@ -317,9 +388,41 @@ export const HOME_PROMO_STATUSES = ["DRAFT", "PUBLISHED"] as const;
 export type HomePromoStatus = (typeof HOME_PROMO_STATUSES)[number];
 
 /** Where a promo stands for visitors right now. */
-/** UNAVAILABLE: would be live, but its shop/product isn't visible to customers (closed shop, product withdrawn). */
+/** UNAVAILABLE: would be live, but its shop/product isn't visible to customers (closed shop, product withdrawn, promotion over, out of stock). */
 export const HOME_PROMO_VISIBILITIES = ["LIVE", "SCHEDULED", "EXPIRED", "DRAFT", "INACTIVE", "UNAVAILABLE"] as const;
 export type HomePromoVisibility = (typeof HOME_PROMO_VISIBILITIES)[number];
+
+/** The product's own promotion as stored (running or not) — read-only in the admin. */
+export const homePromoPromotionSchema = z.object({
+  price: z.number(),
+  compareAtPrice: z.number(),
+  discountPercent: z.number().int(),
+  startsAtIso: z.string().nullable(),
+  endsAtIso: z.string().nullable(),
+});
+export type HomePromoPromotion = z.infer<typeof homePromoPromotionSchema>;
+
+/** Only shops customers can see are offered. */
+export const homePromoShopOptionSchema = homePromoShopCardSchema.extend({
+  id: z.string(),
+  /** The shop's launch zone — where a LOCAL block shows. */
+  zone: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+export type HomePromoShopOption = z.infer<typeof homePromoShopOptionSchema>;
+
+/**
+ * A product of a visible shop. The card fields are what the home tile shows
+ * today (promotion running or not); `promotion` is the stored one;
+ * `unavailableReason` null = the block can show it.
+ */
+export const homePromoProductOptionSchema = homePromoProductCardSchema.extend({
+  id: z.string(),
+  shopId: z.string(),
+  packagingLabel: z.string(),
+  promotion: homePromoPromotionSchema.nullable(),
+  unavailableReason: z.enum(HOME_PROMO_UNAVAILABLE_REASONS).nullable(),
+});
+export type HomePromoProductOption = z.infer<typeof homePromoProductOptionSchema>;
 
 export const adminHomePromoSchema = z.object({
   id: z.string(),
@@ -331,14 +434,20 @@ export const adminHomePromoSchema = z.object({
   endsAtIso: z.string().nullable(),
   visibility: z.enum(HOME_PROMO_VISIBILITIES),
   content: homePromoContentSchema,
-  /** What `content.target` points at today (null for a free link or a deleted target). */
+  kind: z.enum(HOME_PROMO_KINDS),
+  scope: z.enum(HOME_PROMO_SCOPES),
+  /** ZONES blocks only: the chosen zones (inactive ones never match a visitor). */
+  zones: z.array(z.object({ id: z.string(), name: z.string(), isActive: z.boolean() })),
+  /** What the shop or product block leads to today (null for a free link). */
   targetInfo: z
     .object({
-      shopName: z.string(),
-      productName: z.string().nullable(),
+      shop: homePromoShopOptionSchema,
+      /** Set for a PRODUCT block (its shop is `shop`). */
+      product: homePromoProductOptionSchema.nullable(),
       href: z.string(),
       /** False: the block is hidden from the home page until the target is visible again. */
       available: z.boolean(),
+      unavailableReason: z.enum(HOME_PROMO_UNAVAILABLE_REASONS).nullable(),
     })
     .nullable(),
   updatedAtIso: z.string(),
@@ -367,6 +476,8 @@ export type CreateHomePromoRequest = z.infer<typeof createHomePromoRequestSchema
 export const updateHomePromoRequestSchema = z
   .object({
     content: homePromoContentSchema.optional(),
+    /** Destination and diffusion, together. A new block starts as a free link shown to everyone. */
+    targeting: homePromoTargetingSchema.optional(),
     status: z.enum(HOME_PROMO_STATUSES).optional(),
     isActive: z.boolean().optional(),
     ...periodFields,
@@ -382,31 +493,44 @@ export type ReorderHomePromosRequest = z.infer<typeof reorderHomePromosRequestSc
 
 // --- Admin: picking a target ---
 
-export const homePromoTargetSearchQuerySchema = z.object({
+export const homePromoShopSearchQuerySchema = z.object({
   q: z.string().trim().max(80).default(""),
-  /** Products only: limit the search to one shop. */
-  shopId: z.string().min(1).max(64).optional(),
 });
-export type HomePromoTargetSearchQuery = z.infer<typeof homePromoTargetSearchQuerySchema>;
+export type HomePromoShopSearchQuery = z.infer<typeof homePromoShopSearchQuerySchema>;
 
-/** Only shops customers can see are offered. */
-export const homePromoShopOptionSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  city: z.string().nullable(),
-  imageUrl: z.string().nullable(),
+/** A product is picked among one shop's own. */
+export const homePromoProductSearchQuerySchema = homePromoShopSearchQuerySchema.extend({
+  shopId: entityId,
 });
-export type HomePromoShopOption = z.infer<typeof homePromoShopOptionSchema>;
+export type HomePromoProductSearchQuery = z.infer<typeof homePromoProductSearchQuerySchema>;
 
-/** Only active products of visible shops are offered. */
-export const homePromoProductOptionSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  packagingLabel: z.string(),
-  price: z.number(),
-  imageUrl: z.string().nullable(),
-  shopId: z.string(),
-  shopName: z.string(),
+// --- Measure: impressions and clicks ---
+
+export const HOME_PROMO_EVENT_TYPES = ["impression", "click"] as const;
+export type HomePromoEventType = (typeof HOME_PROMO_EVENT_TYPES)[number];
+
+/** One batch per request, so a page can report everything it saw at once. */
+export const HOME_PROMO_EVENTS_MAX = 20;
+
+/**
+ * `POST /home-promos/events` — what a visitor's page saw and clicked. `lat`/`lng`
+ * (rounded by the page, both or neither) only serve to find the visitor's zone:
+ * the API keeps the zone, never the position. Unknown promo ids are ignored.
+ */
+export const homePromoEventsRequestSchema = z
+  .object({
+    events: z.array(z.object({ promoId: entityId, type: z.enum(HOME_PROMO_EVENT_TYPES) })).min(1).max(HOME_PROMO_EVENTS_MAX),
+    lat: latitudeSchema.optional(),
+    lng: longitudeSchema.optional(),
+  })
+  .refine((body) => (body.lat === undefined) === (body.lng === undefined), { message: "lat et lng vont ensemble.", path: ["lat"] });
+export type HomePromoEventsRequest = z.infer<typeof homePromoEventsRequestSchema>;
+
+const homePromoCountsSchema = z.object({ impressions: z.number().int(), clicks: z.number().int() });
+export type HomePromoCounts = z.infer<typeof homePromoCountsSchema>;
+
+/** `GET /admin/home-promos/stats` — per block, over the last 7 and 30 Paris days (today included); a block with no event yet is absent. */
+export const adminHomePromoStatsResponseSchema = z.object({
+  stats: z.array(z.object({ promoId: z.string(), last7Days: homePromoCountsSchema, last30Days: homePromoCountsSchema })),
 });
-export type HomePromoProductOption = z.infer<typeof homePromoProductOptionSchema>;
+export type AdminHomePromoStatsResponse = z.infer<typeof adminHomePromoStatsResponseSchema>;

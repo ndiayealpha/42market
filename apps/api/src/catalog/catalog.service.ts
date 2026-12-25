@@ -5,7 +5,7 @@ import { Prisma } from "@42markets/db";
 import { AppError } from "../common/app-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { expandSearchTerms, FUZZY_MIN_LENGTH, FUZZY_MIN_SIMILARITY } from "./search-terms.js";
-import { DAY_MS, NEW_PRODUCT_DAYS, SHORT_DATED_DAYS, toProductDto } from "./product-rules.js";
+import { DAY_MS, displayablePromoSql, displayablePromoWhere, NEW_PRODUCT_DAYS, promoWindowWhere, SHORT_DATED_DAYS, toProductDto } from "./product-rules.js";
 import { LISTED_SHOP } from "../shops/shop-visibility.js";
 
 const PRODUCT_INCLUDE = {
@@ -44,7 +44,7 @@ export class CatalogService {
       ...(query.maxPrice !== undefined ? { lt: query.maxPrice } : {}),
     };
     const and: Prisma.ProductWhereInput[] = [];
-    if (query.filter === "promo") and.push(this.runningPromo(now));
+    if (query.filter === "promo") and.push(displayablePromoWhere(this.db.product.fields, now));
     if (query.filter === "promo" && query.promoKind === "flash") and.push({ promoEndsAt: { not: null, lte: new Date(now.getTime() + DAY_MS) } });
     if (query.filter === "promo" && query.promoKind === "anti-gaspi") and.push({ expiresAt: { not: null, lte: new Date(now.getTime() + SHORT_DATED_DAYS * DAY_MS) } });
     // Two columns of the same row: a Prisma field reference, so paging and the count stay in SQL.
@@ -113,7 +113,7 @@ export class CatalogService {
   }
 
   /**
-   * The running promotions of every listed shop, grouped by shop — the home
+   * The displayable promotions (running and in stock) of every listed shop, grouped by shop — the home
    * and /main/bons-plans used to call `listShopProducts(filter=promo)` once
    * per shop from the browser, which burnt the per-IP rate limit as the
    * network grew. A constant number of database round-trips whatever the
@@ -130,7 +130,7 @@ export class CatalogService {
                1 - p.price / p.compare_at_price AS ratio
         FROM products p
         JOIN shops s ON s.id = p.shop_id
-        WHERE ${this.runningPromoSql(now)}
+        WHERE ${this.listedPromoSql(now)}
       ), ranked AS (
         SELECT id, shop_slug, shop_name, shop_id,
                ROW_NUMBER() OVER (PARTITION BY shop_id ORDER BY sales DESC, name ASC, id ASC) AS rn,
@@ -158,19 +158,22 @@ export class CatalogService {
     return { shops };
   }
 
-  /** The home's promo tiles: how many promotions run now and the best real discount — two numbers, no product payload. */
+  /** The home's promo tiles: how many promotions are on sale now (running and in stock) and the best real discount — two numbers, no product payload. */
   async promotionFigures(shopSlugs: string[] | undefined): Promise<PromotionFiguresDto> {
     if (shopSlugs?.length === 0) return { promoCount: 0, maxDiscountPercent: 0 };
     const [row] = await this.db.$queryRaw<Array<{ promo_count: bigint; max_ratio: number | null }>>`
       SELECT COUNT(*) AS promo_count, MAX(1 - p.price / p.compare_at_price) AS max_ratio
       FROM products p
       JOIN shops s ON s.id = p.shop_id
-      WHERE ${this.runningPromoSql(new Date())}
+      WHERE ${this.listedPromoSql(new Date())}
         ${shopSlugs ? Prisma.sql`AND s.slug = ANY(${shopSlugs})` : Prisma.empty}`;
     return { promoCount: Number(row?.promo_count ?? 0), maxDiscountPercent: toPercent(row?.max_ratio ?? 0) };
   }
 
-  /** Cross-shop listing: text search, running promotions, recent arrivals or best sellers, optionally within some shops. */
+  /**
+   * Cross-shop listing: text search, running promotions, recent arrivals or best sellers, optionally within some shops.
+   * `perShop` (promotions only): best discounts first, at most that many per shop.
+   */
   async search(query: ProductSearchQuery): Promise<ProductDto[]> {
     const now = new Date();
     const matches = query.q ? await this.matchingProducts(query.q) : null;
@@ -178,12 +181,13 @@ export class CatalogService {
       ...VISIBLE,
       ...(query.ids ? { id: { in: query.ids } } : {}),
       ...(matches ? { id: { in: query.ids ? query.ids.filter((id) => matches.has(id)) : [...matches.keys()] } } : {}),
-      ...(query.filter === "promo" ? this.runningPromo(now) : {}),
+      ...(query.filter === "promo" ? displayablePromoWhere(this.db.product.fields, now) : {}),
       ...(query.filter === "new" ? { createdAt: { gte: new Date(now.getTime() - NEW_PRODUCT_DAYS * 24 * 60 * 60 * 1000) } } : {}),
       ...(query.filter === "best" ? { orderItems: { some: { order: { status: { in: [...SOLD_ORDER_STATUSES] } } } } } : {}),
       // Still within the listed shops (VISIBLE): the slugs only narrow, they never reveal a hidden shop.
       ...(query.shops ? { shop: { ...LISTED_SHOP, slug: { in: query.shops } } } : {}),
     };
+    if (query.perShop !== undefined) return this.bestPromosPerShop(where, query.perShop, query.limit, now);
     const rows = await this.db.product.findMany({
       where,
       include: PRODUCT_INCLUDE,
@@ -193,6 +197,29 @@ export class CatalogService {
     // Best text match first (name, then description, then close spelling); popularity breaks ties.
     const ranked = matches ? [...rows].sort((a, b) => (matches.get(b.id) ?? 0) - (matches.get(a.id) ?? 0)) : rows;
     return ranked.map((row) => toProductDto(row, now));
+  }
+
+  /**
+   * The candidates of `where` (already the displayable-promotion rule), ranked by discount then sales, cut per shop
+   * and to `limit`; only the kept products are then loaded in full. The candidates are small rows: one per
+   * displayable promotion of the asked shops.
+   */
+  private async bestPromosPerShop(where: Prisma.ProductWhereInput, perShop: number, limit: number, now: Date): Promise<ProductDto[]> {
+    const candidates = await this.db.product.findMany({
+      where,
+      select: { id: true, shopId: true, name: true, price: true, compareAtPrice: true, _count: { select: { orderItems: true } } },
+    });
+    const kept = pickBestPromos(
+      candidates.map(({ _count, ...row }) => ({ ...row, sales: _count.orderItems })),
+      perShop,
+      limit
+    );
+    const rows = await this.db.product.findMany({ where: { id: { in: kept.map((row) => row.id) } }, include: PRODUCT_INCLUDE });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return kept.flatMap((row) => {
+      const product = byId.get(row.id);
+      return product ? [toProductDto(product, now)] : [];
+    });
   }
 
   /**
@@ -220,50 +247,23 @@ export class CatalogService {
   }
 
   /**
-   * A promotion running now, as the DTO itself defines it (crossed-out price
-   * above the price, inside its dates) — in SQL, so a page is never short
-   * and the total matches what is listed.
-   */
-  /**
    * `effectivePrice` (product-rules.ts) in a where clause: the stored `price`
    * unless a promotion's window has not started or is over, in which case the
    * regular `compareAtPrice` applies — so the filter matches the price shown.
    */
   private effectivePriceIn(range: Prisma.FloatFilter, now: Date): Prisma.ProductWhereInput {
     const priceField = this.db.product.fields.price;
-    const outOfWindow: Prisma.ProductWhereInput = { OR: [{ promoStartsAt: { gt: now } }, { promoEndsAt: { lt: now } }] };
     return {
       OR: [
-        {
-          price: range,
-          OR: [
-            { compareAtPrice: null },
-            { compareAtPrice: { lte: priceField } },
-            { AND: [{ OR: [{ promoStartsAt: null }, { promoStartsAt: { lte: now } }] }, { OR: [{ promoEndsAt: null }, { promoEndsAt: { gte: now } }] }] },
-          ],
-        },
-        { AND: [{ compareAtPrice: { ...range, gt: priceField } }, outOfWindow] },
+        { price: range, OR: [{ compareAtPrice: null }, { compareAtPrice: { lte: priceField } }, promoWindowWhere(now)] },
+        { AND: [{ compareAtPrice: { ...range, gt: priceField } }, { NOT: promoWindowWhere(now) }] },
       ],
     };
   }
 
-  private runningPromo(now: Date): Prisma.ProductWhereInput {
-    return {
-      compareAtPrice: { not: null, gt: this.db.product.fields.price },
-      AND: [{ OR: [{ promoStartsAt: null }, { promoStartsAt: { lte: now } }] }, { OR: [{ promoEndsAt: null }, { promoEndsAt: { gte: now } }] }],
-    };
-  }
-
-  /**
-   * `runningPromo` + `VISIBLE` in raw SQL (`p` = products, `s` = shops): an
-   * active product of a listed shop whose crossed-out price is higher and
-   * inside its optional window — keep both in step.
-   */
-  private runningPromoSql(now: Date): Prisma.Sql {
-    return Prisma.sql`p.is_active AND s.status = 'ACTIVE' AND s.opened_at IS NOT NULL
-      AND p.compare_at_price IS NOT NULL AND p.compare_at_price > p.price
-      AND (p.promo_starts_at IS NULL OR p.promo_starts_at <= ${now})
-      AND (p.promo_ends_at IS NULL OR p.promo_ends_at >= ${now})`;
+  /** A displayable promotion (product-rules.ts) on an active product of a listed shop, in raw SQL (`p` = products, `s` = shops) — `VISIBLE` + the rule. */
+  private listedPromoSql(now: Date): Prisma.Sql {
+    return Prisma.sql`p.is_active AND s.status = 'ACTIVE' AND s.opened_at IS NOT NULL AND ${displayablePromoSql(now)}`;
   }
 
   private async assertActiveShop(slug: string) {
@@ -271,6 +271,34 @@ export class CatalogService {
     if (!shop) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
     return shop;
   }
+}
+
+export interface PromoCandidate {
+  id: string;
+  shopId: string;
+  name: string;
+  price: number;
+  compareAtPrice: number | null;
+  sales: number;
+}
+
+const discountRatio = ({ price, compareAtPrice }: PromoCandidate) => (compareAtPrice ? 1 - price / compareAtPrice : 0);
+
+/** Biggest discount first, then most ordered, then name — the ranking of the home's "promos près de chez vous". */
+const byDiscount = (a: PromoCandidate, b: PromoCandidate) =>
+  discountRatio(b) - discountRatio(a) || b.sales - a.sales || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
+/** The best `perShop` promotions of each shop, best first, at most `limit` overall. */
+export function pickBestPromos(candidates: PromoCandidate[], perShop: number, limit: number): PromoCandidate[] {
+  const taken = new Map<string, number>();
+  return [...candidates]
+    .sort(byDiscount)
+    .filter((candidate) => {
+      const count = taken.get(candidate.shopId) ?? 0;
+      taken.set(candidate.shopId, count + 1);
+      return count < perShop;
+    })
+    .slice(0, limit);
 }
 
 /** "1 - price / compareAtPrice" → the rounded percent the cards show (same rounding as the web's discount badge). */

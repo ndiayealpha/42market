@@ -41,7 +41,7 @@ import { Prisma } from "@42markets/db";
 
 import { MailerService } from "../auth/mailer.service.js";
 import { GoogleOAuthClient } from "../auth/oauth/google-oauth.client.js";
-import { SHORT_DATED_DAYS } from "../catalog/product-rules.js";
+import { effectivePrice, isPromoRunning, runningPromoWhere, SHORT_DATED_DAYS } from "../catalog/product-rules.js";
 import { AppError } from "../common/app-error.js";
 import { PaymentGateway } from "../payments/payment-gateway.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -105,6 +105,7 @@ type OrderRowSource = Prisma.OrderGetPayload<{ include: typeof ORDER_ROW_INCLUDE
 const SHOP_ROW_INCLUDE = {
   application: { select: { id: true, status: true, siret: true, managerName: true, email: true } },
   members: { where: { role: "OWNER" as const }, take: 1, select: { user: { select: { firstName: true, lastName: true, email: true } } } },
+  zone: { select: { id: true, slug: true, name: true } },
 } as const;
 type ShopRowSource = Prisma.ShopGetPayload<{ include: typeof SHOP_ROW_INCLUDE }>;
 
@@ -360,6 +361,7 @@ export class AdminPlatformService {
         revenue30d: round2(stats.get(row.id)?.revenue ?? 0),
         orders30d: stats.get(row.id)?.orders ?? 0,
         services: toShopServices(row.services),
+        zone: row.zone,
         createdAtIso: row.createdAt.toISOString(),
       };
     });
@@ -424,6 +426,15 @@ export class AdminPlatformService {
     if (!exists) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
     const updated = await this.db.shop.update({ where: { id: shopId }, data: { services: toShopServices(input.services) }, include: SHOP_ROW_INCLUDE });
     this.logger.log(`Admin ${adminId} set shop ${shopId} services to [${updated.services.join(", ")}]`);
+    return (await this.toShopRows([updated], new Date()))[0]!;
+  }
+
+  /** The team attaches a shop to a zone (or detaches it with null) — also what a shop's geolocation does on its own when it has none. */
+  async setShopZone(adminId: string, shopId: string, zoneId: string | null): Promise<AdminShopRow> {
+    if (!(await this.db.shop.findUnique({ where: { id: shopId }, select: { id: true } }))) throw AppError.notFound("SHOP_NOT_FOUND", "Épicerie introuvable.");
+    if (zoneId && !(await this.db.zone.findUnique({ where: { id: zoneId }, select: { id: true } }))) throw AppError.notFound("ZONE_NOT_FOUND", "Zone introuvable.");
+    const updated = await this.db.shop.update({ where: { id: shopId }, data: { zoneId }, include: SHOP_ROW_INCLUDE });
+    this.logger.log(`Admin ${adminId} set shop ${shopId} zone to ${updated.zone?.slug ?? "none"}`);
     return (await this.toShopRows([updated], new Date()))[0]!;
   }
 
@@ -647,8 +658,6 @@ export class AdminPlatformService {
     ]);
     const shortDatedLimit = now.getTime() + SHORT_DATED_DAYS * DAY_MS;
     const listings: AdminListing[] = rows.map((row) => {
-      const promoRunning =
-        row.compareAtPrice !== null && row.compareAtPrice > row.price && (!row.promoStartsAt || row.promoStartsAt <= now) && (!row.promoEndsAt || row.promoEndsAt >= now);
       return {
         id: row.id,
         slug: row.slug,
@@ -658,8 +667,8 @@ export class AdminPlatformService {
         shop: { id: row.shop.id, slug: row.shop.slug, name: row.shop.name, city: row.shop.city, isListed: row.shop.status === "ACTIVE" && row.shop.openedAt !== null },
         category: row.category.label,
         // What customers pay now: the regular price again once a promotion is over (see product-rules.effectivePrice).
-        price: !promoRunning && row.compareAtPrice !== null && row.compareAtPrice > row.price ? row.compareAtPrice : row.price,
-        compareAtPrice: promoRunning ? row.compareAtPrice : null,
+        price: effectivePrice(row, now),
+        compareAtPrice: isPromoRunning(row, now) ? row.compareAtPrice : null,
         stockQuantity: row.stockQuantity,
         stockUnit: row.stockUnit,
         isActive: row.isActive,
@@ -676,11 +685,7 @@ export class AdminPlatformService {
     return {
       all: {},
       "anti-gaspi": { isActive: true, stockQuantity: { gt: 0 }, expiresAt: { not: null, lte: new Date(now.getTime() + SHORT_DATED_DAYS * DAY_MS) } },
-      promo: {
-        isActive: true,
-        compareAtPrice: { not: null, gt: this.db.product.fields.price },
-        AND: [{ OR: [{ promoStartsAt: null }, { promoStartsAt: { lte: now } }] }, { OR: [{ promoEndsAt: null }, { promoEndsAt: { gte: now } }] }],
-      },
+      promo: { isActive: true, ...runningPromoWhere(this.db.product.fields, now) },
       "out-of-stock": { isActive: true, stockQuantity: { lte: 0 } },
       inactive: { isActive: false },
     };

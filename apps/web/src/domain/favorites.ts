@@ -203,6 +203,10 @@ export interface FavoriteProductFilters {
   inStockOnly: boolean;
   storeSlugs: string[];
   query: string;
+  /** The left rail's "Origine des boutiques": keep the products of a shop carrying any of these origins (empty/absent = no filter). */
+  origins?: string[];
+  /** The origins of a shop, by slug (the shops' own product origins); a shop without any is out as soon as an origin is checked. */
+  originsOfStore?: (storeSlug: string) => string[] | undefined;
 }
 
 /** Pure, tested — every Favoris toolbar control (terroir chip, "En stock uniquement", boutiques, search) narrows the same list, never client-only state hidden from the URL. */
@@ -212,9 +216,23 @@ export function filterFavoriteProducts(products: FavoriteProduct[], filters: Fav
     if (filters.terroirRegion !== "all" && product.terroirRegion !== filters.terroirRegion) return false;
     if (filters.inStockOnly && product.stockStatus !== "in-stock") return false;
     if (filters.storeSlugs.length > 0 && !filters.storeSlugs.includes(product.storeSlug)) return false;
+    if (filters.origins?.length && !filters.origins.some((origin) => filters.originsOfStore?.(product.storeSlug)?.includes(origin))) return false;
     if (normalizedQuery && !product.name.toLowerCase().includes(normalizedQuery)) return false;
     return true;
   });
+}
+
+/**
+ * The rail's "Épiceries" checkboxes: with no `boutiques=` filter every shop is
+ * checked; unchecking one keeps the others, checking it back (all checked
+ * again) clears the filter. Unchecking the last shop shown does nothing — a
+ * filter that hides everything is never offered.
+ */
+export function toggleFavoriteStore(allSlugs: string[], selectedSlugs: string[], slug: string): string[] {
+  const checked = selectedSlugs.length > 0 ? selectedSlugs : allSlugs;
+  const next = checked.includes(slug) ? checked.filter((value) => value !== slug) : [...checked, slug];
+  if (next.length === 0) return selectedSlugs;
+  return next.length >= allSlugs.length && allSlugs.every((value) => next.includes(value)) ? [] : next;
 }
 
 export interface FavoritesCounts {

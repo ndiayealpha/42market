@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
+import { ProductPrice } from "@/src/components/atoms/ProductPrice/ProductPrice";
 import type { DealProduct } from "@/src/domain/store-deals";
 import { MaskIcon } from "@/src/features/home/MaskIcon";
 import { useAddProductToCart } from "@/src/hooks/useAddProductToCart";
 import { useFavorites } from "@/src/hooks/useFavorites";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
-import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
 import { formatDealBadge } from "./deal-types";
@@ -92,15 +92,8 @@ export function DealCard({ product, eager }: DealCardProps) {
         </div>
 
         <div className="flex flex-1 flex-col p-[9px] pt-2.5">
-          <p className="flex items-baseline gap-1.5">
-            <span className="text-sm leading-5 font-bold text-mk-brown">{formatPrice(product.price)}</span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <s className="text-[10px] leading-[14px] text-mk-muted">
-                <span className="sr-only">au lieu de </span>
-                {formatPrice(product.compareAtPrice)}
-              </s>
-            )}
-          </p>
+          {/* The photo's vignette carries the discount: the price shows the crossed-out price only. */}
+          <ProductPrice price={product.price} compareAtPrice={product.compareAtPrice} size="sm" badge={false} />
           <h3 className="mt-0.5 line-clamp-1 text-[11px] leading-4 font-semibold text-mk-ink">
             <Link
               href={routes.main.epicerieProduit(product.storeSlug, product.slug)}

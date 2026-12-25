@@ -1,13 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
 
 import { PROMO_THEMES, type PromoThemeTokens } from "@/src/components/organisms/PromoCard/PromoCard.themes";
 import type { HomePromoTileItem } from "@/src/domain/home-promos";
 
 import { DesignedPromoTile } from "./DesignedPromoTile";
+import { PromoTileLink, PromoTileTarget } from "./PromoTileParts";
 
 /** Figma "Carrousel Promos" card: 332×166, flat background, text left, optional 80×96 photo right. */
 export const HOME_PROMO_TILE_SIZE = { width: 332, height: 166 } as const;
@@ -47,30 +47,24 @@ function tileColors(item: HomePromoTileItem) {
   };
 }
 
-export function HomePromoTile({ item, preview = false }: { item: HomePromoTileItem; preview?: boolean }) {
+export function HomePromoTile({ item, preview = false, clone = false }: { item: HomePromoTileItem; preview?: boolean; clone?: boolean }) {
   const colors = tileColors(item);
   // A broken photo falls back to the text-only layout rather than an empty frame.
   const [imageFailed, setImageFailed] = useState(false);
-  if (item.design) return <DesignedPromoTile item={item} design={item.design} size={HOME_PROMO_TILE_SIZE} preview={preview} />;
+  if (item.design) return <DesignedPromoTile item={item} design={item.design} size={HOME_PROMO_TILE_SIZE} preview={preview} clone={clone} />;
   const media = imageFailed ? undefined : item.media;
-  const href = preview ? undefined : item.href;
-  const cta = (
-    <span className="px-2 py-1 text-[10px] leading-[15px] font-semibold whitespace-nowrap" style={{ background: colors.ctaBg, color: colors.ctaFg }}>
-      {item.ctaLabel} →
-    </span>
-  );
+  // The whole tile is one link (see PromoTileLink): the visible button is only its label.
+  const linked = !preview && Boolean(item.href);
   const actions =
-    item.href || item.tag ? (
+    item.showCta || item.tag ? (
       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pt-2">
-        {item.href &&
-          (href ? (
-            // The whole tile is the link's hit area (::after), the visible button stays the label.
-            <Link href={href} className="shrink-0 after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown">
-              {cta}
-            </Link>
-          ) : (
-            <span className="shrink-0">{cta}</span>
-          ))}
+        {item.showCta && (
+          <span className="shrink-0" aria-hidden={linked || undefined}>
+            <span className="block px-2 py-1 text-[10px] leading-[15px] font-semibold whitespace-nowrap" style={{ background: colors.ctaBg, color: colors.ctaFg }}>
+              {item.ctaLabel} →
+            </span>
+          </span>
+        )}
         {item.tag && (
           <span
             className="max-w-full truncate border border-mk-line/60 bg-white px-[7px] py-[5px] text-[10px] leading-[15px] font-medium"
@@ -90,12 +84,15 @@ export function HomePromoTile({ item, preview = false }: { item: HomePromoTileIt
           {item.eyebrow}
         </p>
       )}
-      <h3 className="line-clamp-2 w-full font-heading text-base leading-5 font-bold" style={{ color: colors.title }}>
+      <h3 className={`${item.target ? "line-clamp-1" : "line-clamp-2"} w-full font-heading text-base leading-5 font-bold`} style={{ color: colors.title }}>
         {item.title}
         {item.highlight && <span style={{ color: colors.highlight }}> {item.highlight}</span>}
       </h3>
+      {item.target && (
+        <PromoTileTarget target={item.target} title={item.title} colors={{ title: colors.title, text: colors.text, price: colors.highlight, badgeBg: "var(--color-mk-red)", badgeFg: "#fff" }} />
+      )}
       {item.description && (
-        <p className="line-clamp-2 w-full text-[11px] leading-[16.5px]" style={{ color: colors.text }}>
+        <p className={`${item.target ? "line-clamp-1" : "line-clamp-2"} w-full text-[11px] leading-[16.5px]`} style={{ color: colors.text }}>
           {item.description}
         </p>
       )}
@@ -123,6 +120,7 @@ export function HomePromoTile({ item, preview = false }: { item: HomePromoTileIt
           {actions}
         </div>
       )}
+      <PromoTileLink item={item} preview={preview} clone={clone} />
     </article>
   );
 }

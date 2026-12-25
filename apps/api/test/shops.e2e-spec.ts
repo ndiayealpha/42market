@@ -104,6 +104,8 @@ describe("ShopsController (e2e)", () => {
       },
     });
     await prisma.client.$executeRaw`UPDATE shops SET location = ST_SetSRID(ST_MakePoint(4.3872, 45.4397), 4326) WHERE id = ${active.id}`;
+    // Saint-Étienne's zone comes from the zones migration; `distanceMeters` is measured from its centre.
+    await prisma.client.$executeRaw`UPDATE shops SET zone_id = (SELECT id FROM zones WHERE slug = 'saint-etienne') WHERE id = ${active.id}`;
     await prisma.client.shop.create({ data: { id: createId(), slug: PENDING_SLUG, name: "E2E Pending", city: "Saint-Étienne" } });
   });
 
@@ -111,6 +113,16 @@ describe("ShopsController (e2e)", () => {
     await cleanup();
     await deleteTestUsers(prisma, [applicantEmail]);
     await app.close();
+  });
+
+  it("has no zone distance (null) for a shop that is not placed in a zone", async () => {
+    await prisma.client.shop.update({ where: { slug: ACTIVE_SLUG }, data: { zoneId: null } });
+    try {
+      const response = await request(app.getHttpServer()).get(`/api/v1/shops/${ACTIVE_SLUG}`).expect(200);
+      expect(response.body.data.shop).toMatchObject({ zone: null, distanceMeters: null });
+    } finally {
+      await prisma.client.$executeRaw`UPDATE shops SET zone_id = (SELECT id FROM zones WHERE slug = 'saint-etienne') WHERE slug = ${ACTIVE_SLUG}`;
+    }
   });
 
   it("lists active shops with coordinates and distance, never pending ones", async () => {
@@ -122,6 +134,7 @@ describe("ShopsController (e2e)", () => {
     const shop = response.body.data.shops.find((entry: { slug: string }) => entry.slug === ACTIVE_SLUG);
     expect(shop.coordinates).toEqual({ latitude: 45.4397, longitude: 4.3872 });
     expect(shop.distanceMeters).toBe(0);
+    expect(shop.zone).toEqual({ slug: "saint-etienne", name: "Saint-Étienne" });
     // The seeded free-text promo and rating are not published: no review system, no merchant screen behind them.
     expect(shop.promo).toBeNull();
     expect(shop).toMatchObject({ rating: 0, reviewCount: 0 });

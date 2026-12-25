@@ -68,3 +68,6 @@ storybook-static
 
 # Caddy sites kept on the server only (password hash, pre-prod domain)
 /docker/caddy/sites/*.caddy
+
+# Local-only demo data scripts (never committed)
+packages/db/prisma/tmp-demo*.ts

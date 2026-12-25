@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isoTimestampSchema } from "./common.js";
+import { zoneRefSchema } from "./zones.js";
 
 export const weekdaySchema = z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
 export type WeekdayDto = z.infer<typeof weekdaySchema>;
@@ -40,8 +41,10 @@ export const shopSummarySchema = z.object({
   city: z.string(),
   neighborhood: z.string().nullable(),
   coordinates: z.object({ latitude: z.number(), longitude: z.number() }),
-  /** Straight-line distance from Saint-Étienne's city center — for sorting/filtering only; never shown as "de chez vous" (the web computes that from the visitor's own position). */
-  distanceMeters: z.number().int(),
+  /** The shop's zone (null until the team or its geolocation places it). */
+  zone: zoneRefSchema.nullable(),
+  /** Straight-line distance from the center of the shop's zone (null without a zone) — a fallback for sorting/filtering only; never shown as "de chez vous" (the web computes that from the visitor's own position). */
+  distanceMeters: z.number().int().nullable(),
   openingHours: openingHoursSchema,
   promo: z.object({ label: z.string(), icon: z.string().nullable(), tone: badgeToneSchema }).nullable(),
   /** False while the shop paused new orders: still listed, with a notice, and checkout refuses. */

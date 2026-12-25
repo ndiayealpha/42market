@@ -7,16 +7,18 @@ import { useState, type ReactNode } from "react";
 import { UserDistance } from "@/src/components/atoms/UserDistance/UserDistance";
 import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import type { CatalogScope } from "@/src/domain/catalog";
-import type { StoreCatalogView } from "@/src/domain/store-catalog-filters";
+import type { StoreCatalogFilters, StoreCatalogView, StorePromoKind } from "@/src/domain/store-catalog-filters";
 import { getCompactOpeningLabel, hasOpeningHours, type StoreDetail } from "@/src/domain/store-detail";
 import type { Category } from "@/src/domain/store-merchandising";
 import { MaskIcon } from "@/src/features/home/MaskIcon";
 import { usePickupTime } from "@/src/hooks/usePickupTime";
+import { useStoreAisleCounts, useStoreProductCount } from "@/src/hooks/useStoreProducts";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { formatNumber, formatRating } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
 import { STORE_ICONS, aisleIconSrc } from "./aisle-icons";
+import { Checkbox } from "./StoreFilterRail";
 
 export interface StoreSidebarProps {
   store: StoreDetail;
@@ -29,6 +31,11 @@ export interface StoreSidebarProps {
   view: StoreCatalogView;
   dealsCount?: number;
   newCount?: number;
+  /** Bons-plans and nouveautés rails: the page's filters, whose promo kind and origins the rail shows (the page keeps the state). */
+  filters: StoreCatalogFilters;
+  onFiltersChange: (filters: StoreCatalogFilters) => void;
+  /** The origins the "Origine des produits" group offers (nouveautés and bons-plans rails). */
+  origins: string[];
   onOpenInfo: () => void;
 }
 
@@ -36,15 +43,18 @@ export interface StoreSidebarProps {
 export const REVIEWS_ANCHOR = "avis-clients-ordinateur";
 
 const FOCUS = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mk-brown";
+const SHORTCUTS_NAV = "flex flex-col gap-0.5 border-b border-mk-line/50 px-2 pt-2 pb-[9px]";
+const ROW = "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-xs leading-4";
 
 export function Glyph({ src }: { src: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- static Figma glyph
   return <img src={src} alt="" width={16} height={16} className="size-4 shrink-0" />;
 }
 
-export function Count({ value, className }: { value?: number; className: string }) {
+/** A count pill: rounded on the aisle tree's shortcuts, square on the bons-plans and nouveautés rails (as in Figma). `className` carries its colors. */
+export function Count({ value, className, square = false }: { value?: number; className: string; square?: boolean }) {
   if (!value) return null;
-  return <span className={`rounded px-1.5 py-0.5 text-[10px] leading-4 font-bold text-white ${className}`}>{formatNumber(value)}</span>;
+  return <span className={`${square ? "" : "rounded "}px-1.5 py-0.5 text-[10px] leading-4 font-bold ${className}`}>{formatNumber(value)}</span>;
 }
 
 function Shortcut({ href, icon, active, children, count }: { href: string; icon: string; active: boolean; children: ReactNode; count?: ReactNode }) {
@@ -52,7 +62,7 @@ function Shortcut({ href, icon, active, children, count }: { href: string; icon:
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex w-full items-center justify-between gap-2 px-2 py-1.5 text-xs leading-4 ${active ? "bg-mk-butter font-semibold text-mk-brown" : "text-mk-ink hover:bg-mk-page"} ${FOCUS}`}
+      className={`${ROW} ${active ? "bg-mk-butter font-semibold text-mk-brown" : "text-mk-ink hover:bg-mk-page"} ${FOCUS}`}
     >
       <span className="flex min-w-0 items-center gap-2">
         <Glyph src={`${STORE_ICONS}/${icon}.svg`} />
@@ -70,78 +80,284 @@ export function AisleGlyph({ aisle }: { aisle: Category }) {
   return <Glyph src={`${STORE_ICONS}/grid.svg`} />;
 }
 
-/** Figma "Aside — LEFT SIDEBAR": the store's identity card (Infos + favorite), the shortcuts, then the aisle tree. */
-export function StoreSidebar({ store, now, isFavorite, aisles, isAislesLoading, scope, subcategory, view, dealsCount, newCount, onOpenInfo }: StoreSidebarProps) {
-  const activeAisleId = scope.type === "rayon" ? scope.slug : undefined;
-  const isWholeCatalog = scope.type === "all" && view === "tout";
+const RAIL_TITLE = "px-2 py-1 text-[10px] leading-4 font-bold tracking-[0.5px] text-mk-muted uppercase";
+const BLOCK_TITLE = "text-[10px] leading-4 font-bold tracking-[0.5px] text-mk-muted uppercase";
+
+/** The sidebar's navigation shortcuts (Tout le rayon, Bons plans, Nouveautés, Meilleures ventes) — each rail keeps the ones its own family doesn't already cover. */
+function ShortcutLinks({ store, view, scope, dealsCount, newCount, only }: { store: StoreDetail; view: StoreCatalogView; scope: CatalogScope; dealsCount?: number; newCount?: number; only?: Array<"tout" | "bons-plans" | "nouveautes" | "meilleures-ventes"> }) {
   const rayons = routes.main.epicerieRayons(store.id);
+  const shows = (name: NonNullable<typeof only>[number]) => !only || only.includes(name);
+  return (
+    <>
+      {shows("tout") && (
+        <Shortcut href={routes.main.epicerieDetail(store.id)} icon="grid" active={scope.type === "all" && view === "tout"}>
+          Tout le rayon
+        </Shortcut>
+      )}
+      {shows("bons-plans") && (
+        <Shortcut href={routes.main.epicerieBonsPlans(store.id)} icon="percent" active={view === "bons-plans" && scope.type === "all"} count={<Count value={dealsCount} className="bg-mk-red text-white" />}>
+          Bons plans
+        </Shortcut>
+      )}
+      {shows("nouveautes") && (
+        <Shortcut href={`${rayons}?vue=nouveautes`} icon="sparkles" active={view === "nouveautes" && scope.type === "all"} count={<Count value={newCount} className="bg-mk-sky-strong text-white" />}>
+          Nouveautés
+        </Shortcut>
+      )}
+      {shows("meilleures-ventes") && (
+        <Shortcut href={`${rayons}?vue=meilleures-ventes`} icon="star" active={view === "meilleures-ventes"}>
+          Meilleures ventes épicier
+        </Shortcut>
+      )}
+    </>
+  );
+}
+
+/** A row highlighted by its family's color when it is the page ("Toutes les promos", "Les nouveautés"), with the family's glyph and count. */
+function FamilyRow({ href, active, activeClassName, icon, iconClassName, count, onClick, children }: { href: string; active: boolean; activeClassName: string; icon: string; iconClassName: string; count?: ReactNode; onClick?: () => void; children: ReactNode }) {
+  return (
+    <Link href={href} onClick={onClick} aria-current={active ? "page" : undefined} className={`${ROW} ${active ? `${activeClassName} font-semibold` : "text-mk-ink hover:bg-mk-page"} ${FOCUS}`}>
+      <span className="flex min-w-0 items-center gap-2">
+        <MaskIcon src={`${STORE_ICONS}/${icon}.svg`} size={16} className={iconClassName} />
+        <span className="truncate">{children}</span>
+      </span>
+      {count}
+    </Link>
+  );
+}
+
+/** Bons-plans rail, "Type de promo": the promo kind the data can tell apart (Figma's "Lots & 1+1 offert" and "Paniers découverte" aren't modelled, so they're left out). */
+const PROMO_KIND_ROWS: ReadonlyArray<{ kind: Exclude<StorePromoKind, "all">; label: string; icon: string; iconClassName: string; countClassName: string }> = [
+  { kind: "flash", label: "Ventes Flash", icon: "bolt", iconClassName: "text-mk-red", countClassName: "text-mk-muted" },
+  { kind: "anti-gaspi", label: "Anti-gaspi", icon: "leaf", iconClassName: "text-mk-forest", countClassName: "text-mk-forest" },
+];
+
+function PromoKindRow({ label, icon, iconClassName, countClassName, count, selected, onSelect }: { label: string; icon: string; iconClassName: string; countClassName: string; count?: number; selected: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`flex w-full items-center justify-between gap-2 py-1.5 pr-4 pl-4 text-left text-xs leading-4 ${selected ? "bg-mk-red-soft font-semibold text-mk-brown" : "text-mk-ink hover:bg-mk-page"} ${FOCUS}`}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <MaskIcon src={`${STORE_ICONS}/${icon}.svg`} size={16} className={iconClassName} />
+        <span className="truncate">{label}</span>
+      </span>
+      {count !== undefined && <span className={`text-[10px] leading-4 ${countClassName}`}>{formatNumber(count)}</span>}
+    </button>
+  );
+}
+
+/** Figma "LEFT PERSISTENT RAIL — Filtres Promotions": the promo family (all, flash, anti-gaspi), then the other shortcuts. */
+function DealsShortcuts({ store, scope, view, filters, onFiltersChange, dealsCount, newCount }: Pick<StoreSidebarProps, "store" | "scope" | "view" | "filters" | "onFiltersChange" | "dealsCount" | "newCount">) {
+  const rayons = routes.main.epicerieRayons(store.id);
+  const flashCount = useStoreProductCount(store.id, "promo", { promoKind: "flash" });
+  const antiGaspiCount = useStoreProductCount(store.id, "promo", { promoKind: "anti-gaspi" });
+  const counts = { flash: flashCount, "anti-gaspi": antiGaspiCount };
+  const setKind = (promoKind: StorePromoKind) => onFiltersChange({ ...filters, promoKind });
+
+  return (
+    <nav aria-label="Raccourcis de l'épicerie" className={SHORTCUTS_NAV}>
+      <FamilyRow
+        href={routes.main.epicerieBonsPlans(store.id)}
+        active={scope.type === "all" && filters.promoKind === "all"}
+        activeClassName="bg-mk-red-soft text-mk-brown"
+        icon="flame"
+        iconClassName="text-mk-red"
+        count={<Count value={dealsCount} className="bg-mk-red text-white" square />}
+        onClick={() => setKind("all")}
+      >
+        Toutes les promos
+      </FamilyRow>
+      {PROMO_KIND_ROWS.map((row) => (
+        <PromoKindRow key={row.kind} {...row} count={counts[row.kind]} selected={filters.promoKind === row.kind} onSelect={() => setKind(row.kind)} />
+      ))}
+      <FamilyRow href={`${rayons}?vue=nouveautes`} active={false} activeClassName="" icon="megaphone" iconClassName="text-[#2cb0ec]" count={<Count value={newCount} className="bg-mk-sky-strong text-white" square />}>
+        <span className="font-semibold text-mk-sky-ink">Nouveautés</span>
+      </FamilyRow>
+      <ShortcutLinks store={store} view={view} scope={scope} only={["meilleures-ventes", "tout"]} />
+    </nav>
+  );
+}
+
+/** Figma "LEFT PERSISTENT RAIL — Filtres Nouveautés": the nouveautés row on top. Its "Arrivages du jour / semaine" and "Éditions terroir" rows aren't here: products carry no arrival date nor edition. */
+function NewArrivalsShortcuts({ store, scope, view, dealsCount, newCount }: Pick<StoreSidebarProps, "store" | "scope" | "view" | "dealsCount" | "newCount">) {
+  return (
+    <nav aria-label="Raccourcis de l'épicerie" className={SHORTCUTS_NAV}>
+      <FamilyRow
+        href={`${routes.main.epicerieRayons(store.id)}?vue=nouveautes`}
+        active={scope.type === "all"}
+        activeClassName="bg-mk-sky-line text-mk-sky-ink"
+        icon="megaphone"
+        iconClassName={scope.type === "all" ? "text-mk-sky-ink" : "text-[#2cb0ec]"}
+        count={<Count value={newCount} className={`${scope.type === "all" ? "bg-white text-mk-sky-ink" : "bg-mk-sky-strong text-white"}`} square />}
+      >
+        Les nouveautés
+      </FamilyRow>
+      <ShortcutLinks store={store} view={view} scope={scope} dealsCount={dealsCount} only={["tout", "bons-plans", "meilleures-ventes"]} />
+    </nav>
+  );
+}
+
+/** "Rayons en promotion" / "Rayons en arrivage": the aisles that hold some of the rail's products, with how many, each narrowing the list to that aisle. */
+function RailAisles({ title, titleId, aisles, isAislesLoading, counts, hrefFor, activeAisleId, countClassName, labelOf }: { title: string; titleId: string; aisles: Category[]; isAislesLoading: boolean; counts?: Record<string, number>; hrefFor: (aisle: Category) => string; activeAisleId?: string; countClassName: string; labelOf: (aisle: Category) => string }) {
+  const isLoading = isAislesLoading || counts === undefined;
+  const tally = counts ?? {};
+  const rows = isLoading ? [] : aisles.filter((aisle) => aisle.variant !== "deals" && (tally[aisle.id] ?? 0) > 0);
+  if (!isLoading && rows.length === 0) return null;
+  return (
+    <nav aria-labelledby={titleId} className="flex flex-col gap-1 border-b border-mk-line/50 pt-2 pb-2.5">
+      <p id={titleId} className={`${BLOCK_TITLE} px-2.5`}>
+        {title}
+      </p>
+      <ul className="flex flex-col gap-px">
+        {isLoading
+          ? Array.from({ length: 5 }).map((_, index) => (
+              <li key={index} className="px-2.5 py-1">
+                <Skeleton height={16} />
+              </li>
+            ))
+          : rows.map((aisle) => {
+              const isActive = aisle.id === activeAisleId;
+              return (
+                <li key={aisle.id}>
+                  <Link
+                    href={hrefFor(aisle)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1 text-[11px] leading-4 ${isActive ? "bg-mk-page font-semibold text-mk-brown" : "text-mk-ink hover:bg-mk-page"} ${FOCUS}`}
+                  >
+                    <span className="truncate">{labelOf(aisle)}</span>
+                    <span className={`text-[10px] leading-4 font-bold ${countClassName}`}>{formatNumber(tally[aisle.id])}</span>
+                  </Link>
+                </li>
+              );
+            })}
+      </ul>
+    </nav>
+  );
+}
+
+/** "Origine des produits": the origins the aisle's products come from, ticked like the right rail's "Origine" group (same filter state). */
+function OriginFilter({ filters, onFiltersChange, origins }: Pick<StoreSidebarProps, "filters" | "onFiltersChange" | "origins">) {
+  if (origins.length === 0) return null;
+  const toggle = (origin: string) =>
+    onFiltersChange({ ...filters, origins: filters.origins.includes(origin) ? filters.origins.filter((value) => value !== origin) : [...filters.origins, origin] });
+  return (
+    <fieldset className="flex flex-col gap-2 px-2.5 pt-2 pb-2.5">
+      <legend className={`${BLOCK_TITLE} float-left w-full`}>Origine des produits</legend>
+      <div className="clear-both flex flex-col gap-[5px]">
+        {origins.map((origin) => (
+          <Checkbox key={origin} checked={filters.origins.includes(origin)} onChange={() => toggle(origin)} className="gap-[5px] text-[11px]">
+            {origin}
+          </Checkbox>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Figma "Aside — LEFT SIDEBAR" and its two "LEFT PERSISTENT RAIL" variants:
+ * the store's identity card (Infos + favorite), then the shortcuts and the
+ * aisle tree — or, on the bons-plans / nouveautés pages, that page's own
+ * family of filters (promo kinds, aisles holding some, origins).
+ */
+export function StoreSidebar({ store, now, isFavorite, aisles, isAislesLoading, scope, subcategory, view, dealsCount, newCount, filters, onFiltersChange, origins, onOpenInfo }: StoreSidebarProps) {
+  const activeAisleId = scope.type === "rayon" ? scope.slug : undefined;
+  const isDeals = view === "bons-plans";
+  const isNew = view === "nouveautes";
+  const aisleCounts = useStoreAisleCounts(store.id, isDeals ? "promo" : "new", isDeals || isNew);
 
   return (
     <aside aria-label={`${store.name} et ses rayons`} className="mk-type-native flex flex-col border border-mk-line/70 bg-white p-px">
       <StoreIdentityCard store={store} now={now} isFavorite={isFavorite} onOpenInfo={onOpenInfo} className="border-b border-mk-line/40" />
 
-      <nav aria-label="Raccourcis de l'épicerie" className="flex flex-col gap-0.5 border-b border-mk-line/50 px-2 pt-2 pb-[9px]">
-        <Shortcut href={routes.main.epicerieDetail(store.id)} icon="grid" active={isWholeCatalog}>
-          Tout le rayon
-        </Shortcut>
-        <Shortcut href={routes.main.epicerieBonsPlans(store.id)} icon="percent" active={view === "bons-plans" && scope.type === "all"} count={<Count value={dealsCount} className="bg-mk-red" />}>
-          Bons plans
-        </Shortcut>
-        <Shortcut href={`${rayons}?vue=nouveautes`} icon="sparkles" active={view === "nouveautes"} count={<Count value={newCount} className="bg-mk-sky-strong" />}>
-          Nouveautés
-        </Shortcut>
-        <Shortcut href={`${rayons}?vue=meilleures-ventes`} icon="star" active={view === "meilleures-ventes"}>
-          Meilleures ventes épicier
-        </Shortcut>
-      </nav>
+      {isDeals ? (
+        <>
+          <DealsShortcuts store={store} scope={scope} view={view} filters={filters} onFiltersChange={onFiltersChange} dealsCount={dealsCount} newCount={newCount} />
+          <RailAisles
+            title="Rayons en promotion"
+            titleId="store-promo-aisles-title"
+            aisles={aisles}
+            isAislesLoading={isAislesLoading}
+            counts={aisleCounts}
+            hrefFor={(aisle) => `${routes.main.epicerieBonsPlans(store.id)}?rayon=${encodeURIComponent(aisle.id)}`}
+            activeAisleId={activeAisleId}
+            countClassName="text-mk-red"
+            labelOf={(aisle) => aisle.promoSectionTitle ?? aisle.label}
+          />
+          <OriginFilter filters={filters} onFiltersChange={onFiltersChange} origins={origins} />
+        </>
+      ) : isNew ? (
+        <>
+          <NewArrivalsShortcuts store={store} scope={scope} view={view} dealsCount={dealsCount} newCount={newCount} />
+          <RailAisles
+            title="Rayons en arrivage"
+            titleId="store-new-aisles-title"
+            aisles={aisles}
+            isAislesLoading={isAislesLoading}
+            counts={aisleCounts}
+            hrefFor={(aisle) => `${routes.main.epicerieRayon(store.id, aisle.id)}?vue=nouveautes`}
+            activeAisleId={activeAisleId}
+            countClassName="text-[#0c4a6e]"
+            labelOf={(aisle) => aisle.label}
+          />
+          <OriginFilter filters={filters} onFiltersChange={onFiltersChange} origins={origins} />
+        </>
+      ) : (
+        <>
+          <nav aria-label="Raccourcis de l'épicerie" className={SHORTCUTS_NAV}>
+            <ShortcutLinks store={store} view={view} scope={scope} dealsCount={dealsCount} newCount={newCount} />
+          </nav>
 
-      <nav aria-labelledby="store-aisles-title" className="flex flex-col gap-0.5 p-2">
-        <p id="store-aisles-title" className="px-2 py-1 text-[10px] leading-4 font-bold tracking-[0.5px] text-mk-muted uppercase">
-          Rayons de l&apos;épicerie
-        </p>
-        {isAislesLoading
-          ? Array.from({ length: 8 }).map((_, index) => <Skeleton key={index} height={28} />)
-          : aisles
-              .filter((aisle) => aisle.variant !== "deals")
-              .map((aisle) => {
-                const isActive = aisle.id === activeAisleId;
-                // On the bons-plans page the tree narrows the promotions (`?rayon=`), without sub-aisles.
-                const isDeals = view === "bons-plans";
-                const subcategories = isDeals ? [] : (aisle.subcategories ?? []);
-                const aisleHref = isDeals ? `${routes.main.epicerieBonsPlans(store.id)}?rayon=${encodeURIComponent(aisle.id)}` : routes.main.epicerieRayon(store.id, aisle.id);
-                return (
-                  <div key={aisle.id} className="flex flex-col">
-                    <Link
-                      href={aisleHref}
-                      aria-current={isActive && !subcategory ? "page" : undefined}
-                      className={`flex w-full items-center justify-between gap-2 px-2 py-1.5 text-xs leading-4 ${isActive ? "bg-mk-page font-semibold text-mk-brown" : "text-mk-ink hover:bg-mk-page"} ${FOCUS}`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <AisleGlyph aisle={aisle} />
-                        <span className="truncate">{aisle.label}</span>
-                      </span>
-                      {isActive && subcategories.length > 0 && <Glyph src={`${STORE_ICONS}/chevron-up.svg`} />}
-                    </Link>
-                    {isActive && subcategories.length > 0 && (
-                      <ul className="flex flex-col gap-0.5 py-1 pr-1 pl-6">
-                        <li>
-                          <SubLink href={aisleHref} active={!subcategory}>
-                            Tous les {aisle.label.toLowerCase()}
-                          </SubLink>
-                        </li>
-                        {subcategories.map((name) => (
-                          <li key={name}>
-                            <SubLink href={`${aisleHref}?sous=${encodeURIComponent(name)}`} active={subcategory === name}>
-                              {name}
-                            </SubLink>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                );
-              })}
-      </nav>
+          <nav aria-labelledby="store-aisles-title" className="flex flex-col gap-0.5 p-2">
+            <p id="store-aisles-title" className={RAIL_TITLE}>
+              Rayons de l&apos;épicerie
+            </p>
+            {isAislesLoading
+              ? Array.from({ length: 8 }).map((_, index) => <Skeleton key={index} height={28} />)
+              : aisles
+                  .filter((aisle) => aisle.variant !== "deals")
+                  .map((aisle) => {
+                    const isActive = aisle.id === activeAisleId;
+                    const subcategories = aisle.subcategories ?? [];
+                    const aisleHref = routes.main.epicerieRayon(store.id, aisle.id);
+                    return (
+                      <div key={aisle.id} className="flex flex-col">
+                        <Link
+                          href={aisleHref}
+                          aria-current={isActive && !subcategory ? "page" : undefined}
+                          className={`${ROW} ${isActive ? "bg-mk-page font-semibold text-mk-brown" : "text-mk-ink hover:bg-mk-page"} ${FOCUS}`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <AisleGlyph aisle={aisle} />
+                            <span className="truncate">{aisle.label}</span>
+                          </span>
+                          {isActive && subcategories.length > 0 && <Glyph src={`${STORE_ICONS}/chevron-up.svg`} />}
+                        </Link>
+                        {isActive && subcategories.length > 0 && (
+                          <ul className="flex flex-col gap-0.5 py-1 pr-1 pl-6">
+                            <li>
+                              <SubLink href={aisleHref} active={!subcategory}>
+                                Tous les {aisle.label.toLowerCase()}
+                              </SubLink>
+                            </li>
+                            {subcategories.map((name) => (
+                              <li key={name}>
+                                <SubLink href={`${aisleHref}?sous=${encodeURIComponent(name)}`} active={subcategory === name}>
+                                  {name}
+                                </SubLink>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+          </nav>
+        </>
+      )}
     </aside>
   );
 }

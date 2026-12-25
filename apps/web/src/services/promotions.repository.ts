@@ -1,6 +1,6 @@
 import type { FlashSale, PromoCategorySectionData, PromoFilterType, PromoProduct, PromoScopeOption, StorePromoSummary } from "@/src/domain/promotions";
 import { matchesPromoFilter } from "@/src/domain/promotions";
-import { type ProductDto, productsApi, type ShopSummaryDto, shopsApi, toCatalogProduct } from "@/src/services/shops.api";
+import { type ProductDto, productsApi, type ShopSummaryDto, shopDistanceMeters, shopsApi, toCatalogProduct } from "@/src/services/shops.api";
 
 export interface FeaturedPromoSummary {
   products: PromoProduct[];
@@ -79,7 +79,7 @@ function toStorePromoSummary(shop: ShopSummaryDto, { products: promos, totalCoun
     discountLabel: best > 0 ? `Jusqu'à -${best}%` : "Pas de promotion en cours",
     itemsOnPromoCount: totalCount,
     productTags: [...new Set(promos.map((product) => product.aisleLabel))].slice(0, 3),
-    distanceMeters: shop.distanceMeters,
+    distanceMeters: shopDistanceMeters(shop),
     description: shop.description,
     openingHours: shop.openingHours,
     trustLabel: shop.reviewCount > 0 ? `${shop.reviewCount} avis clients` : "Nouvelle épicerie",

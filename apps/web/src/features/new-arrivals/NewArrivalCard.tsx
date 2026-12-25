@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
+import { ProductPrice } from "@/src/components/atoms/ProductPrice/ProductPrice";
 import type { NewArrivalProduct } from "@/src/domain/new-arrival";
 import { MaskIcon } from "@/src/features/home/MaskIcon";
 import { useAddProductToCart } from "@/src/hooks/useAddProductToCart";
 import { useFavorites } from "@/src/hooks/useFavorites";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
-import { formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface NewArrivalCardProps {
@@ -95,7 +95,7 @@ export function NewArrivalCard({ product, storeName, eager }: NewArrivalCardProp
 
         <div className="flex flex-1 flex-col p-[11px] pt-2.5">
           <p className="flex items-baseline justify-between gap-2">
-            <span className="text-sm leading-5 font-bold text-mk-brown">{formatPrice(product.price)}</span>
+            <ProductPrice price={product.price} compareAtPrice={product.compareAtPrice} size="sm" />
             <span className="truncate text-[9px] leading-[13px] text-mk-muted">{product.unit}</span>
           </p>
           <h3 className="mt-0.5 line-clamp-2 text-[11px] leading-[15px] font-bold text-mk-ink">

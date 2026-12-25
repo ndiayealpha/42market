@@ -1,12 +1,27 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { productsApi, resetSharedShopSummaries, shopsApi } from "./shops.api";
+import { productsApi, resetSharedShopSummaries, shopDistanceMeters, shopsApi } from "./shops.api";
 
 function respond(body: unknown, status = 200) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
 }
 
-const SHOP = { slug: "a", name: "A", city: "Rennes", status: "ACTIVE", image: { url: null }, openingHours: [], services: [] };
+const SHOP = { slug: "a", name: "A", city: "Rennes", status: "ACTIVE", image: { url: null }, openingHours: [], services: [], coordinates: { latitude: 48.11, longitude: -1.68 }, distanceMeters: 1200, zone: null };
+
+describe("shopDistanceMeters", () => {
+  const coordinates = { latitude: 45.4497, longitude: 4.3872 };
+
+  it("uses the API's distance from the shop's zone centre when there is one", () => {
+    expect(shopDistanceMeters({ coordinates, distanceMeters: 1200 })).toBe(1200);
+    expect(shopDistanceMeters({ coordinates, distanceMeters: 0 })).toBe(0);
+  });
+
+  it("without a zone (null), falls back to the distance from the default place — never a gap", () => {
+    // 0.01° of latitude north of Saint-Étienne's centre ≈ 1.1 km.
+    expect(shopDistanceMeters({ coordinates, distanceMeters: null })).toBeGreaterThan(1000);
+    expect(shopDistanceMeters({ coordinates, distanceMeters: null })).toBeLessThan(1200);
+  });
+});
 
 describe("shopsApi shared shop list", () => {
   afterEach(() => {

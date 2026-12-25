@@ -19,21 +19,34 @@ import {
   isShapeDesign,
   type UpdateHomePromoRequest,
 } from "@42markets/contracts";
-import { type ReactNode, useCallback, useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Button } from "@/src/components/atoms/Button/Button";
 import { Card } from "@/src/components/atoms/Card/Card";
 import { Switch } from "@/src/components/atoms/Switch/Switch";
 import { PhotoPickButton } from "@/src/components/molecules/PhotoPickButton/PhotoPickButton";
 import { PROMO_THEMES } from "@/src/components/organisms/PromoCard/PromoCard.themes";
-import { type DealFigures, toHomePromoTile } from "@/src/domain/home-promos";
+import { type DealFigures, type HomePromoTileSource, toHomePromoTile } from "@/src/domain/home-promos";
 import { HomePromoTile } from "@/src/features/home/HomePromoTile";
 import { PROMO_DESIGNS } from "@/src/features/home/promo-designs";
 import { adminApi } from "@/src/lib/backend/admin-api";
 import { useToast } from "@/src/providers/toast-provider";
 
+import { HomePromoDeliveryPicker } from "./HomePromoDeliveryPicker";
 import { HomePromoTargetPicker } from "./HomePromoTargetPicker";
-import { isoToLocalInput, localInputToIso, VISIBILITY_LABELS } from "./home-promo-admin";
+import {
+  draftFromPromo,
+  isoToLocalInput,
+  localInputToIso,
+  type PickedTarget,
+  pickedFor,
+  pickedFromPromo,
+  type TargetingDraft,
+  targetingProblem,
+  tileSourceOf,
+  toTargeting,
+  VISIBILITY_LABELS,
+} from "./home-promo-admin";
 
 const INPUT = "w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground-strong";
 
@@ -55,6 +68,10 @@ interface Draft {
   content: HomePromoContent;
   startsAt: string;
   endsAt: string;
+  /** Destination and diffusion, saved together with the content. */
+  targeting: TargetingDraft;
+  /** What the picker last showed of the chosen shop and product. */
+  picked: PickedTarget;
 }
 
 /** A `#RRGGBB` for the color input, from the theme value (some are rgba()). */
@@ -94,15 +111,32 @@ function DesignThumb({ item }: { item: Parameters<typeof HomePromoTile>[0]["item
  * The 22 Figma "Bannières" models (plus the classic themed tile), each
  * previewed with the promo's own text so the choice is made on the real result.
  */
-function DesignPicker({ promoId, content, figures, onPick }: { promoId: string; content: HomePromoContent; figures: DealFigures | null; onPick: (design: HomePromoDesign | null) => void }) {
+function DesignPicker({
+  promoId,
+  content,
+  figures,
+  source,
+  onPick,
+}: {
+  promoId: string;
+  content: HomePromoContent;
+  figures: DealFigures | null;
+  source: HomePromoTileSource;
+  onPick: (design: HomePromoDesign | null) => void;
+}) {
   const option = (design: HomePromoDesign | null, label: string) => {
     const example = design ? PROMO_DESIGNS[design].shapeExample : undefined;
     const keepLines = content.shapeTop || content.shapeValue || content.shapeBottom;
-    const item = toHomePromoTile(promoId, {
-      ...content,
-      design,
-      ...(example && !keepLines ? { shapeTop: example.top || null, shapeValue: example.value || null, shapeBottom: example.bottom || null } : {}),
-    }, figures);
+    const item = toHomePromoTile(
+      promoId,
+      {
+        ...content,
+        design,
+        ...(example && !keepLines ? { shapeTop: example.top || null, shapeValue: example.value || null, shapeBottom: example.bottom || null } : {}),
+      },
+      figures,
+      source
+    );
     const selected = content.design === design;
     return (
       <button
@@ -159,14 +193,23 @@ export function HomePromoEditor({
   const has = (field: HomePromoField) => definition.fields.includes(field);
   const toast = useToast();
   const id = useId();
-  const [draft, setDraft] = useState<Draft>({ content: promo.content, startsAt: isoToLocalInput(promo.startsAtIso), endsAt: isoToLocalInput(promo.endsAtIso) });
+  const [draft, setDraft] = useState<Draft>({
+    content: promo.content,
+    startsAt: isoToLocalInput(promo.startsAtIso),
+    endsAt: isoToLocalInput(promo.endsAtIso),
+    targeting: draftFromPromo(promo),
+    picked: pickedFromPromo(promo),
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [targetIncomplete, setTargetIncomplete] = useState(false);
-  const onTargetIncompleteChange = useCallback((incomplete: boolean) => setTargetIncomplete(incomplete), []);
 
   const content = draft.content;
+  const { targeting } = draft;
+  const picked = pickedFor(targeting, draft.picked);
+  // The preview shows what customers will see: the picked shop or product's own name and prices.
+  const source = tileSourceOf(targeting.kind, picked);
+  const isProduct = targeting.kind === "PRODUCT";
   const set = <K extends keyof HomePromoContent>(key: K, value: HomePromoContent[K]) => setDraft((current) => ({ ...current, content: { ...current.content, [key]: value } }));
   const themeTokens = PROMO_THEMES[content.theme];
 
@@ -195,7 +238,8 @@ export function HomePromoEditor({
     const nextErrors: Record<string, string> = {};
     if (!parsed.success) for (const issue of parsed.error.issues) nextErrors[String(issue.path[0])] ??= issue.message;
     if (startsAtIso && endsAtIso && new Date(endsAtIso) <= new Date(startsAtIso)) nextErrors.endsAtIso = "La fin doit être après le début.";
-    if (targetIncomplete) nextErrors.target = "Choisissez la destination.";
+    const problem = targetingProblem(targeting);
+    if (problem) nextErrors.target = problem;
     // Same rule as the API: a placeholder title never reaches the home page.
     if (parsed.success && (status ?? promo.status) === "PUBLISHED" && promo.isActive && hasPlaceholderPromoTitle(promo.template, parsed.data)) {
       nextErrors.title = "Remplacez « Votre titre » avant de publier.";
@@ -206,7 +250,7 @@ export function HomePromoEditor({
       return;
     }
 
-    const body: UpdateHomePromoRequest = { content: parsed.data, startsAtIso, endsAtIso, ...(status ? { status } : {}) };
+    const body: UpdateHomePromoRequest = { content: parsed.data, targeting: toTargeting(targeting)!, startsAtIso, endsAtIso, ...(status ? { status } : {}) };
     setSaving(true);
     try {
       const saved = await adminApi<AdminHomePromo>(`home-promos/${encodeURIComponent(promo.id)}`, { method: "PATCH", body });
@@ -245,13 +289,13 @@ export function HomePromoEditor({
       <div className="flex flex-col gap-4 overflow-x-auto rounded-2xl bg-mk-page p-4" aria-label="Aperçu en direct">
         <div>
           <p className="mb-2 text-xs font-semibold text-muted-foreground">Ordinateur</p>
-          <HomePromoTile item={toHomePromoTile(promo.id, content, figures)} preview />
+          <HomePromoTile item={toHomePromoTile(promo.id, content, figures, source)} preview />
         </div>
         <div>
           <p className="mb-2 text-xs font-semibold text-muted-foreground">Mobile et tablette</p>
           {/* Same tile as the computer, shrunk like the home page's phone rail. */}
           <div style={{ zoom: 0.8 }}>
-            <HomePromoTile item={toHomePromoTile(promo.id, content, figures)} preview />
+            <HomePromoTile item={toHomePromoTile(promo.id, content, figures, source)} preview />
           </div>
         </div>
         {content.liveFigures && (
@@ -283,16 +327,22 @@ export function HomePromoEditor({
         <Field label="Titre" htmlFor={`${id}-title`} error={errors.title} hint={content.liveFigures ? "Remplacé par « Jusqu'à -X % » quand des promotions sont en cours." : undefined}>
           <input id={`${id}-title`} className={INPUT} value={content.title} maxLength={80} onChange={(event) => set("title", event.target.value)} />
         </Field>
-        {has("highlight") && (
+        {has("highlight") && !isProduct && (
           <Field label="Mise en avant (ex. « -30 % »)" htmlFor={`${id}-highlight`} error={errors.highlight}>
             <input id={`${id}-highlight`} className={INPUT} value={content.highlight ?? ""} maxLength={20} onChange={(event) => set("highlight", event.target.value || null)} />
           </Field>
         )}
-        <div className="md:col-span-2">
-          <Field label="Description" htmlFor={`${id}-description`} error={errors.description}>
-            <textarea id={`${id}-description`} className={INPUT} rows={2} value={content.description ?? ""} maxLength={160} onChange={(event) => set("description", event.target.value || null)} />
-          </Field>
-        </div>
+        {isProduct ? (
+          <p className="text-xs text-muted-foreground md:col-span-2">
+            Bloc produit : la tuile affiche le nom, le prix promo, le prix barré et la remise réels du produit. La mise en avant, la description et le surtitre saisis ne sont pas utilisés.
+          </p>
+        ) : (
+          <div className="md:col-span-2">
+            <Field label="Description" htmlFor={`${id}-description`} error={errors.description}>
+              <textarea id={`${id}-description`} className={INPUT} rows={2} value={content.description ?? ""} maxLength={160} onChange={(event) => set("description", event.target.value || null)} />
+            </Field>
+          </div>
+        )}
         <Field label="Étiquette (petite pastille en bas)" htmlFor={`${id}-tag`} error={errors.tag}>
           <input id={`${id}-tag`} className={INPUT} value={content.tag ?? ""} maxLength={40} onChange={(event) => set("tag", event.target.value || null)} />
         </Field>
@@ -307,20 +357,21 @@ export function HomePromoEditor({
       <fieldset className="grid gap-4 rounded-2xl border border-border p-4 md:grid-cols-2">
         <legend className="px-1 text-sm font-bold text-foreground-strong">Bouton et destination</legend>
         <div className="flex items-center justify-between gap-3 md:col-span-2">
-          <span className="text-sm text-foreground">Bloc cliquable, avec bouton flèche</span>
-          <Switch checked={content.ctaEnabled} onChange={(value) => set("ctaEnabled", value)} aria-label="Activer le bouton" />
+          <span className="text-sm text-foreground">Afficher le bouton flèche (le bloc reste cliquable sans lui)</span>
+          <Switch checked={content.ctaEnabled} onChange={(value) => set("ctaEnabled", value)} aria-label="Afficher le bouton" />
         </div>
         <Field label="Texte du bouton (lu par les lecteurs d'écran)" htmlFor={`${id}-cta`} error={errors.ctaLabel}>
           <input id={`${id}-cta`} className={INPUT} value={content.ctaLabel} maxLength={40} onChange={(event) => set("ctaLabel", event.target.value)} />
         </Field>
         <HomePromoTargetPicker
-          target={content.target}
+          draft={targeting}
+          picked={draft.picked}
           href={content.href}
-          initialInfo={promo.targetInfo}
-          hrefError={errors.href}
+          hrefError={errors.href ?? errors.target}
           canUseImage={has("imageUrl")}
-          onIncompleteChange={onTargetIncompleteChange}
-          onChange={({ target, href }) => setDraft((current) => ({ ...current, content: { ...current.content, target, ...(href !== undefined ? { href } : {}) } }))}
+          onDraftChange={(next) => setDraft((current) => ({ ...current, targeting: next }))}
+          onPick={(next) => setDraft((current) => ({ ...current, picked: next }))}
+          onHrefChange={(href) => set("href", href)}
           onUseDetails={({ name, imageUrl }) =>
             setDraft((current) => {
               const image = imageUrl && homePromoImageUrlSchema.safeParse(imageUrl).success ? imageUrl : null;
@@ -337,13 +388,20 @@ export function HomePromoEditor({
         />
       </fieldset>
 
+      <HomePromoDeliveryPicker
+        draft={targeting}
+        shopZoneName={picked.shop?.zone?.name ?? null}
+        shopChosen={picked.shop !== null}
+        onChange={(next) => setDraft((current) => ({ ...current, targeting: next }))}
+      />
+
       {has("design") && (
         <fieldset className="flex flex-col gap-4 rounded-2xl border border-border p-4">
           <legend className="px-1 text-sm font-bold text-foreground-strong">Modèle visuel (ordinateur)</legend>
           <p className="text-xs text-muted-foreground">
             Le modèle fixe les couleurs du bloc sur ordinateur. Sur mobile et tablette, le bloc garde le thème et la mise en page choisis dans « Apparence ».
           </p>
-          <DesignPicker promoId={promo.id} content={content} figures={figures} onPick={pickDesign} />
+          <DesignPicker promoId={promo.id} content={content} figures={figures} source={source} onPick={pickDesign} />
           {designSpec && !designSpec.shape && !content.imageUrl && (
             <p className="text-xs font-semibold text-foreground-strong">Ce modèle affiche une image à droite : ajoutez-en une dans « Image ». Sans image, le texte prend toute la largeur.</p>
           )}
@@ -352,7 +410,7 @@ export function HomePromoEditor({
               <Field label="Forme : ligne du haut" htmlFor={`${id}-shape-top`} error={errors.shapeTop}>
                 <input id={`${id}-shape-top`} className={INPUT} value={content.shapeTop ?? ""} maxLength={24} onChange={(event) => set("shapeTop", event.target.value || null)} />
               </Field>
-              <Field label="Forme : valeur (grande)" htmlFor={`${id}-shape-value`} error={errors.shapeValue} hint="12 caractères maximum.">
+              <Field label="Forme : valeur (grande)" htmlFor={`${id}-shape-value`} error={errors.shapeValue} hint={isProduct ? "Remplacée par la remise réelle du produit." : "12 caractères maximum."}>
                 <input id={`${id}-shape-value`} className={INPUT} value={content.shapeValue ?? ""} maxLength={12} onChange={(event) => set("shapeValue", event.target.value || null)} />
               </Field>
               <Field label="Forme : ligne du bas" htmlFor={`${id}-shape-bottom`} error={errors.shapeBottom}>

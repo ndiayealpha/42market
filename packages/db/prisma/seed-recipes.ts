@@ -15,6 +15,9 @@ export interface SeedRecipe {
   flag: string | null;
   region: string;
   durationMinutes: number;
+  /** Optional split of `durationMinutes` (left untouched by the seed when absent). */
+  prepMinutes?: number;
+  cookMinutes?: number;
   servings: number;
   difficulty: "facile" | "moyen" | "difficile";
   description: string;
@@ -171,7 +174,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     key: "poulet-yassa",
     slug: "poulet-yassa-oignons-caramelises",
     title: "Poulet Yassa aux Oignons Caramélisés",
-    subtitle: null,
+    subtitle: "Le classique sénégalais aux oignons fondants et au citron",
     countries: ["Sénégal"],
     flag: "sn",
     region: "afrique-ouest",
@@ -190,8 +193,10 @@ export const SEED_RECIPES: SeedRecipe[] = [
       chefTip:
         "L'acidité combinée de 4 citrons verts frais et d'une cuillère généreuse de moutarde de Dijon attendrit les fibres du poulet avant de le dorer à feu vif.",
       pairingTip: "Riz blanc parfumé ou attiéké",
-      equipmentTip: null,
-      substitutionTip: null,
+      equipmentTip:
+        "Grande sauteuse ou cocotte à couvercle",
+      substitutionTip:
+        "Pas de citrons verts ? Du jus de citron jaune convient, à doser un peu moins généreusement. Pour un yassa plus relevé, ajoutez un piment entier, sans le percer, pendant le mijotage et retirez-le au service.",
       steps: [
         {
           order: 1,
@@ -253,7 +258,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     key: "mafe-boeuf",
     slug: "mafe-onctueux-boeuf-pate-arachide",
     title: "Mafé Onctueux au Bœuf & Pâte d'Arachide",
-    subtitle: null,
+    subtitle: "La sauce arachide, grand classique d'Afrique de l'Ouest",
     countries: ["Mali", "Sénégal"],
     flag: "ml",
     region: "afrique-ouest",
@@ -271,9 +276,12 @@ export const SEED_RECIPES: SeedRecipe[] = [
       chefTipAuthor: "Idrissa, Saveurs d'Afrique",
       chefTip:
         "Une noix de tamarin diluée dans un peu d'eau tiède équilibre le gras de la pâte d'arachide. Un demi-morceau de guedj apporte l'umami authentique et indomptable.",
-      pairingTip: null,
-      equipmentTip: null,
-      substitutionTip: null,
+      pairingTip:
+        "Riz blanc nature et jus de bissap glacé",
+      equipmentTip:
+        "Cocotte en fonte à couvercle",
+      substitutionTip:
+        "Pas de bœuf ? L'agneau ou des cuisses de poulet désossées se cuisinent de la même façon : raccourcissez le mijotage pour le poulet. À défaut de pâte d'arachide, prenez du beurre de cacahuète nature, sans sucre ajouté, en le délayant bien dans le bouillon.",
       steps: [
         {
           order: 1,
@@ -335,7 +343,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     key: "jollof-rice",
     slug: "jollof-rice-poulet-party",
     title: "Jollof Rice & Poulet",
-    subtitle: null,
+    subtitle: "Le riz « party » rouge et parfumé d'Afrique de l'Ouest",
     countries: ["Nigéria"],
     flag: "ng",
     region: "afrique-ouest",
@@ -353,9 +361,12 @@ export const SEED_RECIPES: SeedRecipe[] = [
       chefTipAuthor: "la communauté du Carnet",
       chefTip:
         "Faites revenir le riz une minute dans l'huile parfumée avant d'ajouter le bouillon : chaque grain reste détaché, jamais collant.",
-      pairingTip: null,
-      equipmentTip: null,
-      substitutionTip: null,
+      pairingTip:
+        "Salade fraîche de chou et de concombre",
+      equipmentTip:
+        "Grande casserole à fond épais et à couvercle bien ajusté",
+      substitutionTip:
+        "Pas de piment scotch bonnet ? Un piment habanero, de la même famille, convient : ajoutez-le entier au coulis et retirez-le avant de servir pour un plat relevé sans excès. Les bananes plantains peuvent être remplacées par des patates douces dorées à la poêle.",
       steps: [
         {
           order: 1,
@@ -411,7 +422,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     key: "attieke-grand-lahou",
     slug: "attieke-grand-lahou-poisson-braise",
     title: "Attiéké de Grand-Lahou",
-    subtitle: null,
+    subtitle: "Le poisson braisé et son attiéké, classique de la cuisine ivoirienne",
     countries: ["Côte d'Ivoire"],
     flag: "ci",
     region: "afrique-ouest",
@@ -429,9 +440,12 @@ export const SEED_RECIPES: SeedRecipe[] = [
       chefTipAuthor: "l'épicerie Marché Gouro",
       chefTip:
         "Humidifiez légèrement l'attiéké à la vapeur avant de le servir : il retrouve tout son moelleux sans devenir pâteux.",
-      pairingTip: null,
-      equipmentTip: null,
-      substitutionTip: null,
+      pairingTip:
+        "Jus de gingembre frais bien glacé",
+      equipmentTip:
+        "Four ou grill, et passoire à vapeur",
+      substitutionTip:
+        "Pas de tilapia ? Une daurade ou un bar entier se braisent de la même façon : ajustez le temps à l'épaisseur du poisson. À défaut d'attiéké, de la semoule de couscous fine, humidifiée puis passée à la vapeur, s'en rapproche par la texture.",
       steps: [
         {
           order: 1,
@@ -481,7 +495,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     key: "couscous-berbere",
     slug: "couscous-berbere-7-legumes",
     title: "Couscous Berbère aux 7 Légumes",
-    subtitle: null,
+    subtitle: "Semoule à la vapeur, agneau et bouillon safrané",
     countries: ["Maroc"],
     flag: "ma",
     region: "maghreb",
@@ -500,8 +514,10 @@ export const SEED_RECIPES: SeedRecipe[] = [
       chefTip:
         "Arrosez la semoule d'un filet d'huile d'olive et travaillez-la à la main entre chaque vapeur : elle reste aérée, jamais compacte.",
       pairingTip: "Thé à la menthe fraîche",
-      equipmentTip: null,
-      substitutionTip: null,
+      equipmentTip:
+        "Couscoussier, ou grande marmite surmontée d'un panier vapeur",
+      substitutionTip:
+        "Pas d'agneau ? Des morceaux de poulet fermier conviennent : raccourcissez le mijotage de la viande. Pour une version végétarienne, doublez les pois chiches et prolongez de quelques minutes la cuisson des légumes. Les légumes peuvent varier selon la saison : gardez l'équilibre entre légumes racines et légumes tendres.",
       steps: [
         {
           order: 1,
@@ -563,7 +579,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     key: "colombo-cabri",
     slug: "colombo-cabri-christophines",
     title: "Colombo de Cabri",
-    subtitle: null,
+    subtitle: "Le curry créole des Antilles, parfumé à la poudre de colombo",
     countries: ["Guadeloupe", "Martinique"],
     flag: "fr",
     region: "caraibes-ocean-indien",
@@ -581,9 +597,12 @@ export const SEED_RECIPES: SeedRecipe[] = [
       chefTipAuthor: "l'Épicerie du Monde",
       chefTip:
         "Torréfiez la poudre de colombo à sec 1 minute avant de l'incorporer : ses arômes se réveillent instantanément.",
-      pairingTip: null,
-      equipmentTip: null,
-      substitutionTip: null,
+      pairingTip:
+        "Riz blanc créole et rondelles de citron vert",
+      equipmentTip:
+        "Grande cocotte en fonte à couvercle",
+      substitutionTip:
+        "Pas de cabri ? L'épaule d'agneau coupée en morceaux se cuisine de la même façon, avec un temps de mijotage proche. Sans bois d'Inde, une feuille de laurier et une pincée de quatre-épices donnent un parfum voisin. Les christophines peuvent être remplacées par des courgettes, ajoutées en toute fin de cuisson.",
       steps: [
         {
           order: 1,
@@ -639,7 +658,7 @@ export const SEED_RECIPES: SeedRecipe[] = [
     key: "rougail-saucisses",
     slug: "rougail-saucisses-fume",
     title: "Rougail Saucisses Fumé",
-    subtitle: null,
+    subtitle: "Le grand classique de la cuisine réunionnaise",
     countries: ["La Réunion"],
     flag: "fr",
     region: "caraibes-ocean-indien",
@@ -657,9 +676,12 @@ export const SEED_RECIPES: SeedRecipe[] = [
       chefTipAuthor: "l'Épicerie du Monde",
       chefTip:
         "Piquez légèrement les saucisses avant de les saisir : elles rendront leur gras fumé directement dans le rougail.",
-      pairingTip: null,
-      equipmentTip: null,
-      substitutionTip: null,
+      pairingTip:
+        "Riz blanc, grains rouges et achards de légumes",
+      equipmentTip:
+        "Grande sauteuse à couvercle",
+      substitutionTip:
+        "Pas de combava sous la main ? Remplacez-le par le zeste fin d'un citron vert et un filet de son jus. Le piment se dose selon votre goût : retirez les graines pour un rougail plus doux, ou ajoutez-en un second pour le relever.",
       steps: [
         {
           order: 1,
@@ -743,6 +765,8 @@ export async function upsertSeedRecipes(
       flag: recipe.flag,
       region: recipe.region,
       durationMinutes: recipe.durationMinutes,
+      ...(recipe.prepMinutes !== undefined && { prepMinutes: recipe.prepMinutes }),
+      ...(recipe.cookMinutes !== undefined && { cookMinutes: recipe.cookMinutes }),
       servings: recipe.servings,
       difficulty: recipe.difficulty,
       description: recipe.description,

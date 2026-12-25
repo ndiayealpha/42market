@@ -11,7 +11,10 @@ import {
   type FavoritesSortOption,
   type FavoritesTab,
 } from "@/src/domain/favorites";
+import { parseStoreListingOrigins } from "@/src/domain/store-listing";
+import { countStoreOrigins, filterStoresByOrigins, limitOriginOptions } from "@/src/domain/store-origins";
 import type { TerroirRegionSlug } from "@/src/domain/terroir";
+import { useAllStores } from "@/src/hooks/useAllStores";
 import { useFavoriteCounts } from "@/src/hooks/useFavoriteCounts";
 import { useFavoriteProducts } from "@/src/hooks/useFavoriteProducts";
 import { useFavoriteRecipes } from "@/src/hooks/useFavoriteRecipes";
@@ -20,6 +23,9 @@ import { routes } from "@/src/lib/routing/routes";
 
 import { FavoritesTemplate } from "./FavoritesTemplate";
 
+/** How many origins the left rail lists (the Figma lists 5; the checked ones always stay). */
+const RAIL_ORIGINS_LIMIT = 8;
+
 export interface FavoritesViewProps {
   cityName: string;
   activeTab: FavoritesTab;
@@ -27,6 +33,8 @@ export interface FavoritesViewProps {
   terroirRegion: TerroirRegionSlug | "all";
   inStockOnly: boolean;
   storeSlugs: string[];
+  /** `?origine=` as written in the URL; only the origins the tab's shops really have apply. */
+  origins: string[];
   query: string;
   now: Date;
   lastSyncedAtIso: string;
@@ -38,11 +46,12 @@ interface UrlState {
   terroir?: TerroirRegionSlug | "all";
   stock?: boolean;
   boutiques?: string[];
+  origine?: string[];
   q?: string;
 }
 
 /** Thin container: wires every hook, resolves the view model (filter/sort/bulk-selection), and hands it to the pure `FavoritesTemplate`. */
-export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStockOnly, storeSlugs, query, now, lastSyncedAtIso }: FavoritesViewProps) {
+export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStockOnly, storeSlugs, origins, query, now, lastSyncedAtIso }: FavoritesViewProps) {
   const router = useRouter();
   const [isSelectionMode, setSelectionMode] = useState(false);
   const [manualSelectedIds, setManualSelectedIds] = useState<Set<string> | null>(null);
@@ -52,6 +61,7 @@ export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStoc
   const productsQuery = useFavoriteProducts(activeTab === "produits");
   const storesQuery = useFavoriteStores(activeTab === "epiceries");
   const recipesQuery = useFavoriteRecipes(activeTab === "recettes");
+  const allStores = useAllStores();
 
   function buildHref(overrides: UrlState): string {
     const next: Required<UrlState> = {
@@ -60,6 +70,7 @@ export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStoc
       terroir: overrides.terroir ?? terroirRegion,
       stock: overrides.stock ?? inStockOnly,
       boutiques: overrides.boutiques ?? storeSlugs,
+      origine: overrides.origine ?? origins,
       q: overrides.q ?? query,
     };
     const params = new URLSearchParams();
@@ -68,6 +79,7 @@ export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStoc
     if (next.terroir !== "all") params.set("terroir", next.terroir);
     if (next.stock) params.set("stock", "1");
     if (next.boutiques.length > 0) params.set("boutiques", next.boutiques.join(","));
+    if (next.origine.length > 0) params.set("origine", next.origine.join(","));
     if (next.q) params.set("q", next.q);
     const search = params.toString();
     return search ? `${routes.main.favorites}?${search}` : routes.main.favorites;
@@ -77,8 +89,16 @@ export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStoc
     router.push(buildHref(overrides));
   }
 
+  // The left rail's "Origine des boutiques": the shops' own product origins, for the shops of this tab's favorites.
+  const originsBySlug = new Map(allStores.stores.map((store) => [store.id, store.origins]));
+  const originsOfStore = (slug: string) => originsBySlug.get(slug);
+  const railShopSlugs =
+    activeTab === "epiceries" ? storesQuery.stores.map((store) => store.slug) : Array.from(new Set(productsQuery.products.map((product) => product.storeSlug)));
+  const originOptions = countStoreOrigins(railShopSlugs.map((slug) => ({ origins: originsOfStore(slug) })));
+  const selectedOrigins = parseStoreListingOrigins(origins.join(","), originOptions.map((option) => option.origin));
+
   const filteredProducts = sortFavoriteProducts(
-    filterFavoriteProducts(productsQuery.products, { terroirRegion, inStockOnly, storeSlugs, query }),
+    filterFavoriteProducts(productsQuery.products, { terroirRegion, inStockOnly, storeSlugs, query, origins: selectedOrigins, originsOfStore }),
     sort,
     productsQuery.recentOrder
   );
@@ -87,8 +107,12 @@ export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStoc
   const selectedIds = manualSelectedIds ?? defaultSelectedIds;
   const bulkSelection = computeBulkSelection(filteredProducts, selectedIds);
 
-  const storeOptions = Array.from(new Map(productsQuery.products.map((product) => [product.storeSlug, product.storeName])).entries()).map(
-    ([slug, name]) => ({ slug, name })
+  const storeOptions = Array.from(
+    productsQuery.products.reduce((shops, product) => {
+      const shop = shops.get(product.storeSlug);
+      shops.set(product.storeSlug, { slug: product.storeSlug, name: product.storeName, count: (shop?.count ?? 0) + 1 });
+      return shops;
+    }, new Map<string, { slug: string; name: string; count: number }>()).values()
   );
 
   const filteredRecipes = filterFavoriteRecipesByTerroir(recipesQuery.recipes, terroirRegion);
@@ -110,8 +134,11 @@ export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStoc
       storeOptions={storeOptions}
       selectedStoreSlugs={storeSlugs}
       onStoreSlugsChange={(slugs) => navigate({ boutiques: slugs })}
-      onResetFilters={() => navigate({ tri: "recent", terroir: "all", stock: false, boutiques: [], q: "" })}
-      resetFiltersHref={buildHref({ tri: "recent", terroir: "all", stock: false, boutiques: [], q: "" })}
+      originOptions={limitOriginOptions(originOptions, RAIL_ORIGINS_LIMIT, selectedOrigins)}
+      selectedOrigins={selectedOrigins}
+      onOriginsChange={(next) => navigate({ origine: next })}
+      onResetFilters={() => navigate({ tri: "recent", terroir: "all", stock: false, boutiques: [], origine: [], q: "" })}
+      resetFiltersHref={buildHref({ tri: "recent", terroir: "all", stock: false, boutiques: [], origine: [], q: "" })}
       products={filteredProducts}
       isProductsLoading={productsQuery.isLoading}
       isProductsError={productsQuery.isError}
@@ -129,7 +156,7 @@ export function FavoritesView({ cityName, activeTab, sort, terroirRegion, inStoc
         setManualSelectedIds(next);
       }}
       bulkSelection={bulkSelection}
-      favoriteStores={storesQuery.stores}
+      favoriteStores={filterStoresByOrigins(storesQuery.stores, selectedOrigins, originsOfStore)}
       isStoresLoading={storesQuery.isLoading}
       isStoresError={storesQuery.isError}
       onRetryStores={storesQuery.refetch}

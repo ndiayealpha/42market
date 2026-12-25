@@ -6,7 +6,7 @@ import { useFavorites } from "@/src/hooks/useFavorites";
 import { FavoriteButton } from "./FavoriteButton";
 
 /** Reads the real shared favorites store, same as every real caller (StoreHeaderCard, ProductCard) — not a static prop, so clicking it genuinely flips `aria-pressed` here too. */
-function FavoriteButtonDemo(props: { itemId: string; label: string; tone?: "solid" | "surface" }) {
+function FavoriteButtonDemo(props: { itemId: string; label: string; tone?: "solid" | "surface" | "outline" }) {
   const { favoriteIds } = useFavorites();
   return <FavoriteButton {...props} isFavorite={favoriteIds.has(props.itemId)} />;
 }
@@ -23,6 +23,7 @@ type Story = StoryObj<typeof meta>;
 
 export const SurfaceOff: Story = {};
 export const SurfaceOn: Story = { args: { isFavorite: true } };
+export const Outline: Story = { args: { tone: "outline", label: "Ajouter Thiéboudienne aux favoris" } };
 export const Solid: Story = { args: { tone: "solid", label: "Ajouter LoirIvoire aux favoris" } };
 
 export const TogglesOnClick: Story = {

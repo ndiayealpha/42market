@@ -40,18 +40,24 @@ export interface CartProductInput {
  * before clearing it. Callers must render the returned `dialog` somewhere
  * in their tree (same pattern as any other co-located confirm dialog).
  */
-export function useAddProductToCart(): { addToCart: (item: CartProductInput) => void; dialog: ReactNode } {
+export function useAddProductToCart(): {
+  addToCart: (item: CartProductInput) => void;
+  /** Several products of ONE shop at once (a recipe's ingredients): one confirmation if the cabas holds another shop, one summary toast. */
+  addManyToCart: (items: CartProductInput[]) => void;
+  dialog: ReactNode;
+} {
   const cart = useCartLinesState();
   const { addLine, clear } = useCartLinesActions();
   const toast = useToast();
-  const [pendingItem, setPendingItem] = useState<CartProductInput | null>(null);
+  const [pendingItems, setPendingItems] = useState<CartProductInput[] | null>(null);
 
-  function commitAdd(item: CartProductInput) {
+  /** True when the line grew; `quiet` leaves the success toast to the caller (batch adds). */
+  function commitAdd(item: CartProductInput, quiet = false): boolean {
     const inCart = cart.storeSlug === item.storeSlug ? (cart.lines.find((line) => line.productId === item.id) ?? null) : null;
     const known = item.stockQuantity ?? inCart?.stockQuantity;
     if (known !== undefined && (inCart?.quantity ?? 0) >= maxLineQuantity({ stockQuantity: known })) {
       toast.show(known > 0 ? `Plus que ${known} « ${item.name} » en stock : déjà tout dans votre cabas.` : `« ${item.name} » n'est plus en stock.`, "error");
-      return;
+      return false;
     }
     addLine(item.storeSlug, item.storeName, {
       id: item.id,
@@ -63,29 +69,40 @@ export function useAddProductToCart(): { addToCart: (item: CartProductInput) => 
       quantity: item.quantity,
       stockQuantity: item.stockQuantity,
     });
-    toast.show(`${item.name} ajouté au cabas.`, "success");
+    if (!quiet) toast.show(`${item.name} ajouté au cabas.`, "success");
+    return true;
   }
 
-  function addToCart(item: CartProductInput) {
-    if (cart.storeSlug && cart.storeSlug !== item.storeSlug) {
-      setPendingItem(item);
+  function commitAll(items: CartProductInput[]) {
+    if (items.length === 1) {
+      commitAdd(items[0]);
       return;
     }
-    commitAdd(item);
+    const added = items.filter((item) => commitAdd(item, true)).length;
+    if (added > 0) toast.show(`${added} produit${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""} au cabas.`, "success");
+  }
+
+  function addManyToCart(items: CartProductInput[]) {
+    if (items.length === 0) return;
+    if (cart.storeSlug && cart.storeSlug !== items[0].storeSlug) {
+      setPendingItems(items);
+      return;
+    }
+    commitAll(items);
   }
 
   function handleConfirmSwitch() {
-    if (!pendingItem) return;
+    if (!pendingItems) return;
     clear();
-    commitAdd(pendingItem);
-    setPendingItem(null);
+    commitAll(pendingItems);
+    setPendingItems(null);
   }
 
   const dialog = (
-    <StoreSwitchConfirmDialog open={pendingItem != null} onClose={() => setPendingItem(null)} onConfirm={handleConfirmSwitch}>
+    <StoreSwitchConfirmDialog open={pendingItems != null} onClose={() => setPendingItems(null)} onConfirm={handleConfirmSwitch}>
       Votre cabas contient des articles de {cart.storeName}. Changer d&apos;épicerie videra votre cabas actuel.
     </StoreSwitchConfirmDialog>
   );
 
-  return { addToCart, dialog };
+  return { addToCart: (item) => addManyToCart([item]), addManyToCart, dialog };
 }

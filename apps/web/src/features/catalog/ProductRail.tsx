@@ -25,7 +25,7 @@ export type ProductRailProps =
       ariaLabel: string;
     };
 
-/** Knows only `PromoProduct[] | DealProduct[]` — all card markup lives in `ProductCard` (rule 5). Arrows, when shown, are driven by the same `useCarousel` hook as `OffersBanner`. */
+/** Knows only `PromoProduct[] | DealProduct[]` — all card markup lives in `ProductCard` (rule 5). Arrows, when shown, are driven by the shared `useCarousel` hook. */
 export function ProductRail(props: ProductRailProps) {
   const { showArrows = false, ariaLabel } = props;
   const { containerRef, prev, next, canPrev, canNext, hasOverflow } = useCarousel();

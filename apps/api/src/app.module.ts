@@ -32,6 +32,7 @@ import { RecipesModule } from "./recipes/recipes.module.js";
 import { ReviewsModule } from "./reviews/reviews.module.js";
 import { HomePromosModule } from "./home-promos/home-promos.module.js";
 import { PlatformModule } from "./platform/platform.module.js";
+import { ZonesModule } from "./zones/zones.module.js";
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { PlatformModule } from "./platform/platform.module.js";
     NewsletterModule,
     HomePromosModule,
     PlatformModule,
+    ZonesModule,
     PaymentsModule,
     ReviewsModule,
     RecipesModule,

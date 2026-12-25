@@ -66,7 +66,7 @@ export function FavoritesToolbar({
           <Button variant="soft" icon={<Icon name="sliders" size={16} decorative />} onClick={() => setFilterOpen(true)}>
             Filtrer
           </Button>
-          {hasAdvancedFilters && <span aria-hidden className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-danger" />}
+          {hasAdvancedFilters && <span aria-hidden className={`absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-danger ${inStockOnly ? "" : "lg:hidden"}`} />}
         </span>
 
         <div className="flex flex-wrap gap-2">
@@ -83,7 +83,8 @@ export function FavoritesToolbar({
             <Switch checked={inStockOnly} onChange={onInStockOnlyChange} aria-label="N'afficher que les favoris en stock" />
           </div>
 
-          <div>
+          {/* From 1024px the left rail's "Épiceries" does this. */}
+          <div className="lg:hidden">
             <p className="mb-2 text-sm font-medium text-foreground-strong">Boutiques</p>
             <ul role="list" className="flex flex-col gap-2">
               {storeOptions.map((option) => (

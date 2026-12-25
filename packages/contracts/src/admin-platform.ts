@@ -113,6 +113,8 @@ export const adminShopRowSchema = z.object({
   orders30d: z.number().int(),
   /** In-store services shown on the listing (also edited by the shop in Profil épicerie). */
   services: z.array(merchantServiceSchema),
+  /** The zone the shop is attached to (null = not placed yet). */
+  zone: z.object({ id: z.string(), slug: z.string(), name: z.string() }).nullable(),
   createdAtIso: isoTimestampSchema,
 });
 export type AdminShopRow = z.infer<typeof adminShopRowSchema>;

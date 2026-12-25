@@ -5,6 +5,7 @@ import { Skeleton } from "@/src/components/atoms/Skeleton/Skeleton";
 import { AsyncSection } from "@/src/components/layout/AsyncSection/AsyncSection";
 import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
 import type { DealsBlock } from "@/src/domain/store-deals";
+import type { OriginOption } from "@/src/domain/store-origins";
 import { getStoreDealsAnchorId, hasPurchasablePromo } from "@/src/domain/store-deals";
 import type { UserPlace } from "@/src/domain/user-location";
 import { WaitlistCard } from "@/src/features/waitlist/WaitlistCard";
@@ -24,6 +25,10 @@ export interface StoreDealsTemplateProps {
   /** Deals per type, whatever the active one (the left rail's counts). */
   typeCounts: Record<DealType, number>;
   typeHref: (type: DealType) => string;
+  /** The origins of the shops with a deal (the rail's "Origine des boutiques") and the checked ones. */
+  origins: OriginOption[];
+  selectedOrigins: string[];
+  onOriginsChange: (origins: string[]) => void;
   /** The header's place and radius: the page only lists shops within reach. */
   place: UserPlace;
   radiusKm: number;
@@ -87,6 +92,9 @@ export function StoreDealsTemplate({
   activeType,
   typeCounts,
   typeHref,
+  origins,
+  selectedOrigins,
+  onOriginsChange,
   place,
   radiusKm,
   noShopNearby,
@@ -108,6 +116,9 @@ export function StoreDealsTemplate({
             activeType={activeType}
             counts={typeCounts}
             typeHref={typeHref}
+            origins={isLoading ? [] : origins}
+            selectedOrigins={selectedOrigins}
+            onOriginsChange={onOriginsChange}
             stores={isLoading ? [] : storesWithPromos}
             getSectionAnchor={getStoreDealsAnchorId}
           />

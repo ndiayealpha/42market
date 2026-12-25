@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clickCollectLabel, DEFAULT_HOME_STORE_FILTERS, filterHomeStores, topStoreOrigins } from "./home-store-filters";
+import { clickCollectLabel, DEFAULT_HOME_STORE_FILTERS, filterHomeStores } from "./home-store-filters";
 import type { Store } from "./store";
 
 function store(id: string, overrides: Partial<Store> = {}): Store {
@@ -42,13 +42,6 @@ describe("filterHomeStores", () => {
   it("matches any checked origin and every checked service", () => {
     expect(ids(filterHomeStores(stores, { ...DEFAULT_HOME_STORE_FILTERS, origins: ["Ghana", "Congo"] }))).toEqual(["a", "c"]);
     expect(ids(filterHomeStores(stores, { ...DEFAULT_HOME_STORE_FILTERS, services: ["point-relais-colis", "transfert-argent"] }))).toEqual(["b"]);
-  });
-});
-
-describe("topStoreOrigins", () => {
-  it("ranks origins by number of shops, then alphabetically", () => {
-    expect(topStoreOrigins(stores)).toEqual(["Sénégal", "Congo", "Ghana"]);
-    expect(topStoreOrigins(stores, 1)).toEqual(["Sénégal"]);
   });
 });
 

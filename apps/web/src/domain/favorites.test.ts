@@ -15,6 +15,7 @@ import {
   parseFavoritesTab,
   parseTerroirRegionFilter,
   sortFavoriteProducts,
+  toggleFavoriteStore,
   type FavoriteProduct,
   type FavoriteRecipe,
 } from "./favorites";
@@ -103,6 +104,37 @@ describe("filterFavoriteProducts", () => {
   it("narrows by store slugs and a case-insensitive name search", () => {
     expect(filterFavoriteProducts(products, { terroirRegion: "all", inStockOnly: false, storeSlugs: ["nimba-market"], query: "" })).toEqual([products[1]]);
     expect(filterFavoriteProducts(products, { terroirRegion: "all", inStockOnly: false, storeSlugs: [], query: "carottes" })).toEqual([products[0]]);
+  });
+
+  it("narrows to the shops carrying a checked origin (rail's 'Origine des boutiques')", () => {
+    const originsOfStore = (slug: string) => ({ loirivoire: ["Sénégal", "Ghana"], "nimba-market": ["Guinée"] })[slug];
+    const filters = { terroirRegion: "all" as const, inStockOnly: false, storeSlugs: [], query: "", originsOfStore };
+    expect(filterFavoriteProducts(products, { ...filters, origins: [] })).toHaveLength(2);
+    expect(filterFavoriteProducts(products, { ...filters, origins: ["Ghana"] })).toEqual([products[0]]);
+    expect(filterFavoriteProducts(products, { ...filters, origins: ["Ghana", "Guinée"] })).toHaveLength(2);
+    // A shop whose origins are unknown is out as soon as an origin is checked.
+    expect(filterFavoriteProducts(products, { ...filters, origins: ["Ghana"], originsOfStore: () => undefined })).toEqual([]);
+  });
+});
+
+describe("toggleFavoriteStore", () => {
+  const all = ["loirivoire", "nimba-market", "saveurs"];
+
+  it("unchecks one shop out of 'every shop checked' by keeping the others", () => {
+    expect(toggleFavoriteStore(all, [], "nimba-market")).toEqual(["loirivoire", "saveurs"]);
+  });
+
+  it("clears the filter once every shop is checked again", () => {
+    expect(toggleFavoriteStore(all, ["loirivoire", "saveurs"], "nimba-market")).toEqual([]);
+  });
+
+  it("checks a shop back into a partial selection", () => {
+    expect(toggleFavoriteStore(all, ["loirivoire"], "saveurs")).toEqual(["loirivoire", "saveurs"]);
+  });
+
+  it("never unchecks the last shop shown", () => {
+    expect(toggleFavoriteStore(all, ["loirivoire"], "loirivoire")).toEqual(["loirivoire"]);
+    expect(toggleFavoriteStore(["loirivoire"], [], "loirivoire")).toEqual([]);
   });
 });
 

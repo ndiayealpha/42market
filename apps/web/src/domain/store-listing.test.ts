@@ -5,7 +5,6 @@ import type { Store } from "@/src/domain/store";
 import {
   DEFAULT_STORE_LISTING_FILTERS,
   filterStores,
-  getDeclaredStoreServices,
   getStoreOrigins,
   parseStoreListingOrigins,
   parseStoreListingServices,
@@ -193,13 +192,14 @@ describe("origin and service filters", () => {
     expect(getStoreOrigins(stores)).toEqual(["Mali", "Liban", "Sénégal"]);
   });
 
-  it("lists only declared services, in schema order", () => {
-    expect(getDeclaredStoreServices(stores)).toEqual(["transfert-argent", "envoi-colis"]);
+  it("Click & Collect keeps the shops taking orders right now", () => {
+    const paused = makeStore({ id: "d", acceptsOrders: false });
+    expect(filterStores([...stores, paused], { ...DEFAULT_STORE_LISTING_FILTERS, services: ["click-collect"] }).map((s) => s.id)).toEqual(["a", "b", "c"]);
   });
 
   it("parses comma lists and drops unknown values", () => {
     expect(parseStoreListingOrigins("Mali,Atlantide,Mali", ["Mali", "Liban"])).toEqual(["Mali"]);
     expect(parseStoreListingOrigins(undefined, ["Mali"])).toEqual([]);
-    expect(parseStoreListingServices("envoi-colis,inconnu")).toEqual(["envoi-colis"]);
+    expect(parseStoreListingServices("envoi-colis,inconnu,boucherie-halal,click-collect")).toEqual(["envoi-colis", "click-collect"]);
   });
 });

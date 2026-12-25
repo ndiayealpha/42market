@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Flag } from "@/src/components/atoms/Flag/Flag";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { getAvailableIngredientProducts, RECIPE_DIFFICULTY_CONFIG, type Recipe, recipesWithPhotoFirst } from "@/src/domain/recipe";
+import { RECIPE_DIFFICULTY_CONFIG, recipeBasketFrom, type Recipe, recipesWithPhotoFirst } from "@/src/domain/recipe";
 import { useRecipes } from "@/src/hooks/useRecipes";
 import { formatDuration, formatPrice } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
@@ -15,13 +15,6 @@ import { routes } from "@/src/lib/routing/routes";
 const HOME_RECIPES_COUNT = 4;
 /** Fetched to pick the 4 from: the latest ones with a photo of their dish come first. */
 const HOME_RECIPES_POOL = 12;
-
-/** What the in-stock ingredients cost together: the cheapest real basket for this recipe; null when none is in stock. */
-export function recipeBasketFrom(recipe: Recipe): number | null {
-  const products = getAvailableIngredientProducts(recipe);
-  if (products.length === 0) return null;
-  return Math.round(products.reduce((sum, ingredient) => sum + ingredient.product.price, 0) * 100) / 100;
-}
 
 function HomeRecipeCard({ recipe }: { recipe: Recipe }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -90,7 +83,7 @@ export function HomeRecipesSection() {
           Voir tout ({totalCount}) →
         </Link>
       </div>
-      <ul className="flex gap-2.5">
+      <ul className="grid grid-cols-2 gap-2.5 lg:flex">
         {recipes.map((recipe) => (
           <li key={recipe.id} className="flex min-w-0 flex-1">
             <HomeRecipeCard recipe={recipe} />
@@ -98,7 +91,7 @@ export function HomeRecipesSection() {
         ))}
         {/* Fewer than 4 recipes: keep the Figma card width instead of stretching. */}
         {Array.from({ length: Math.max(0, HOME_RECIPES_COUNT - recipes.length) }).map((_, index) => (
-          <li key={`empty-${index}`} aria-hidden className="flex-1" />
+          <li key={`empty-${index}`} aria-hidden className="hidden flex-1 lg:block" />
         ))}
       </ul>
     </section>

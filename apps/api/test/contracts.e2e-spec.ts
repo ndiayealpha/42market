@@ -4,6 +4,8 @@ import {
   accountSettingsResponseSchema,
   cartResponseSchema,
   favoriteIdsResponseSchema,
+  geoZoneResponseSchema,
+  homePromosResponseSchema,
   merchantOrderDtoSchema,
   merchantActivityResponseSchema,
   merchantOrdersPageResponseSchema,
@@ -127,6 +129,10 @@ describe("API ↔ @42markets/contracts (e2e)", () => {
     expectContract(z.object({ products: z.array(productDtoSchema) }), await get(`/api/v1/products?ids=${products.map((product) => product.id).join(",")}`));
     expectContract(promotionsByShopSchema, await get("/api/v1/promotions/by-shop?perShop=5"));
     expectContract(promotionFiguresSchema, await get(`/api/v1/promotions/figures?shops=${SHOP}`));
+    expectContract(geoZoneResponseSchema, await get("/api/v1/geo/zone?lat=45.44&lng=4.39"));
+    expectContract(geoZoneResponseSchema, await get("/api/v1/geo/zone?lat=43.3&lng=5.4"));
+    expectContract(homePromosResponseSchema, await get("/api/v1/home-promos"));
+    expectContract(homePromosResponseSchema, await get("/api/v1/home-promos?lat=45.44&lng=4.39"));
   });
 
   it("customer space: orders, account, cart, favorites, notifications", async () => {

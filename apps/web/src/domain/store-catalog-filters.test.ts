@@ -58,5 +58,7 @@ describe("getStoreCatalogTitle", () => {
     expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "bons-plans", isAisle: false })).toBe("Bons plans de Épicerie Lys");
     expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "bons-plans", aisleLabel: "Épices", isAisle: true })).toBe("Bons plans · Épices");
     expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "nouveautes", isAisle: false })).toBe("Nouveautés de Épicerie Lys");
+    expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "nouveautes", aisleLabel: "Épices", isAisle: true })).toBe("Nouveautés · Épices");
+    expect(getStoreCatalogTitle({ storeName: "Épicerie Lys", view: "meilleures-ventes", aisleLabel: "Épices", isAisle: true })).toBe("Meilleures ventes · Épices");
   });
 });

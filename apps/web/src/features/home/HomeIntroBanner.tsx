@@ -91,18 +91,18 @@ export function HomeIntroBanner({ readyLabel, onOrder, outOfArea, pending = fals
             )}
           </ul>
           {pending ? (
-            <h2 id="home-intro-title" className="max-w-[560px] font-heading text-[32px] leading-[38px] font-bold text-white">
+            <h2 id="home-intro-title" className="max-w-[560px] font-heading text-[26px] leading-[32px] sm:text-[32px] sm:leading-[38px] font-bold text-white">
               Les épiceries exotiques près de chez vous.
             </h2>
           ) : outOfArea ? (
             <div className="flex max-w-[560px] flex-col gap-2">
-              <h2 id="home-intro-title" className="font-heading text-[32px] leading-[38px] font-bold text-white">
+              <h2 id="home-intro-title" className="font-heading text-[26px] leading-[32px] sm:text-[32px] sm:leading-[38px] font-bold text-white">
                 Pas encore d&apos;épicerie partenaire {outOfArea.areaLabel}.
               </h2>
               <p className="text-sm leading-5 text-white/85">Laissez votre e-mail : nous vous prévenons dès qu&apos;une épicerie ouvre près de chez vous.</p>
             </div>
           ) : (
-            <h2 id="home-intro-title" className="max-w-[560px] font-heading text-[32px] leading-[38px] font-bold text-white">
+            <h2 id="home-intro-title" className="max-w-[560px] font-heading text-[26px] leading-[32px] sm:text-[32px] sm:leading-[38px] font-bold text-white">
               <span className="underline decoration-2 underline-offset-[5px]">Commandez</span> maintenant dans les épiceries exotiques de votre ville.
             </h2>
           )}
@@ -123,11 +123,12 @@ export function HomeIntroBanner({ readyLabel, onOrder, outOfArea, pending = fals
           {!outOfArea && (
             <ol
               aria-label="Comment ça marche"
-              className="flex h-8 items-center gap-1.5 border border-white/40 bg-mk-brown/60 px-[11px] text-xs leading-[17px] text-white backdrop-blur-[2px]"
+              className="flex flex-col items-start gap-1.5 border border-white/40 bg-mk-brown/60 px-[11px] py-2 text-xs leading-[17px] text-white backdrop-blur-[2px] sm:h-8 sm:flex-row sm:items-center sm:py-0"
             >
               {STEPS.map((step, index) => (
                 <li key={step.icon} className="flex items-center gap-1.5">
-                  {index > 0 && <Icon name="arrow-right" size={12} className="mr-0.5 opacity-80" />}
+                  {/* Stacked on phones: no arrow between the steps. */}
+                  {index > 0 && <Icon name="arrow-right" size={12} className="mr-0.5 hidden opacity-80 sm:block" />}
                   <span
                     aria-hidden
                     className="flex size-4 items-center justify-center rounded-full bg-white text-[10px] leading-[15px] font-bold text-mk-brown"

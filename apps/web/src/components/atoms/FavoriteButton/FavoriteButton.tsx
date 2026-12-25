@@ -8,8 +8,8 @@ export interface FavoriteButtonProps {
   isFavorite: boolean;
   /** Full accessible label, e.g. "Ajouter {produit} aux favoris" — built by the caller, which knows the item's name. */
   label: string;
-  /** "solid": the store header's big colored-circle button. "surface": the small white corner button on a ProductCard. */
-  tone?: "solid" | "surface";
+  /** "solid": the store header's big colored-circle button. "surface": the small white corner button on a ProductCard. "outline": the square hairline button of the recipe page's action row. */
+  tone?: "solid" | "surface" | "outline";
   /** Which favorites list this toggles — defaults to "product", the only kind that existed before the Favoris page. */
   kind?: FavoriteKind;
   className?: string;
@@ -40,6 +40,20 @@ export function FavoriteButton({ itemId, isFavorite, label, tone = "surface", ki
         onClick={handleClick}
         className={className}
       />
+    );
+  }
+
+  if (tone === "outline") {
+    return (
+      <button
+        type="button"
+        aria-pressed={isFavorite}
+        aria-label={label}
+        onClick={handleClick}
+        className={`flex h-9 w-9 items-center justify-center border border-mk-line bg-white hover:bg-mk-page ${className}`}
+      >
+        <Icon name="heart" size={16} className={isFavorite ? "text-favorite" : "text-mk-brown"} decorative />
+      </button>
     );
   }
 

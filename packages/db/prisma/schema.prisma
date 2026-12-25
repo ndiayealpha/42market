@@ -183,6 +183,7 @@ model User {
   favorites               Favorite[]
   notifications           Notification[]
   reviews                 Review[]
+  recipeReviews           RecipeReview[]
   pushSubscriptions       PushSubscription[]
   identities              UserIdentity[]
 
@@ -369,6 +370,8 @@ model Product {
   orderItems        OrderItem[]
   /// Recipe ingredients pointing at this product (add-to-cart from a recipe).
   recipeIngredients RecipeIngredient[]
+  /// Home blocks leading to this product (Restrict: it can't be deleted while one does).
+  homePromos        HomePromo[]
 
   @@unique([shopId, slug])
   /// One listing per reference sheet and shop (NULLs — legacy listings — don't collide).
@@ -484,6 +487,13 @@ model Shop {
   /// Last "Envoyer une alerte test" that reached a team member (e-mail or push).
   alertTestedAt         DateTime?           @map("alert_tested_at")
 
+  /// Launch zone the shop belongs to (catalogue scoping, per-zone figures).
+  /// NOT `location`: that is the shop's own point on the map; the zone is the
+  /// coarse area around a city centre. Null until the team (or the shop's
+  /// geolocation) places it; a zone can't be deleted while shops use it.
+  zoneId                 String?             @map("zone_id")
+  zone                   Zone?               @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+
   members                ShopMember[]
   invitations            ShopInvitation[]
   categories             ShopCategory[]
@@ -495,9 +505,34 @@ model Shop {
   contactRequests        ContactRequest[]
   application            MerchantApplication?
   addressChangeRequests  ShopAddressChangeRequest[]
+  /// Home blocks leading to this shop (Restrict: it can't be deleted while one does).
+  homePromos             HomePromo[]
 
   @@index([status])
+  @@index([zoneId])
   @@map("shops")
+}
+
+/// A launch zone: a circle (centre + radius) around a city. Shops belong to at
+/// most one (`Shop.zoneId`); a point resolves to the active zone whose circle
+/// contains it, the nearest centre winning on overlap. No delete: deactivate.
+model Zone {
+  id          String   @id
+  slug        String   @unique
+  name        String
+  countryCode String   @default("FR") @map("country_code")
+  /// PostGIS point, like `Shop.location` (Unsupported: read/written in raw SQL
+  /// only — so `create` is raw too). Not indexed: a handful of rows.
+  center      Unsupported("geography(Point, 4326)")
+  radiusKm    Int      @map("radius_km")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  shops      Shop[]
+  homePromos HomePromoZone[]
+
+  @@map("zones")
 }
 
 /// A shop's aisles ("rayons") — the store page's category rail and the
@@ -927,7 +962,11 @@ model Recipe {
   countries       String[]
   flag            String?
   region          String
+  /// Total time (preparation + cooking, rests included): what listings and the JSON-LD show.
   durationMinutes Int                @map("duration_minutes")
+  /// Optional split of `durationMinutes`; both null = not detailed (the page then shows the total only).
+  prepMinutes     Int?               @map("prep_minutes")
+  cookMinutes     Int?               @map("cook_minutes")
   servings        Int
   difficulty      String
   description     String
@@ -942,9 +981,32 @@ model Recipe {
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime           @updatedAt @map("updated_at")
   ingredients     RecipeIngredient[]
+  reviews         RecipeReview[]
 
   @@index([isPublished, publishedAt])
   @@map("recipes")
+}
+
+/// A signed-in customer's rating of a recipe (1 to 5) with an optional comment —
+/// one per customer and recipe, editable by re-submitting. A recipe's rating is
+/// the average of its PUBLISHED reviews; none exist until customers write them.
+model RecipeReview {
+  id        String         @id
+  recipeId  String         @map("recipe_id")
+  recipe    Recipe         @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  userId    String         @map("user_id")
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 1 to 5.
+  rating    Int
+  comment   String?
+  /// HIDDEN = taken down by the team (never listed, not counted).
+  status    ReviewStatus   @default(PUBLISHED)
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  @@unique([userId, recipeId])
+  @@index([recipeId, status, createdAt])
+  @@map("recipe_reviews")
 }
 
 model RecipeIngredient {
@@ -1056,10 +1118,31 @@ enum HomePromoStatus {
   @@map("home_promo_status")
 }
 
+enum HomePromoKind {
+  SHOP
+  PRODUCT
+  LINK
+
+  @@map("home_promo_kind")
+}
+
+enum HomePromoScope {
+  LOCAL
+  ZONES
+  NATIONAL
+
+  @@map("home_promo_scope")
+}
+
 /// One block of the home page's "Offres en cours & Arrivages" rail, created
 /// from a template (the templates themselves are code: contracts'
 /// HOME_PROMO_TEMPLATE_DEFINITIONS). Visible to visitors only when
-/// PUBLISHED, active and within [starts_at, ends_at).
+/// PUBLISHED, active and within [starts_at, ends_at), then per `kind`/`scope`.
+///
+/// What it leads to (`kind`) and who sees it (`scope`) are columns, not
+/// content, so they're foreign keys and filterable. CHECKs (migration):
+/// SHOP = shop_id only, PRODUCT = product_id only (its shop is the product's),
+/// LINK = neither (free `content.href`); LOCAL isn't allowed for LINK.
 model HomePromo {
   id        String            @id
   template  HomePromoTemplate
@@ -1074,8 +1157,50 @@ model HomePromo {
   createdAt DateTime          @default(now()) @map("created_at")
   updatedAt DateTime          @default(now()) @updatedAt @map("updated_at")
 
+  kind      HomePromoKind     @default(LINK)
+  shopId    String?           @map("shop_id")
+  shop      Shop?             @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  productId String?           @map("product_id")
+  product   Product?          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  /// LOCAL: customers in the target shop's zone · ZONES: those of `zones` · NATIONAL: everyone.
+  scope     HomePromoScope    @default(NATIONAL)
+  zones     HomePromoZone[]
+  stats     HomePromoDailyStat[]
+
   @@index([status, isActive, position])
+  @@index([shopId])
+  @@index([productId])
   @@map("home_promos")
+}
+
+/// The zones of a ZONES block.
+model HomePromoZone {
+  homePromoId String    @map("home_promo_id")
+  homePromo   HomePromo @relation(fields: [homePromoId], references: [id], onDelete: Cascade)
+  zoneId      String    @map("zone_id")
+  zone        Zone      @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+
+  @@id([homePromoId, zoneId])
+  @@index([zoneId])
+  @@map("home_promo_zones")
+}
+
+/// How often a block was shown and clicked, per day and visitor zone — counters
+/// only: no user, no IP, no position (the zone is found from a rounded point and
+/// only its id is kept). `zone_key` is the zone's id, or 'none' outside every
+/// zone: a plain column (not a nullable FK) so the primary key can hold it.
+model HomePromoDailyStat {
+  homePromoId String    @map("home_promo_id")
+  homePromo   HomePromo @relation(fields: [homePromoId], references: [id], onDelete: Cascade)
+  /// The Paris calendar day.
+  day         DateTime  @db.Date
+  zoneKey     String    @default("none") @map("zone_key")
+  impressions Int       @default(0)
+  clicks      Int       @default(0)
+
+  @@id([homePromoId, day, zoneKey])
+  @@index([day])
+  @@map("home_promo_daily_stats")
 }
 
 /// The rail's own settings — a single row (id "home").

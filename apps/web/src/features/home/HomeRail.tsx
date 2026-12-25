@@ -3,10 +3,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import type { MerchantServiceDto } from "@42markets/contracts";
+import { RAIL_ROW, RAIL_ROW_ACTIVE, RAIL_ROW_IDLE, RailCheck, RailGroup, RailShell } from "@/src/components/molecules/RailFilters/RailFilters";
+import { type HomeQuickFilter, type HomeServiceFilter, type HomeStoreFilters, toggleValue } from "@/src/domain/home-store-filters";
+import { STORE_SERVICE_FILTER_LABELS, STORE_SERVICE_FILTERS } from "@/src/domain/store";
+import type { OriginContinentGroup } from "@/src/domain/store-origins";
 
-import { type HomeQuickFilter, homeServiceOptions, type HomeServiceFilter, type HomeStoreFilters, toggleValue } from "@/src/domain/home-store-filters";
-import { STORE_SERVICE_SHORT_LABELS } from "@/src/domain/store";
+import { HomeOriginTree } from "./HomeOriginTree";
 
 const ICONS = "/figma/home";
 
@@ -24,14 +26,11 @@ export interface HomeRailProps {
   filters: HomeStoreFilters;
   onChange: (filters: HomeStoreFilters) => void;
   counts: HomeRailCounts;
-  origins: string[];
-  /** Services declared by the shops around (extra checkboxes beyond the Figma ones). */
-  declaredServices: MerchantServiceDto[];
+  /** The real product origins of the shops around, by continent. */
+  origins: OriginContinentGroup[];
   newArrivalsHref: string;
   favoritesHref: string;
 }
-
-const ROW = "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs leading-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mk-brown";
 
 function RowLabel({ icon, children }: { icon: string; children: ReactNode }) {
   return (
@@ -43,35 +42,21 @@ function RowLabel({ icon, children }: { icon: string; children: ReactNode }) {
   );
 }
 
-function Check({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: ReactNode }) {
-  return (
-    <label className="flex w-full cursor-pointer items-center gap-1.5 text-[11px] leading-[16.5px] text-mk-ink">
-      <input type="checkbox" checked={checked} onChange={onToggle} className="size-3.5 shrink-0 cursor-pointer appearance-none border border-mk-check bg-white bg-center bg-no-repeat checked:border-mk-brown checked:bg-mk-brown checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 14 14%22><path d=%22M3 7.2l2.6 2.6L11 4.4%22 fill=%22none%22 stroke=%22white%22 stroke-width=%221.8%22/></svg>')] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-brown" />
-      <span className="min-w-0 truncate">{children}</span>
-    </label>
-  );
-}
-
-function RailGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex flex-col gap-2.5 border-b border-mk-line/50 px-2.5 pt-2.5 pb-[11px] last:border-b-0">
-      <legend className="float-left w-full text-[10px] leading-[15px] font-bold tracking-[0.5px] text-mk-muted uppercase">{title}</legend>
-      <div className="clear-both flex flex-col gap-1 border-t border-mk-line/40 pt-[7px]">{children}</div>
-    </fieldset>
-  );
-}
-
-/** Figma "LEFT PERSISTENT RAIL": shortcuts, origin filter, in-store services. Every count is real; a shortcut without data is not shown. */
-export function HomeRail({ filters, onChange, counts, origins, declaredServices, newArrivalsHref, favoritesHref }: HomeRailProps) {
+/**
+ * Figma "LEFT PERSISTENT RAIL": shortcuts, origin filter (continent → country),
+ * in-store services. Every count is real; a shortcut without data is not shown
+ * (no "Meilleures ventes": there is no best-seller ranking across the shops).
+ */
+export function HomeRail({ filters, onChange, counts, origins, newArrivalsHref, favoritesHref }: HomeRailProps) {
   const quick = (value: HomeQuickFilter) => ({
     "aria-pressed": filters.quick === value,
     onClick: () => onChange({ ...filters, quick: value }),
-    className: `${ROW} ${filters.quick === value ? "bg-mk-butter font-semibold text-mk-brown" : "text-mk-ink hover:bg-mk-page"}`,
+    className: `${RAIL_ROW} ${filters.quick === value ? RAIL_ROW_ACTIVE : RAIL_ROW_IDLE}`,
   });
   const toggleService = (service: HomeServiceFilter) => onChange({ ...filters, services: toggleValue(filters.services, service) });
 
   return (
-    <aside aria-label="Raccourcis et filtres des épiceries" className="flex flex-col border border-mk-line/70 bg-white p-px">
+    <RailShell label="Raccourcis et filtres des épiceries">
       <nav aria-label="Raccourcis" className="flex flex-col gap-0.5 border-b border-mk-line/50 px-2 pt-2 pb-[9px]">
         <button type="button" {...quick("all")}>
           <RowLabel icon="rail-all-stores">Toutes les épiceries</RowLabel>
@@ -85,35 +70,31 @@ export function HomeRail({ filters, onChange, counts, origins, declaredServices,
           <RowLabel icon="rail-promos">Promos en cours</RowLabel>
           <span className="bg-mk-red px-1.5 py-0.5 text-[10px] font-bold text-white">{counts.promos}</span>
         </button>
-        <Link href={newArrivalsHref} className={`${ROW} text-mk-ink hover:bg-mk-page`}>
+        <Link href={newArrivalsHref} className={`${RAIL_ROW} ${RAIL_ROW_IDLE}`}>
           <RowLabel icon="rail-new">Les nouveautés</RowLabel>
           {counts.newProducts !== null && counts.newProducts > 0 && (
             <span className="text-[10px] font-semibold text-mk-ink">{counts.newProducts >= 100 ? "100+" : counts.newProducts}</span>
           )}
         </Link>
-        <Link href={favoritesHref} className={`${ROW} text-mk-ink hover:bg-mk-page`}>
+        <Link href={favoritesHref} className={`${RAIL_ROW} ${RAIL_ROW_IDLE}`}>
           <RowLabel icon="rail-favorites">Tous mes favoris</RowLabel>
           {counts.favorites !== null && counts.favorites > 0 && <span className="text-[10px] text-mk-muted">{counts.favorites}</span>}
         </Link>
       </nav>
 
       {origins.length > 0 && (
-        <RailGroup title="Explorer par origine">
-          {origins.map((origin) => (
-            <Check key={origin} checked={filters.origins.includes(origin)} onToggle={() => onChange({ ...filters, origins: toggleValue(filters.origins, origin) })}>
-              {origin}
-            </Check>
-          ))}
+        <RailGroup as="fieldset" title="Explorer par origine">
+          <HomeOriginTree groups={origins} selected={filters.origins} onToggle={(origin) => onChange({ ...filters, origins: toggleValue(filters.origins, origin) })} />
         </RailGroup>
       )}
 
-      <RailGroup title="Services en boutique">
-        {homeServiceOptions(declaredServices).map((service) => (
-          <Check key={service} checked={filters.services.includes(service)} onToggle={() => toggleService(service)}>
-            {STORE_SERVICE_SHORT_LABELS[service]}
-          </Check>
+      <RailGroup as="fieldset" title="Services en boutique" contentClassName="pt-1.5 gap-[6.5px]">
+        {STORE_SERVICE_FILTERS.map((service) => (
+          <RailCheck key={service} checked={filters.services.includes(service)} onChange={() => toggleService(service)}>
+            {STORE_SERVICE_FILTER_LABELS[service]}
+          </RailCheck>
         ))}
       </RailGroup>
-    </aside>
+    </RailShell>
   );
 }

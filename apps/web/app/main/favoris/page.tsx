@@ -7,7 +7,7 @@ import { routes } from "@/src/lib/routing/routes";
 import { getAccountProfile } from "@/src/services/account-profile.server";
 
 interface PageProps {
-  searchParams: Promise<{ onglet?: string; tri?: string; terroir?: string; stock?: string; boutiques?: string; q?: string }>;
+  searchParams: Promise<{ onglet?: string; tri?: string; terroir?: string; stock?: string; boutiques?: string; origine?: string; q?: string }>;
 }
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 /** Protected (rule 7) — the first real use of `verifySession` outside the per-store pages. */
 export default async function FavoritesPage({ searchParams }: PageProps) {
   const user = await verifySession(routes.main.favorites);
-  const { onglet, tri, terroir, stock, boutiques, q } = await searchParams;
+  const { onglet, tri, terroir, stock, boutiques, origine, q } = await searchParams;
 
   const profile = await getAccountProfile(user.id);
   const now = new Date();
@@ -33,6 +33,7 @@ export default async function FavoritesPage({ searchParams }: PageProps) {
       terroirRegion={parseTerroirRegionFilter(terroir)}
       inStockOnly={stock === "1"}
       storeSlugs={boutiques ? boutiques.split(",").filter(Boolean) : []}
+      origins={origine ? origine.split(",").filter(Boolean) : []}
       query={q ?? ""}
       now={now}
       lastSyncedAtIso={lastSyncedAtIso}

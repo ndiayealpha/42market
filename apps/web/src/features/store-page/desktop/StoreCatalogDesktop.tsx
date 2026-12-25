@@ -131,7 +131,9 @@ export function StoreCatalogDesktop({
   };
 
   const filtersLeft = filtersPosition === "left";
-  const filterRail = <StoreFilterRail filters={filters} origins={origins} showPromoKinds={isDeals} onChange={setFilters} onReset={resetFilters} />;
+  // On the bons-plans and nouveautés pages the left sidebar carries the promo kinds and the origins (Figma "LEFT PERSISTENT RAIL"); the rail keeps availability and price.
+  const isNew = view === "nouveautes";
+  const filterRail = <StoreFilterRail filters={filters} origins={origins} showPromoKinds={false} showOrigins={!isDeals && !isNew} onChange={setFilters} onReset={resetFilters} />;
   const activeFilterCount = countStoreCatalogFilters(filters);
 
   const crumbs = [
@@ -139,6 +141,7 @@ export function StoreCatalogDesktop({
     { label: "Épiceries", href: routes.main.epiceries },
     { label: store.address ? `${store.name} (${store.address.city})` : store.name, href: scope.type === "rayon" || view !== "tout" ? routes.main.epicerieDetail(store.id) : undefined },
     ...(isDeals ? [{ label: "Bons plans", href: aisle ? routes.main.epicerieBonsPlans(store.id) : undefined }] : []),
+    ...(isNew ? [{ label: "Nouveautés", href: aisle ? `${routes.main.epicerieRayons(store.id)}?vue=nouveautes` : undefined }] : []),
     ...(aisle ? [{ label: aisle.label, href: subcategory ? routes.main.epicerieRayon(store.id, aisle.id) : undefined }] : []),
     ...(subcategory ? [{ label: subcategory }] : []),
   ];
@@ -190,6 +193,9 @@ export function StoreCatalogDesktop({
             view={view}
             dealsCount={dealsCount}
             newCount={newCount}
+            filters={filters}
+            onFiltersChange={setFilters}
+            origins={origins}
             onOpenInfo={() => setInfoOpen(true)}
           />
           {filtersLeft && filterRail}

@@ -42,15 +42,16 @@ export interface StoreDealsSummary {
 
 /**
  * "N boutiques en promotion": a shop counts once at least one of its promos
- * can actually be bought (in stock) — the same rule as the API's
- * `promoCount` behind the home and /main/epiceries counters, so the three
- * pages agree. An out-of-stock promo still shows on its card ("Rupture").
+ * can actually be bought (in stock). The API applies the same rule itself —
+ * its promo lists and counters (`/promotions/*`, the shop cards' promo pill,
+ * `filter=promo`) only hold promotions that run AND are in stock — so the
+ * pages agree; this stays as a guard on the lists the page receives.
  */
 export function countStoresWithPurchasablePromos(stores: Pick<StoreDealsSummary, "products">[]): number {
   return stores.filter(hasPurchasablePromo).length;
 }
 
-/** Same rule, per shop: the /main/bons-plans page only lists the shops it counts (one whose every promo is out of stock is left out). An out-of-stock promo still shows among a listed shop's other promos. */
+/** Same rule, per shop: the /main/bons-plans page only lists the shops it counts (one with no promo left in stock is left out). */
 export function hasPurchasablePromo(store: Pick<StoreDealsSummary, "products">): boolean {
   return store.products.some((product) => !product.isOutOfStock);
 }

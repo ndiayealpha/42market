@@ -38,10 +38,10 @@ describe("planAddressUpdate", () => {
   });
 });
 
-/** A Prisma stand-in recording writes: `$executeRaw` calls are the location updates. */
+/** A Prisma stand-in recording writes: `$executeRaw` calls are the location updates; every point falls in the "z-se" zone (`$queryRaw`). */
 function fakeDb(shop: { status: "PENDING" | "ACTIVE" | "SUSPENDED" }) {
   const state = {
-    shop: { id: "shop-1", ...CURRENT, ...shop, openingHours: {}, name: "NDIAYE", slug: "ndiaye", description: "", neighborhood: "Bellevue", phone: null, imageUrl: null, galleryImageUrls: [], services: [] },
+    shop: { id: "shop-1", ...CURRENT, ...shop, openingHours: {}, name: "NDIAYE", slug: "ndiaye", description: "", neighborhood: "Bellevue", phone: null, imageUrl: null, galleryImageUrls: [], services: [], zoneId: null as string | null },
     locations: [] as Array<{ longitude: unknown; latitude: unknown }>,
     requests: [] as Array<Record<string, unknown>>,
   };
@@ -50,6 +50,12 @@ function fakeDb(shop: { status: "PENDING" | "ACTIVE" | "SUSPENDED" }) {
       findUnique: async () => state.shop,
       findUniqueOrThrow: async () => state.shop,
       update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(state.shop, data),
+      // The automatic zone: only a shop that has none yet.
+      updateMany: async ({ where, data }: { where: { zoneId: null }; data: { zoneId: string } }) => {
+        if (where.zoneId !== null || state.shop.zoneId !== null) return { count: 0 };
+        state.shop.zoneId = data.zoneId;
+        return { count: 1 };
+      },
     },
     user: { findUniqueOrThrow: async () => ({ firstName: "Awa" }) },
     shopAddressChangeRequest: {
@@ -69,6 +75,7 @@ function fakeDb(shop: { status: "PENDING" | "ACTIVE" | "SUSPENDED" }) {
       state.locations.push({ longitude, latitude });
       return 1;
     },
+    $queryRaw: async () => [{ id: "z-se", slug: "saint-etienne", name: "Saint-Étienne" }],
     $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(client),
   };
   return { prisma: { client } as unknown as PrismaService, state };
@@ -90,6 +97,7 @@ describe("MerchantProfileService.update — address", () => {
     expect(result.addressUpdate).toBe("located");
     expect(result.address.street).toBe("3 place Jean Jaurès");
     expect(state.locations).toEqual([{ longitude: 4.39, latitude: 45.43 }]);
+    expect(state.shop.zoneId).toBe("z-se");
     expect(state.requests).toHaveLength(0);
   });
 

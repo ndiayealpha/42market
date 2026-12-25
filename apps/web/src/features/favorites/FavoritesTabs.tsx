@@ -27,9 +27,9 @@ function countFor(tab: FavoritesTab, counts: FavoritesCounts): number {
 /** `role="tablist"`/`role="tab"`/`aria-selected` on navigating `Link`s — same convention as `AuthTabs`/`DayTabs`, replacing this page's earlier `<nav>+aria-current` fallback now that the spec explicitly calls for the ARIA tablist pattern here. */
 export function FavoritesTabs({ active, counts, getTabHref, lastSyncedAtIso, now }: FavoritesTabsProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      {/* Scrolls sideways on a narrow phone instead of widening the page. */}
-      <div role="tablist" aria-label="Favoris" className="-mx-4 flex max-w-[calc(100%+2rem)] items-center gap-4 overflow-x-auto px-4 sm:mx-0 sm:max-w-none sm:gap-6 sm:overflow-visible sm:px-0">
+    <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
+      {/* Scrolls sideways on a narrow phone instead of widening the page. From 1024px the left rail carries the same links. */}
+      <div role="tablist" aria-label="Favoris" className="-mx-4 flex max-w-[calc(100%+2rem)] items-center gap-4 overflow-x-auto px-4 sm:mx-0 sm:max-w-none sm:gap-6 sm:overflow-visible sm:px-0 lg:hidden">
         {TABS.map(({ tab, label }) => {
           const isActive = tab === active;
           const count = countFor(tab, counts);

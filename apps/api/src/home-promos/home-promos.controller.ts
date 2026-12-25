@@ -2,10 +2,16 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post
 import {
   type CreateHomePromoRequest,
   createHomePromoRequestSchema,
+  type HomePromoEventsRequest,
+  homePromoEventsRequestSchema,
+  type HomePromoProductSearchQuery,
+  homePromoProductSearchQuerySchema,
   type HomePromoSettings,
   homePromoSettingsSchema,
-  type HomePromoTargetSearchQuery,
-  homePromoTargetSearchQuerySchema,
+  type HomePromoShopSearchQuery,
+  homePromoShopSearchQuerySchema,
+  type HomePromosQuery,
+  homePromosQuerySchema,
   IMAGE_UPLOAD_RULES,
   type ReorderHomePromosRequest,
   reorderHomePromosRequestSchema,
@@ -14,22 +20,39 @@ import {
 } from "@42markets/contracts";
 
 import { AdminGuard } from "../admin/admin.guard.js";
+import { throttleLimit } from "../auth/auth.controller.js";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import { AppExceptionFilter } from "../common/app-exception.filter.js";
 import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { fileInterceptor } from "../storage/uploads.controller.js";
 import { type UploadedFileLike, UploadsService } from "../storage/uploads.service.js";
+import { HomePromoStatsService } from "./home-promo-stats.service.js";
 import { HomePromosService } from "./home-promos.service.js";
 
-/** PUBLIC — what the home page's "Offres en cours & Arrivages" rail shows right now. */
+// See app.module.ts's comment on this same dynamic import.
+const { Throttle } = await import("@nestjs/throttler");
+
+/** PUBLIC — what the home page's "Offres en cours & Arrivages" rail shows right now to a visitor at `lat`/`lng` (optional: without a position, national blocks only). */
 @Controller("api/v1/home-promos")
 @UseFilters(AppExceptionFilter)
 export class HomePromosController {
-  constructor(private readonly promos: HomePromosService) {}
+  constructor(
+    private readonly promos: HomePromosService,
+    private readonly stats: HomePromoStatsService
+  ) {}
 
   @Get()
-  async list() {
-    return { success: true, message: "OK", data: await this.promos.publicView() };
+  async list(@Query(new ZodValidationPipe(homePromosQuerySchema)) query: HomePromosQuery) {
+    return { success: true, message: "OK", data: await this.promos.publicView(query) };
+  }
+
+  /** What a visitor's page saw and clicked (up to 20 events): daily counters per zone, nothing personal. */
+  @Post("events")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: throttleLimit(30), ttl: 60_000 } })
+  async events(@Body(new ZodValidationPipe(homePromoEventsRequestSchema)) body: HomePromoEventsRequest) {
+    await this.stats.record(body);
+    return { success: true, message: "OK", data: {} };
   }
 }
 
@@ -40,6 +63,7 @@ export class HomePromosController {
 export class AdminHomePromosController {
   constructor(
     private readonly promos: HomePromosService,
+    private readonly stats: HomePromoStatsService,
     private readonly uploads: UploadsService
   ) {}
 
@@ -48,13 +72,19 @@ export class AdminHomePromosController {
     return { success: true, message: "OK", data: await this.promos.adminView() };
   }
 
+  /** Each block's impressions and clicks over the last 7 and 30 days. */
+  @Get("stats")
+  async statistics() {
+    return { success: true, message: "OK", data: await this.stats.summary() };
+  }
+
   @Get("targets/shops")
-  async searchShops(@Query(new ZodValidationPipe(homePromoTargetSearchQuerySchema)) query: HomePromoTargetSearchQuery) {
+  async searchShops(@Query(new ZodValidationPipe(homePromoShopSearchQuerySchema)) query: HomePromoShopSearchQuery) {
     return { success: true, message: "OK", data: { shops: await this.promos.searchShops(query) } };
   }
 
   @Get("targets/products")
-  async searchProducts(@Query(new ZodValidationPipe(homePromoTargetSearchQuerySchema)) query: HomePromoTargetSearchQuery) {
+  async searchProducts(@Query(new ZodValidationPipe(homePromoProductSearchQuerySchema)) query: HomePromoProductSearchQuery) {
     return { success: true, message: "OK", data: { products: await this.promos.searchProducts(query) } };
   }
 

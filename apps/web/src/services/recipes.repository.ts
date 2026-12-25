@@ -1,5 +1,8 @@
 import type {
   RecipeDto,
+  RecipeReviewDto,
+  RecipeReviewRequest,
+  RecipeReviewsPageResponse,
   RecipesPageResponse,
   RecipeSortDto,
 } from "@42markets/contracts";
@@ -31,9 +34,32 @@ export interface ListRecipesParams {
   limit?: number;
 }
 
+/** `POST /recipes/:slug/reviews` answer: the caller's review and the recipe's new rating. */
+export interface SubmittedRecipeReview {
+  review: RecipeReviewDto;
+  ratingAverage: number | null;
+  reviewCount: number;
+}
+
+/** Raised when the API refuses a review — `message` is its own French message. */
+export class RecipeReviewError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | undefined,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "RecipeReviewError";
+  }
+}
+
 export interface RecipesRepository {
   list(params?: ListRecipesParams): Promise<RecipesPage>;
   getBySlug(slug: string): Promise<Recipe | null>;
+  /** Published reviews of a recipe, newest first. */
+  listReviews(slug: string, cursor?: number, limit?: number): Promise<RecipeReviewsPageResponse>;
+  /** Signed-in customers only (the session cookie goes through apps/web's own route). */
+  submitReview(slug: string, input: RecipeReviewRequest): Promise<SubmittedRecipeReview>;
 }
 
 export function toRecipe(dto: RecipeDto): Recipe {
@@ -46,10 +72,13 @@ export function toRecipe(dto: RecipeDto): Recipe {
     flag: (dto.flag ?? "fr") as FlagCode,
     region: dto.region as TerroirRegionSlug,
     durationMinutes: dto.durationMinutes,
+    prepMinutes: dto.prepMinutes ?? undefined,
+    cookMinutes: dto.cookMinutes ?? undefined,
     servings: dto.servings,
     difficulty: dto.difficulty,
     description: dto.description,
     image: { src: dto.imageUrl ?? undefined, alt: dto.imageAlt },
+    rating: dto.ratingAverage !== null && dto.reviewCount > 0 ? { average: dto.ratingAverage, count: dto.reviewCount } : undefined,
     originTag: dto.originTag ?? undefined,
     originBadge: dto.originBadge ?? undefined,
     publishedAtIso: dto.publishedAtIso,
@@ -143,5 +172,28 @@ export const recipesRepository: RecipesRepository = {
       throw new Error(`GET /recipes/${slug} failed with ${response.status}`);
     const json: { data: { recipe: RecipeDto } } = await response.json();
     return toRecipe(json.data.recipe);
+  },
+
+  async listReviews(slug, cursor = 0, limit = 5) {
+    const response = await fetch(
+      publicApiUrl(`/recipes/${encodeURIComponent(slug)}/reviews?cursor=${cursor}&limit=${limit}`),
+      { cache: "no-store" },
+    );
+    if (!response.ok)
+      throw new Error(`GET /recipes/${slug}/reviews failed with ${response.status}`);
+    const json: { data: RecipeReviewsPageResponse } = await response.json();
+    return json.data;
+  },
+
+  async submitReview(slug, input) {
+    const response = await fetch(`/api/recipes/${encodeURIComponent(slug)}/reviews`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const json: { data?: SubmittedRecipeReview; message?: string; code?: string } = await response.json().catch(() => ({}));
+    if (!response.ok || !json.data)
+      throw new RecipeReviewError(json.message ?? "Une erreur est survenue. Réessayez dans un instant.", json.code, response.status);
+    return json.data;
   },
 };

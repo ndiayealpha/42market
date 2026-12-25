@@ -8,7 +8,6 @@ import { EmptyState } from "@/src/components/molecules/EmptyState/EmptyState";
 import {
   filterStores,
   formatStoreCountLabel,
-  getDeclaredStoreServices,
   getStoreNeighborhoods,
   getStoreOrigins,
   sortStores,
@@ -16,6 +15,7 @@ import {
   type StoreListingFilters as StoreListingFiltersValue,
   type StoreListingSort,
 } from "@/src/domain/store-listing";
+import { STORE_SERVICE_FILTERS } from "@/src/domain/store";
 import { formatSearchArea } from "@/src/domain/user-location";
 import { HomeNetworkCta } from "@/src/features/home/HomeNetworkCta";
 import { ExclusiveOrderBanner } from "@/src/features/store-deals/ExclusiveOrderBanner";
@@ -95,7 +95,7 @@ export function EpiceriesListingView({ filters, sort }: EpiceriesListingViewProp
             filters={filters}
             counts={counts}
             origins={getStoreOrigins(nearbyStores).slice(0, SIDEBAR_ORIGINS_LIMIT)}
-            services={getDeclaredStoreServices(nearbyStores)}
+            services={STORE_SERVICE_FILTERS}
             onChange={(nextFilters) => navigate(nextFilters, sort)}
           />
         </div>

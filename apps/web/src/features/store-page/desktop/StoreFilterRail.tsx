@@ -11,6 +11,8 @@ export interface StoreFilterRailProps {
   origins: string[];
   /** Bons-plans page: the "Type de promo" group. */
   showPromoKinds?: boolean;
+  /** Default true. The "Origine" group moves into the left sidebar on the bons-plans and nouveautés pages (Figma "LEFT PERSISTENT RAIL"). */
+  showOrigins?: boolean;
   onChange: (filters: StoreCatalogFilters) => void;
   onReset: () => void;
   /** "sheet": inside the phone bottom sheet, which has its own title and reset button. */
@@ -28,9 +30,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
+export function Checkbox({ checked, onChange, children, className = "gap-2 text-xs" }: { checked: boolean; onChange: () => void; children: ReactNode; className?: string }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-xs leading-4 text-mk-ink">
+    <label className={`flex cursor-pointer items-center leading-4 text-mk-ink ${className}`}>
       <span className="relative flex size-4 shrink-0">
         <input
           type="checkbox"
@@ -67,7 +69,7 @@ function Radio({ name, checked, onChange, children }: { name: string; checked: b
  * Halal, Végan, Origine certifiée) is left out: products carry no such
  * label yet, and a filter that can match nothing would only mislead.
  */
-export function StoreFilterRail({ filters, origins, showPromoKinds = false, onChange, onReset, variant = "rail" }: StoreFilterRailProps) {
+export function StoreFilterRail({ filters, origins, showPromoKinds = false, showOrigins = true, onChange, onReset, variant = "rail" }: StoreFilterRailProps) {
   const setPrice = (price: StorePriceRange) => onChange({ ...filters, price });
   const toggleOrigin = (origin: string) =>
     onChange({ ...filters, origins: filters.origins.includes(origin) ? filters.origins.filter((value) => value !== origin) : [...filters.origins, origin] });
@@ -112,7 +114,7 @@ export function StoreFilterRail({ filters, origins, showPromoKinds = false, onCh
         ))}
       </Group>
 
-      {origins.length > 0 && (
+      {showOrigins && origins.length > 0 && (
         <Group title="Origine">
           {origins.map((origin) => (
             <Checkbox key={origin} checked={filters.origins.includes(origin)} onChange={() => toggleOrigin(origin)}>

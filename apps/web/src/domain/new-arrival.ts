@@ -5,6 +5,8 @@ export interface NewArrivalProduct {
   name: string;
   image: { src: string; alt: string; fit?: "cover" | "contain" };
   price: number;
+  /** The crossed-out regular price while a promotion runs. */
+  compareAtPrice?: number;
   /** "/ pièce", "/ 500g", "/ kg" — shown next to the price, not part of it. */
   unit: string;
   origin: string;

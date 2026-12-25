@@ -33,13 +33,19 @@ export interface StoreCatalogRepository {
   getAisles(storeSlug: string): Promise<Category[]>;
   getProducts(storeSlug: string, scope: CatalogScope, sort: CatalogSortOption, page: number): Promise<ProductsPage>;
   getStoreProducts(storeSlug: string, request: StoreProductsRequest, page: number): Promise<StoreProductsPage>;
-  /** How many products a left-rail shortcut holds ("Bons plans 100", "Nouveautés 12"). */
-  countProducts(storeSlug: string, filter: NonNullable<ProductsQuery["filter"]>): Promise<number>;
+  /** How many products a left-rail shortcut holds ("Bons plans 100", "Nouveautés 12", "Ventes flash 47"). */
+  countProducts(storeSlug: string, filter: NonNullable<ProductsQuery["filter"]>, promoKind?: ProductsQuery["promoKind"]): Promise<number>;
+  /** How many of a shortcut's products each aisle holds ("Rayons en promotion", "Rayons en arrivage") — aisle slug → count, aisles with none left out. */
+  countProductsByAisle(storeSlug: string, filter: NonNullable<ProductsQuery["filter"]>): Promise<Record<string, number>>;
 }
 
 export const STORE_PRODUCTS_PAGE_SIZE = 20;
 
 export const PRODUCTS_PAGE_SIZE = 24;
+
+/** Pages of 100 (the API's maximum) walked to tally a shortcut's products by aisle — a shop has a few hundred at most; the cap only stops a runaway loop. */
+const AISLE_COUNT_PAGE_SIZE = 100;
+const AISLE_COUNT_MAX_PAGES = 20;
 
 /**
  * Aisles and products come from the database (`GET /shops/:slug/categories`,
@@ -89,8 +95,19 @@ export const storeCatalogRepository: StoreCatalogRepository = {
     };
   },
 
-  async countProducts(storeSlug, filter) {
-    const result = await productsApi.listShopProducts(storeSlug, { filter, pageSize: 1 });
+  async countProducts(storeSlug, filter, promoKind) {
+    const result = await productsApi.listShopProducts(storeSlug, { filter, promoKind, pageSize: 1 });
     return result.totalCount;
+  },
+
+  async countProductsByAisle(storeSlug, filter) {
+    // One walk over the products (a request per aisle would burn the per-IP rate limit on a shop with many aisles).
+    const counts: Record<string, number> = {};
+    for (let page = 1; page <= AISLE_COUNT_MAX_PAGES; page++) {
+      const result = await productsApi.listShopProducts(storeSlug, { filter, page, pageSize: AISLE_COUNT_PAGE_SIZE });
+      for (const product of result.products) counts[product.aisleSlug] = (counts[product.aisleSlug] ?? 0) + 1;
+      if (page * result.pageSize >= result.totalCount) break;
+    }
+    return counts;
   },
 };

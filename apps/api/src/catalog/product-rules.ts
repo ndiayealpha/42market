@@ -1,5 +1,5 @@
 import type { ProductDto, ProductTagDto } from "@42markets/contracts";
-import type { Product, ProductTag, ShopCategory } from "@42markets/db";
+import { Prisma, type Product, type ProductTag, type ShopCategory } from "@42markets/db";
 
 /**
  * The single place where a product's derived states are computed — never
@@ -13,12 +13,46 @@ export const SHORT_DATED_DAYS = 3;
 
 type PromoFields = Pick<Product, "price" | "compareAtPrice" | "promoStartsAt" | "promoEndsAt">;
 
-/** A crossed-out price is shown only when it's genuinely higher and inside its (optional) window. */
+/**
+ * THE promotion rule — every price, list and counter goes through the
+ * definitions below (TS, Prisma filter, SQL fragment: keep them in step).
+ *
+ * Running: a crossed-out price above the price, now inside
+ * [promoStartsAt, promoEndsAt) — start included, end excluded, both optional.
+ * Displayable: running AND in stock — what the public promo lists and
+ * counters show, so they all give the same figures.
+ */
 export function isPromoRunning(product: PromoFields, now: Date): boolean {
   if (product.compareAtPrice == null || product.compareAtPrice <= product.price) return false;
   if (product.promoStartsAt && product.promoStartsAt > now) return false;
-  if (product.promoEndsAt && product.promoEndsAt < now) return false;
+  if (product.promoEndsAt && product.promoEndsAt <= now) return false;
   return true;
+}
+
+export function isPromoDisplayable(product: PromoFields & Pick<Product, "stockQuantity">, now: Date): boolean {
+  return product.stockQuantity > 0 && isPromoRunning(product, now);
+}
+
+/** `now` inside the promotion's optional window. */
+export function promoWindowWhere(now: Date): Prisma.ProductWhereInput {
+  return { AND: [{ OR: [{ promoStartsAt: null }, { promoStartsAt: { lte: now } }] }, { OR: [{ promoEndsAt: null }, { promoEndsAt: { gt: now } }] }] };
+}
+
+/** `isPromoRunning` as a Prisma filter (the price comparison is a field reference, so paging and counts stay in SQL). */
+export function runningPromoWhere(fields: Prisma.ProductFieldRefs, now: Date): Prisma.ProductWhereInput {
+  return { compareAtPrice: { not: null, gt: fields.price }, ...promoWindowWhere(now) };
+}
+
+/** `isPromoDisplayable` as a Prisma filter. */
+export function displayablePromoWhere(fields: Prisma.ProductFieldRefs, now: Date): Prisma.ProductWhereInput {
+  return { stockQuantity: { gt: 0 }, ...runningPromoWhere(fields, now) };
+}
+
+/** `isPromoDisplayable` as a SQL fragment over `products p` — the one raw-SQL copy of the rule. */
+export function displayablePromoSql(now: Date): Prisma.Sql {
+  return Prisma.sql`p.stock_quantity > 0 AND p.compare_at_price IS NOT NULL AND p.compare_at_price > p.price
+      AND (p.promo_starts_at IS NULL OR p.promo_starts_at <= ${now})
+      AND (p.promo_ends_at IS NULL OR p.promo_ends_at > ${now})`;
 }
 
 /**

@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
+import { ProductPrice } from "@/src/components/atoms/ProductPrice/ProductPrice";
 import { MaskIcon } from "@/src/features/home/MaskIcon";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
-import { formatPrice } from "@/src/lib/format";
 
 export type ProductTileBadgeTone = "promo" | "new" | "light";
 
@@ -82,11 +82,13 @@ export function ProductTile({
   const { updateQuantity } = useCartLinesActions();
   const cartLine = cart.storeSlug === storeSlug ? cart.lines.find((line) => line.productId === id) : undefined;
   const inCart = cartLine?.quantity ?? 0;
-  const discounted = compareAtPrice != null && compareAtPrice > price;
 
+  // Thin light frame (as the deals and arrivals cards), a shade darker on hover: the card stays distinct on the white site.
   return (
-    <article className={`group relative flex h-full flex-col ${isOutOfStock ? "opacity-70" : ""}`}>
-      <div className="relative aspect-square overflow-hidden rounded-xl bg-mk-page">
+    <article
+      className={`group relative flex h-full flex-col overflow-hidden rounded-xl border border-mk-line/60 bg-white transition-colors hover:border-mk-line motion-reduce:transition-none ${isOutOfStock ? "opacity-70" : ""}`}
+    >
+      <div className="relative aspect-square overflow-hidden bg-mk-page">
         {imageFailed || !image.src ? (
           <Image src="/logo-mark.svg" alt="" fill sizes="184px" className="object-contain p-10 opacity-25" />
         ) : (
@@ -158,17 +160,9 @@ export function ProductTile({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-0.5 pt-2">
-        <p className="flex items-baseline gap-1.5">
-          <span className={`text-[15px] leading-5 font-bold ${discounted ? "text-mk-red" : "text-mk-brown"}`}>{formatPrice(price)}</span>
-          {discounted && (
-            <span className="text-[11px] leading-4 text-mk-muted line-through">
-              <span className="sr-only">au lieu de </span>
-              {formatPrice(compareAtPrice)}
-            </span>
-          )}
-          {priceSuffix && <span className="text-[11px] leading-4 text-mk-muted">{priceSuffix}</span>}
-        </p>
+      <div className="flex flex-1 flex-col gap-0.5 px-2.5 pt-2 pb-2.5">
+        {/* The photo carries the discount pill: the price shows the crossed-out price only. */}
+        <ProductPrice price={price} compareAtPrice={compareAtPrice} suffix={priceSuffix} badge={false} />
         <h3 className="line-clamp-2 text-[13px] leading-[18px] font-semibold text-mk-brown">
           <Link
             href={href}
