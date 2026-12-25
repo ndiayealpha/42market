@@ -10,7 +10,7 @@ export function HowItWorksSteps() {
   return (
     <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {howItWorksSteps(rules).map((step) => (
-        <li key={step.number}>
+        <li key={step.number} className="h-full">
           <HowItWorksStepCard step={step} />
         </li>
       ))}

@@ -4,7 +4,7 @@ import { AboutTemplate } from "@/src/features/about/AboutTemplate";
 import { routes } from "@/src/lib/routing/routes";
 
 export const metadata: Metadata = {
-  title: "À propos de 42 Markets | Le goût de chez nous, partout en France",
+  title: "À propos de 42 Markets | Le goût de chez nous, près de chez vous",
   description: "L'histoire de Sam & Amadou et le manifeste derrière 42 Markets, la marketplace des épiceries de quartier indépendantes.",
   alternates: { canonical: routes.main.about },
 };

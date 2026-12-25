@@ -1,13 +1,14 @@
 import { sortFaqItems, type FaqItem } from "@/src/domain/faq";
-import { FAQ_ITEMS } from "@/src/data/faq.mock";
+import { buildFaqItems, type FaqRules } from "@/src/data/faq.mock";
 
 export interface FaqRepository {
-  list(category?: string | null): Promise<FaqItem[]>;
+  /** The answers quote the platform rules in force (pickup lead time, express time…), hence the `rules` argument. */
+  list(rules: FaqRules, category?: string | null): Promise<FaqItem[]>;
 }
 
 export const mockFaqRepository: FaqRepository = {
-  async list(category) {
-    const items = category ? FAQ_ITEMS.filter((item) => item.category === category) : FAQ_ITEMS;
-    return sortFaqItems(items);
+  async list(rules, category) {
+    const items = buildFaqItems(rules);
+    return sortFaqItems(category ? items.filter((item) => item.category === category) : items);
   },
 };

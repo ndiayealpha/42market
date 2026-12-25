@@ -6,15 +6,17 @@ import { JoinCta } from "./JoinCta";
 import { RecipeBasketTeaser } from "./RecipeBasketTeaser";
 import { ValuesSection } from "./ValuesSection";
 
-/** Pure, static page — no fetch, no client interactivity, so no View/hook layer is needed above this template. */
+/** Pure, static page (the express time is read from the platform rules inside `HowItWorksSteps`). `mk-square`: the Figma is square-cornered. */
 export function HowItWorksTemplate() {
   return (
-    <Container className="flex flex-col gap-12 py-10">
-      <HowItWorksHero />
-      <HowItWorksSteps />
-      <RecipeBasketTeaser />
-      <JoinCta />
-      <ValuesSection />
-    </Container>
+    <div className="mk-square">
+      <Container className="flex flex-col gap-12 py-10 sm:gap-14 sm:py-14">
+        <HowItWorksHero />
+        <HowItWorksSteps />
+        <RecipeBasketTeaser />
+        <JoinCta />
+        <ValuesSection />
+      </Container>
+    </div>
   );
 }

@@ -1,16 +1,12 @@
-import { Chip } from "@/src/components/atoms/Chip/Chip";
-
 export function FaqHero() {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <Chip tone="cream" size="sm" shape="pill" uppercase className="font-bold">
-        Foire Aux Questions
-      </Chip>
-      <h1 className="max-w-2xl text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">
-        100% Click &amp; Collect en Épicerie
+      <span className="inline-flex items-center bg-mk-olive px-3 py-1 text-[13px] leading-4 font-bold text-mk-olive-ink uppercase">Foire Aux Questions</span>
+      <h1 className="max-w-3xl font-heading text-3xl leading-tight font-extrabold tracking-[-0.02em] text-mk-brown sm:text-[40px]">
+        FAQ Diaspora &amp; Connaissance du Marché
       </h1>
-      <p className="max-w-2xl text-sm text-ink-muted sm:text-base">
-        Toutes les réponses sur la réservation, le retrait en boutique et le fonctionnement de 42 Markets.
+      <p className="max-w-2xl text-sm text-mk-muted sm:text-base">
+        Réponses concrètes aux questions les plus fréquentes sur la commande, le paiement et le retrait en épicerie.
       </p>
     </div>
   );

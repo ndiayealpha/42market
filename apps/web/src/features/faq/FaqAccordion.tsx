@@ -30,7 +30,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
         const triggerId = `faq-trigger-${item.slug}`;
         const panelId = `faq-panel-${item.slug}`;
         return (
-          <div key={item.id} id={item.slug} className="scroll-mt-24 rounded-2xl bg-surface shadow-card">
+          <div key={item.id} id={item.slug} className="scroll-mt-24 rounded-2xl bg-mk-page">
             <h3>
               <button
                 type="button"
@@ -38,13 +38,13 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => toggle(item.id)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-bold text-foreground-strong sm:text-base"
+                className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left font-heading text-base font-bold text-mk-brown sm:px-6 sm:text-lg"
               >
                 {item.question}
                 <Icon name="chevron-down" size={20} className={`shrink-0 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`} />
               </button>
             </h3>
-            <div id={panelId} role="region" aria-labelledby={triggerId} hidden={!isOpen} className="flex flex-col gap-3 px-5 pb-4 text-sm leading-relaxed text-ink-muted">
+            <div id={panelId} role="region" aria-labelledby={triggerId} hidden={!isOpen} className="flex flex-col gap-3 px-5 pb-6 text-sm leading-7 text-mk-muted sm:px-6 sm:text-base">
               <p>{item.answer}</p>
               {item.relatedLink && (
                 <ButtonLink href={item.relatedLink.href} variant="soft" className="self-start">

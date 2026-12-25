@@ -2,22 +2,36 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
+import { LEGAL_DOCUMENTS, LEGAL_ENTITY } from "@/src/config/legal-entity";
 import { routes } from "@/src/lib/routing/routes";
 
 import { CopyTextButton } from "../LegalActions";
-import { LegalDocument, LegalLead, LegalLink, LegalMeta, LegalNote, LegalP, LegalQuote, LegalRule, LegalSubheading, LegalTerms, LegalTitle } from "../LegalDocument";
+import {
+  LegalDocument,
+  LegalEmail,
+  LegalLead,
+  LegalLink,
+  LegalMeta,
+  LegalNote,
+  LegalP,
+  LegalQuote,
+  LegalRule,
+  LegalSubheading,
+  LegalTerms,
+  LegalText,
+  LegalTitle,
+} from "../LegalDocument";
 
-const WITHDRAWAL_FORM = `À l'attention de : 42 Markets SAS / Service Rétractations Client
-Adresse postale : 1 Place Jean Jaurès, 42000 Saint-Étienne
-Courriel : support@42markets.com
+const WITHDRAWAL_FORM = `À l'attention de : [Nom de l'épicerie vendeuse]
+Adresse postale : [Adresse de l'épicerie, indiquée sur sa page 42 Markets]
+Courriel : [Adresse e-mail de l'épicerie, si elle en a communiqué une]
 
 Je vous notifie par la présente ma rétractation du contrat portant sur la vente du bien / des biens ci-dessous :
 
-- Numéro de commande : [Indiquer votre n° de commande, ex: #42M-8921]
-- Boutique partenaire concernée : [Nom de la boutique ou commerçant]
-- Désignation du/des produit(s) sec(s) éligible(s) : [Description précise des produits sous emballage intact]
+- Numéro de commande : [Indiquer votre n° de commande, ex : CMD-AB12CD]
+- Désignation du/des produit(s) non périssable(s) concerné(s) : [Description précise des produits sous emballage intact]
 - Date de commande : [JJ/MM/AAAA]
-- Date de réception du colis : [JJ/MM/AAAA]
+- Date de réception (retrait en boutique) : [JJ/MM/AAAA]
 
 Nom et prénom du consommateur : [Votre nom complet]
 Adresse postale du consommateur : [Votre adresse complète]
@@ -54,8 +68,10 @@ function Items({ children }: { children: ReactNode[] }) {
   );
 }
 
-/** Figma "Médiation de la Consommation & Droit de Rétractation". */
+/** Figma "Médiation de la Consommation & Droit de Rétractation" — mediator and company identity come from src/config/legal-entity.ts. */
 export function MediationContent() {
+  const { company, emails, mediator, site } = LEGAL_ENTITY;
+
   return (
     <LegalDocument title="Médiation & rétractation">
       <LegalMeta>
@@ -63,149 +79,129 @@ export function MediationContent() {
         <span className="font-semibold tracking-wide uppercase">Conformité Articles L.612-1, R.616-1 &amp; L.221-18 et suiv.</span>
       </LegalMeta>
       <LegalTitle>Médiation de la Consommation &amp; Droit de Rétractation</LegalTitle>
-      <LegalLead>
-        Un cadre contractuel clair, protecteur et conforme au Code de la consommation pour les acheteurs de la place de marché 42 Markets (Saint-Étienne &amp; Loire).
-      </LegalLead>
+      <LegalLead>Un cadre clair, conforme au Code de la consommation, pour les acheteurs de la place de marché {site.name}.</LegalLead>
       <LegalRule />
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
         <span className="inline-flex items-center gap-2">
           <Icon name="store" size={16} decorative />
-          42 Markets SAS — RCS Saint-Étienne
+          <LegalText value={company.name} />
         </span>
         <span className="inline-flex items-center gap-2">
           <Icon name="clock" size={16} decorative />
-          Mise à jour réglementaire : Mai 2025
+          Dernière mise à jour : {LEGAL_DOCUMENTS.updatedAt}
         </span>
       </div>
       <LegalRule />
 
       <div className="flex flex-col">
-        <Step n={1} id="reclamations" title="Règlement amiable des litiges & Réclamations">
+        <Step n={1} id="reclamations" title="Règlement amiable des litiges & réclamations">
           <LegalP>
-            En cas de différend ou de non-conformité constatée lors de votre achat auprès d&apos;un commerçant partenaire ou sur les services de la plateforme, une démarche amiable préalable
-            est obligatoire.
+            En cas de différend ou de non-conformité constatée lors de votre achat auprès d&apos;une épicerie partenaire ou sur les services de la plateforme, une démarche amiable préalable est
+            nécessaire : adressez d&apos;abord votre réclamation à l&apos;épicerie (ses coordonnées figurent sur sa page) ou à {site.name}.
           </LegalP>
           <LegalP>
-            Conformément aux dispositions de l&apos;article L.612-2 du Code de la consommation, une réclamation ne peut être examinée par le médiateur de la consommation que si le consommateur
-            justifie avoir tenté, au préalable, de résoudre son litige directement auprès de nos services par une réclamation écrite.
+            Conformément à l&apos;article L.612-2 du Code de la consommation, une réclamation ne peut être examinée par le médiateur de la consommation que si le consommateur justifie avoir tenté,
+            au préalable, de résoudre son litige directement auprès du professionnel par une réclamation écrite.
           </LegalP>
           <LegalQuote>
-            <p className="font-semibold text-foreground-strong">Service Réclamations &amp; Litiges 42 Markets</p>
+            <p className="font-semibold text-foreground-strong">Réclamations {site.name}</p>
             <p>
-              Courriel : <LegalLink href="mailto:support@42markets.com">support@42markets.com</LegalLink>
+              Formulaire : <LegalLink href={`${routes.main.contact}?motif=probleme`}>formulaire de contact</LegalLink> (motif « Signaler un problème »)
             </p>
-            <p className="text-sm text-muted-foreground">
-              Délai moyen de prise en charge et de médiation interne : <strong className="text-foreground-strong">moins de 48 heures ouvrées</strong>.
+            <p>
+              Courriel : <LegalEmail value={emails.contact} />
             </p>
           </LegalQuote>
         </Step>
 
-        <Step n={2} id="mediateur" title="Médiateur de la consommation référencé">
+        <Step n={2} id="mediateur" title="Médiateur de la consommation">
           <LegalP>
-            Si dans un délai d&apos;un (1) mois à compter de l&apos;envoi de votre réclamation écrite, aucune solution amiable n&apos;a pu être trouvée ou si la réponse apportée ne vous donne
-            pas satisfaction, vous disposez du droit légal et gratuit de saisir le médiateur de la consommation compétent.
-          </LegalP>
-          <LegalP>
-            42 Markets est engagé dans le processus d&apos;homologation auprès de la CECMC (Commission d&apos;Évaluation et de Contrôle de la Médiation de la Consommation) :
+            Si aucune solution amiable n&apos;a pu être trouvée dans un délai raisonnable après votre réclamation écrite, ou si la réponse apportée ne vous satisfait pas, vous avez le droit de
+            recourir gratuitement à un médiateur de la consommation (article L.612-1 du Code de la consommation).
           </LegalP>
           <LegalTerms
             items={[
-              { label: "Organisme tiers agréé", text: "CNPM - MÉDIATION CONSOMMATION / FEVAD." },
-              { label: "Adresse postale pour saisine par courrier", text: "27, avenue de la Libération, 42000 Saint-Étienne." },
+              { label: "Médiateur de la consommation", text: <LegalText value={mediator.name} /> },
+              { label: "Adresse postale pour saisine par courrier", text: <LegalText value={mediator.address} /> },
               {
-                label: "Télé-saisine dématérialisée",
-                text: (
-                  <>
-                    <LegalLink href="https://portail-mediation.fr">portail-mediation.fr</LegalLink> (dépôt de dossier gratuit et sans frais pour l&apos;acheteur).
-                  </>
-                ),
+                label: "Saisine en ligne",
+                text: mediator.website ? <LegalLink href={mediator.website}>{mediator.website.replace(/^https?:\/\//, "")}</LegalLink> : <LegalText value={null} />,
               },
             ]}
           />
-          <LegalP>
-            Conformément à l&apos;article R.612-1 du Code de la consommation, les honoraires et frais de médiation sont intégralement pris en charge par 42 Markets et ses vendeurs
-            professionnels.
-          </LegalP>
-          <LegalP>
-            Par ailleurs, pour les litiges transfrontaliers ou tout achat en ligne, la Commission Européenne met à disposition sa plateforme officielle de Règlement en Ligne des Litiges (RLL /
-            ODR) accessible à l&apos;adresse suivante : https://ec.europa.eu/consumers/odr.
-          </LegalP>
+          <LegalP>La médiation est gratuite pour le consommateur. Le médiateur propose une solution dans les conditions fixées par le Code de la consommation ; vous restez libre de l&apos;accepter ou non.</LegalP>
         </Step>
 
-        <Step n={3} id="retractation" title="Droit de rétractation : Modalités & Exclusions">
+        <Step n={3} id="retractation" title="Droit de rétractation : modalités & exclusions">
           <LegalP>
-            Conformément aux articles L.221-18 et suivants du Code de la consommation et à la Directive européenne 2011/83/UE, les conditions applicables au droit de rétractation
-            s&apos;établissent comme suit :
+            Conformément aux articles L.221-18 et suivants du Code de la consommation et à la Directive européenne 2011/83/UE, les conditions applicables au droit de rétractation s&apos;établissent
+            comme suit. Le contrat de vente étant conclu avec l&apos;épicerie, c&apos;est auprès d&apos;elle que vous exercez ce droit.
           </LegalP>
           <LegalSubheading>A. Biens éligibles au droit de rétractation (14 jours calendaires)</LegalSubheading>
           <LegalP>
-            Le consommateur dispose d&apos;un délai légal de quatorze (14) jours calendaires à compter de la réception de sa commande pour exercer son droit de rétractation sans avoir à motiver
-            sa décision, applicable exclusivement sur les articles non périssables :
+            Vous disposez d&apos;un délai de quatorze (14) jours calendaires à compter de la réception de votre commande (remise en boutique) pour exercer votre droit de rétractation sans avoir à
+            motiver votre décision, pour les articles non périssables :
           </LegalP>
           <Items>
             {[
               "Produits d'épicerie sèche en emballage d'origine scellé et non descellé (farines, féculents, conserves, thés, condiments, huiles scellées).",
-              "Ustensiles de cuisine, poteries, vaisselle artisanale et accessoires ménagers intacts.",
-              "Coffrets cadeaux composés exclusivement de denrées non périssables sous scellé.",
+              "Ustensiles de cuisine, vaisselle et accessoires ménagers intacts.",
             ]}
           </Items>
           <LegalNote>
-            Conformément à l&apos;article L.221-23, les frais directs de renvoi des biens demeurent à la charge de l&apos;acheteur, sauf erreur avérée ou accord contraire du commerçant.
+            Conformément à l&apos;article L.221-23, les frais directs de renvoi des biens à l&apos;épicerie demeurent à votre charge, sauf accord contraire de celle-ci.
           </LegalNote>
-          <LegalSubheading>B. Exclusions formelles selon l&apos;Article L.221-28 du Code de la consommation</LegalSubheading>
+          <LegalSubheading>B. Exclusions selon l&apos;article L.221-28 du Code de la consommation</LegalSubheading>
           <LegalP>Le droit de rétractation ne peut être exercé pour les contrats portant sur :</LegalP>
           <Items>
             {[
               <>
-                <strong>Les denrées alimentaires fraîches et rapidement périssables (Art. L.221-28 4°) :</strong> viandes fraîches, volailles découpées, poissons, produits laitiers, fruits,
-                légumes et tubercules ultra-frais.
+                <strong>Les biens susceptibles de se détériorer ou de se périmer rapidement (Art. L.221-28 4°) :</strong> viandes fraîches, volailles, poissons, produits laitiers, fruits, légumes
+                et tubercules frais.
               </>,
               <>
-                <strong>Les biens descellés par l&apos;acheteur après la livraison</strong> et qui ne peuvent être renvoyés pour des raisons d&apos;hygiène ou de protection de la santé (Art.
-                L.221-28 5°).
+                <strong>Les biens descellés après leur remise</strong> qui ne peuvent être renvoyés pour des raisons d&apos;hygiène ou de protection de la santé (Art. L.221-28 5°).
               </>,
               <>
-                <strong>Les denrées préparées sur mesure ou nettement personnalisées</strong> à la demande du client (Art. L.221-28 3°).
+                <strong>Les biens confectionnés selon vos spécifications ou nettement personnalisés</strong> (Art. L.221-28 3°).
               </>,
             ]}
           </Items>
           <LegalP>
-            <em>Rappel légal :</em> Ces exclusions n&apos;affectent en rien le bénéfice de la <strong>garantie légale de conformité</strong> (articles L.217-3 et suivants) applicable en cas
-            de produit détérioré, abîmé ou non conforme.
+            <em>Rappel légal :</em> ces exclusions n&apos;affectent pas la <strong>garantie légale de conformité</strong> (articles L.217-3 et suivants), applicable en cas de produit détérioré,
+            abîmé ou non conforme.
           </LegalP>
         </Step>
 
         <Step n={4} id="formulaire" title="Formulaire type de rétractation" action={<CopyTextButton text={WITHDRAWAL_FORM} label="Copier le texte du formulaire" />}>
           <LegalP>
-            Modèle officiel conforme à l&apos;annexe de l&apos;article R.221-1 du Code de la consommation. À adresser sous 14 jours calendaires à <strong>support@42markets.com</strong> ou par
-            courrier recommandé avec AR.
+            Modèle conforme à l&apos;annexe de l&apos;article R.221-1 du Code de la consommation. À adresser sous 14 jours calendaires à l&apos;épicerie vendeuse (par e-mail, si elle en a
+            communiqué une, ou par courrier recommandé avec accusé de réception). L&apos;utilisation de ce formulaire est facultative.
           </LegalP>
           <pre className="overflow-x-auto rounded-xl border border-border bg-[#f5f3f1] p-5 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-foreground">{WITHDRAWAL_FORM}</pre>
-          <LegalNote>Modèle réglementaire — Reproduction libre pour exercice de vos droits contractuels.</LegalNote>
+          <LegalNote>Modèle réglementaire — reproduction libre pour l&apos;exercice de vos droits.</LegalNote>
         </Step>
 
-        <Step n={5} id="faq" title="Foire aux questions : Incidents fréquents">
-          <LegalSubheading>Que faire si un légume ou un tubercule arrive abîmé ou altéré ?</LegalSubheading>
+        <Step n={5} id="faq" title="Foire aux questions : incidents fréquents">
+          <LegalSubheading>Que faire si un légume ou un tubercule est abîmé ou altéré ?</LegalSubheading>
           <LegalP>
-            Bien que les denrées fraîches soient exclues du droit de rétractation discrétionnaire, vous bénéficiez de la <strong>garantie légale de conformité</strong> (art. L.217-4 du Code de
-            la consommation).
+            Bien que les denrées fraîches soient exclues du droit de rétractation, vous bénéficiez de la <strong>garantie légale de conformité</strong> (art. L.217-4 du Code de la consommation).
           </LegalP>
           <Items>
             {[
+              "Signalez-le immédiatement à l'épicerie si vous le constatez au comptoir, avant de repartir.",
               <>
-                Prenez une photo nette du produit altéré ou coupé dans les <strong>2 heures suivant la livraison</strong> ou le retrait.
+                Après le retrait, contactez l&apos;épicerie, ou écrivez-nous depuis le <LegalLink href={`${routes.main.contact}?motif=probleme`}>formulaire de contact</LegalLink> (motif « Signaler un
+                problème »), avec si possible une photographie nette du produit et de son étiquette, dans les meilleurs délais.
               </>,
-              <>
-                Déposez votre réclamation directement sur votre compte client (onglet <em>Mon Cabas &gt; Signaler un incident</em>) ou par courriel à <strong>support@42markets.com</strong>.
-              </>,
-              "Après vérification, le remboursement direct ou l'émission d'un avoir immédiat est opéré selon votre choix.",
+              "Le remboursement ou la solution proposée est convenu avec l'épicerie, vendeur du produit.",
             ]}
           </Items>
           <LegalSubheading>Que se passe-t-il si une commande Click &amp; Collect n&apos;est pas retirée à temps ?</LegalSubheading>
           <Items>
             {[
-              "Les denrées fraîches et surgelées sont maintenues en chaîne du froid jusqu'au terme de la plage convenue. Passé un délai de sécurité sanitaire de 4 heures après l'échéance du créneau, les denrées fraîches sont détruites pour motif légal d'hygiène alimentaire, sans droit à remboursement.",
-              "Pour les produits secs et d'épicerie, ils restent conservés chez le commerçant pendant 5 jours ouvrés, avec possibilité d'aménager un report de retrait depuis votre espace client.",
+              "La commande reste ouverte jusqu'à 24 heures après la fin du créneau de retrait, puis elle est annulée automatiquement et les produits sont remis en rayon.",
+              "Rien n'est facturé pour une commande non retirée : l'autorisation éventuelle de votre carte est levée, car la carte n'est débitée qu'au retrait.",
             ]}
           </Items>
         </Step>
@@ -216,12 +212,12 @@ export function MediationContent() {
         <div className="flex gap-3">
           <Icon name="shield" size={22} decorative />
           <div>
-            <p className="font-semibold text-foreground-strong">Engagement Qualité &amp; Sécurité 42 Markets</p>
-            <p className="text-xs text-muted-foreground">Séquestre bancaire garanti jusqu&apos;à confirmation de livraison conforme.</p>
+            <p className="font-semibold text-foreground-strong">Paiement par carte maîtrisé</p>
+            <p className="text-xs text-muted-foreground">Votre carte est seulement autorisée à la commande, puis débitée au retrait pour les articles réellement remis.</p>
           </div>
         </div>
         <Link href={routes.main.contact} className="inline-flex items-center gap-1 text-sm font-semibold text-foreground-strong hover:underline">
-          Contact direct Direction Juridique
+          Nous contacter
           <Icon name="arrow-right" size={16} decorative />
         </Link>
       </div>

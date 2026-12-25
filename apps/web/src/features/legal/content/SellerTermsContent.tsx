@@ -1,170 +1,187 @@
-import { PrintButton } from "../LegalActions";
-import { LegalDocument, LegalLead, LegalMeta, LegalNote, LegalP, LegalRule, LegalSection, LegalTerms, LegalTitle } from "../LegalDocument";
+import { LEGAL_DOCUMENTS, LEGAL_ENTITY } from "@/src/config/legal-entity";
+import { routes } from "@/src/lib/routing/routes";
 
-/** Figma "Conditions Générales Vendeurs & Charte Partenaires". */
+import { PrintButton } from "../LegalActions";
+import { LegalDocument, LegalLead, LegalLink, LegalMeta, LegalNote, LegalP, LegalPill, LegalRevision, LegalRule, LegalSection, LegalTerms, LegalText, LegalTitle, LegalToc } from "../LegalDocument";
+
+const TOC = [
+  { id: "preambule", label: "Préambule" },
+  { id: "article-1", label: "1. Admissibilité & dossier" },
+  { id: "article-2", label: "2. Engagements de l'épicerie" },
+  { id: "article-3", label: "3. Paiements & commission" },
+  { id: "article-4", label: "4. Gestion des commandes & retraits" },
+  { id: "article-5", label: "5. Conformité sanitaire & traçabilité" },
+  { id: "article-6", label: "6. Résiliation, suspension & litiges" },
+];
+
+/** Figma "Conditions Générales Vendeurs & Charte Partenaires" — reduced to what the merchant space, the orders flow and Stripe Connect really do. */
 export function SellerTermsContent() {
+  const { company, site } = LEGAL_ENTITY;
+
   return (
     <LegalDocument title="Conditions vendeurs">
       <LegalMeta>
-        <span className="font-semibold tracking-wide uppercase">Cadre contractuel B2B • Version 1.0 MVP • Applicable au 1er janvier 2026</span>
+        <LegalPill tone="dark">Cadre contractuel B2B</LegalPill>
+        <LegalRevision version={LEGAL_DOCUMENTS.version} updatedAt={LEGAL_DOCUMENTS.updatedAt} />
       </LegalMeta>
       <LegalTitle>Conditions Générales Vendeurs &amp; Charte Partenaires</LegalTitle>
-      <LegalLead>Cadre contractuel transparent et équitable régissant les relations entre la plateforme 42 Markets et les commerces de proximité indépendants.</LegalLead>
+      <LegalLead>Cadre contractuel régissant les relations entre la plateforme {site.name} et les commerces de proximité indépendants qui y vendent.</LegalLead>
       <LegalRule />
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">Statut : En vigueur • Référent : Saint-Étienne (42000) • Support : 04 77 00 42 42</p>
+        <p className="text-sm text-muted-foreground">Statut : en vigueur</p>
         <PrintButton label="Imprimer / enregistrer en PDF" variant="solid" />
       </div>
       <LegalRule />
+      <LegalToc items={TOC} />
 
-      <LegalSection id="preambule" title="Préambule — Le Pacte de Confiance Réciproque">
+      <LegalSection id="preambule" title="Préambule — Une relation équilibrée">
         <LegalP>
-          Le partenariat entre 42 Markets et chaque épicier indépendant repose sur une relation équilibrée, des engagements réciproques et le respect strict du commerce de proximité. 42 Markets
-          garantit un référencement géolocalisé ciblé sur le bassin stéphanois, un paiement intégralement sécurisé sans risque d&apos;impayé client, des outils de préparation simples et une
-          assistance humaine locale dédiée. En contrepartie, le commerçant partenaire s&apos;engage sur l&apos;exactitude de ses inventaires, l&apos;application de prix strictement identiques à
-          ceux pratiqués en magasin, et le respect rigoureux des standards de fraîcheur et d&apos;hygiène alimentaire.
+          Le partenariat entre {site.name} et chaque épicier indépendant repose sur des engagements réciproques. {site.name} met à votre disposition un référencement local (annuaire, catalogue et
+          recherche par proximité), un espace commerçant pour recevoir et préparer les commandes, le retrait sécurisé par QR code ou code à 6 chiffres et, si vous l&apos;activez, le paiement par
+          carte. En contrepartie, l&apos;épicerie s&apos;engage sur l&apos;exactitude de son catalogue, de ses stocks et de ses prix, et sur le respect des règles d&apos;hygiène et d&apos;information
+          des consommateurs.
+        </LegalP>
+        <LegalP>
+          {site.name} est une place de marché : le contrat de vente est conclu entre l&apos;épicerie et son client, qui retire sa commande en boutique. Il n&apos;y a pas de livraison.
         </LegalP>
       </LegalSection>
       <LegalRule />
 
-      <LegalSection id="article-1" title="Article 1. Admissibilité & Pièces Justificatives">
+      <LegalSection id="article-1" title="Article 1. Admissibilité & dossier">
         <LegalP>
-          La vente sur la place de marché 42 Markets est exclusivement réservée aux personnes morales et entrepreneurs individuels légalement constitués et immatriculés en France. Pour être
-          référencé et maintenir son compte actif, l&apos;épicier partenaire doit impérativement fournir et actualiser les documents suivants :
+          La vente sur la place de marché est réservée aux personnes morales et aux entrepreneurs individuels légalement constitués et immatriculés en France. Votre boutique n&apos;est mise en
+          ligne qu&apos;après validation de votre dossier par l&apos;équipe {site.name}.
         </LegalP>
         <LegalTerms
           items={[
             {
-              label: "1.1 Immatriculation légale",
-              text: "Extrait Kbis ou attestation d'inscription au Registre National des Entreprises (INPI) datant de moins de 3 mois, mentionnant explicitement une activité principale de commerce alimentaire de détail, assorti d'un numéro SIRET actif.",
+              label: "1.1 Dossier d'ouverture",
+              text: "nom du responsable, nom et adresse de l'épicerie, e-mail et téléphone, numéro SIRET (contrôlé auprès du registre national des entreprises) et extrait Kbis ou justificatif d'immatriculation déposé en ligne. L'équipe peut refuser un dossier, en indiquant le motif.",
             },
             {
-              label: "1.2 Déclaration sanitaire DDPP",
-              text: "Récépissé officiel de déclaration auprès de la Direction Départementale de la Protection des Populations (Cerfa n° 13984) pour l'exploitation et la manipulation de denrées alimentaires.",
+              label: "1.2 Autorisations et assurances",
+              text: "vous restez responsable de détenir les déclarations et autorisations requises pour votre activité (notamment la déclaration d'activité auprès de la DDPP pour la manipulation de denrées alimentaires) et une assurance de responsabilité civile professionnelle adaptée. Vous les produisez sur demande de l'équipe ou des autorités.",
             },
             {
-              label: "1.3 Assurance RC Professionnelle",
-              text: "Police d'assurance responsabilité civile professionnelle en cours de validité, garantissant expressément l'activité d'épicerie et les risques liés aux intoxications alimentaires ou vices cachés des denrées.",
-            },
-            {
-              label: "1.4 Identité bancaire & KYC",
-              text: "RIB au nom de l'entreprise (IBAN européen SEPA) validé selon la réglementation européenne antiblanchiment (procédure Stripe Connect / ACPR).",
+              label: "1.3 Paiement par carte (facultatif)",
+              text: "pour proposer le paiement par carte, le propriétaire de la boutique ouvre le compte Stripe de l'épicerie depuis l'espace commerçant (rubrique Paiements). Les informations d'identité et bancaires (IBAN) sont saisies directement chez Stripe, selon ses conditions. Sans compte Stripe actif, vos clients règlent sur place.",
             },
           ]}
         />
       </LegalSection>
 
-      <LegalSection id="article-2" title="Article 2. Engagements de l'Épicier">
+      <LegalSection id="article-2" title="Article 2. Engagements de l'épicerie">
         <LegalTerms
           indent={false}
           items={[
             {
-              label: "2.1 Exactitude des stocks et disponibilité immédiate",
-              text: "Le commerçant s'engage à actualiser quotidiennement son catalogue en ligne. Tout produit étiqueté « Disponible » sur la plateforme engage l'épicier quant à sa disponibilité physique immédiate en magasin au moment de la commande.",
+              label: "2.1 Catalogue, stocks et prix",
+              text: "vous tenez à jour vos produits, vos prix de vente (TTC) et vos quantités. Les unités commandées sont réservées automatiquement au moment de la commande ; un produit affiché comme disponible doit pouvoir être remis au client sur son créneau.",
             },
             {
-              label: "2.2 Principe de substitution sans surcoût",
-              text: "En cas de rupture exceptionnelle imprévue constatée après passation de commande, l'épicier doit proposer via l'interface un produit équivalent ou supérieur en qualité et quantité, sans aucun surcoût facturable au client.",
+              label: "2.2 Indisponibilité d'un produit",
+              text: "si un article commandé ne peut finalement pas être remis, vous le déclarez indisponible dans l'espace commerçant : il est retiré de la commande, le client ne le paie pas et le montant est recalculé. Si plus rien n'est disponible, vous pouvez refuser la commande en indiquant un motif ; le client en est informé. L'outil ne prévoit pas de produit de remplacement : n'ajoutez pas d'article sans l'accord du client.",
             },
             {
-              label: "2.3 Parité tarifaire stricte",
-              text: "Le prix unitaire TTC affiché sur l'application 42 Markets doit être rigoureusement identique au prix étiqueté en rayon en boutique physique. Toute surfacturation ou majoration artificielle destinée à compenser les frais de service est formellement prohibée.",
+              label: "2.3 Informations sur les produits",
+              text: "vous êtes responsable de l'exactitude des informations que vous publiez (nom, description, conditionnement, origine, mentions « bio », « halal » ou autres allégations) et de celles que vous devez au consommateur (allergènes, dates). 42 Markets ne vérifie pas ces mentions.",
             },
           ]}
         />
       </LegalSection>
 
-      <LegalSection id="article-3" title="Article 3. Modèle Financier & Commissions">
-        <LegalP>Le modèle de rémunération est transparent et sans engagement de durée pour la formule initiale :</LegalP>
-        <LegalTerms
-          items={[
-            {
-              label: "3.1 Formule Starter",
-              text: "Abonnement mensuel à 0,00 € / mois. Commission unique de 12% TTC sur le montant total des ventes réalisées en ligne. Les frais de transaction bancaire Stripe sont intégralement inclus dans cette commission.",
-            },
-            {
-              label: "3.2 Formule Pro Artisan",
-              text: "Destinée aux volumes réguliers (dès 80 commandes mensuelles). Abonnement de 29,00 € HT / mois et taux de commission préférentiel réduit à 8% TTC, incluant l'ensemble des frais de traitement bancaire.",
-            },
-            {
-              label: "3.3 Illustration financière",
-              text: "Sur un panier client validé de 50,00 € TTC sous formule Starter (commission de 12%), le commerçant perçoit un versement net exact de 44,00 €, sans frais de virement ni déduction additionnelle.",
-            },
-          ]}
-        />
-      </LegalSection>
-
-      <LegalSection id="article-4" title="Article 4. Cycle de Facturation Électronique & Reversements J+7">
+      <LegalSection id="article-3" title="Article 3. Paiements & commission">
         <LegalTerms
           indent={false}
           items={[
             {
-              label: "4.1 Reversement hebdomadaire automatisé",
-              text: "Les ventes nettes consolidées du lundi 00h00 au dimanche 23h59 sont virées automatiquement chaque lundi suivant (cycle J+7) vers le compte bancaire professionnel renseigné par le commerçant.",
+              label: "3.1 Paiement sur place",
+              text: "vous encaissez directement votre client au comptoir, lors du retrait, avec vos moyens habituels. À la date de ces conditions, aucune commission n'est prélevée sur les commandes réglées sur place.",
             },
             {
-              label: "4.2 Séquestre et cantonnement des fonds",
-              text: "Les règlements clients sont déposés sur un compte de cantonnement sous séquestre agréé par l'ACPR (Stripe Connect). 42 Markets ne détient à aucun moment les fonds propres des commerçants.",
+              label: "3.2 Paiement par carte",
+              text: "le paiement est effectué sur le compte Stripe de votre épicerie (paiement direct) : vous êtes le vendeur, votre nom apparaît sur le relevé du client et vous gérez les éventuelles contestations de paiement depuis votre tableau de bord Stripe. La carte du client est autorisée à la commande, puis débitée au retrait pour le montant des articles réellement remis. 42 Markets ne détient pas ces fonds.",
             },
             {
-              label: "4.3 Facturation électronique Factur-X",
-              text: "Chaque début de mois, un récapitulatif mensuel conforme à la norme fiscale Factur-X (réforme 2026-2027) est mis à disposition, prêt à être transmis à l'expert-comptable du commerçant.",
-            },
-          ]}
-        />
-      </LegalSection>
-
-      <LegalSection id="article-5" title="Article 5. Gestion des Commandes & Retraits Click & Collect">
-        <LegalTerms
-          indent={false}
-          items={[
-            {
-              label: "5.1 Réception et préparation",
-              text: "L'épicerie reçoit les commandes instantanément par notification sonore et visuelle. L'emballage des denrées doit être achevé au minimum 15 minutes avant le créneau horaire choisi par le consommateur, dans un conditionnement propre identifié au nom du client et porteur du code de retrait.",
+              label: "3.3 Commission",
+              text: "sur les commandes payées par carte, 42 Markets prélève une commission sur le montant encaissé. Le taux en vigueur est affiché dans votre espace commerçant (rubrique Paiements) ; chaque commande conserve le taux appliqué le jour où elle a été passée, même si le taux change ensuite. Les frais de paiement de Stripe sont prélevés par Stripe sur vos ventes.",
             },
             {
-              label: "5.2 Remise et validation au comptoir",
-              text: "Le commerçant valide la remise en scannant le QR code présenté sur le smartphone du client ou en composant son code d'authentification à 4 chiffres. Cette opération clôture irrévocablement la commande et déclenche le paiement sans contestation possible.",
+              label: "3.4 Versements",
+              text: "Stripe verse vos encaissements sur le compte bancaire que vous avez renseigné, selon le calendrier de versement de votre compte Stripe.",
+            },
+            {
+              label: "3.5 Conditions commerciales",
+              text: "les autres conditions commerciales éventuelles vous sont présentées lors de l'étude de votre dossier.",
             },
           ]}
         />
       </LegalSection>
 
-      <LegalSection id="article-6" title="Article 6. Conformité Sanitaire, DLC & Traçabilité Alimentaire">
+      <LegalSection id="article-4" title="Article 4. Gestion des commandes & retraits Click & Collect">
         <LegalTerms
           indent={false}
           items={[
             {
-              label: "6.1 Règle d'or impérative — Tolérance Zéro DLC",
-              text: "Conformément au Règlement CE n° 178/2002, il est formellement interdit de préparer ou délivrer un produit dont la Date Limite de Consommation (DLC) est dépassée. Tout manquement avéré engage la responsabilité du vendeur, entraîne le remboursement immédiat de l'acheteur aux frais exclusifs de l'épicier et peut justifier la suspension immédiate du compte.",
+              label: "4.1 Réception et acceptation",
+              text: "chaque nouvelle commande apparaît dans votre espace commerçant et vous est signalée (notification, e-mail, notification du navigateur si activée). Vous l'acceptez ou la refusez dans le délai fixé par la plateforme, un rappel vous étant envoyé avant l'échéance ; sans réponse, la commande est annulée automatiquement. Tant que vous ne l'avez pas acceptée, le client peut l'annuler.",
             },
             {
-              label: "6.2 Denrées importées et étiquetage INCO",
-              text: "Toute denrée importée (Afrique subsaharienne, Maghreb, Asie) vendue au détail ou en vrac doit comporter un étiquetage explicite en langue française mentionnant obligatoirement les 14 allergènes majeurs (Règlement UE n° 1169/2011).",
+              label: "4.2 Préparation",
+              text: "vous préparez la commande pour le créneau choisi à l'aide de la liste « À emballer ». La photo du colis est facultative. Vous marquez la commande comme prête : le client est prévenu.",
             },
             {
-              label: "6.3 Dates courtes et démarque anti-gaspillage",
-              text: "Les denrées à Date de Durabilité Minimale (DDM) courte peuvent être commercialisées dans l'onglet « Panier Malin » avec un rabais minimal de 30%, sous réserve d'indiquer explicitement l'échéance de consommation sur la fiche produit.",
+              label: "4.3 Remise au comptoir",
+              text: "vous validez la remise en scannant le QR code présenté par le client ou en saisissant son code à 6 chiffres. Cette validation clôture la commande et, pour une commande payée par carte, déclenche le débit des articles remis. Les codes refusés sont enregistrés dans l'historique de la commande.",
+            },
+            {
+              label: "4.4 Commande non retirée",
+              text: "une commande non retirée est annulée automatiquement 24 heures après la fin du créneau et les unités sont remises en stock ; le client n'est pas débité.",
             },
           ]}
         />
       </LegalSection>
 
-      <LegalSection id="article-7" title="Article 7. Résiliation, Suspension & Médiation P2B">
+      <LegalSection id="article-5" title="Article 5. Conformité sanitaire & traçabilité">
         <LegalTerms
           indent={false}
           items={[
             {
-              label: "7.1 Préavis contractuel",
-              text: "Conformément au Règlement européen Platform-to-Business (P2B n° 2019/1150), chaque partie peut dénoncer le présent contrat sans indemnité moyennant la notification d'un préavis écrit de 30 jours calendaires.",
+              label: "5.1 Dates de consommation",
+              text: "conformément au Règlement (CE) n° 178/2002, il est interdit de remettre une denrée dont la date limite de consommation (DLC) est dépassée. Un manquement grave peut entraîner la suspension de votre boutique.",
             },
             {
-              label: "7.2 Motifs de suspension conservatoire immédiate",
-              text: "42 Markets se réserve le droit d'interrompre l'accès au service sans préavis en cas de non-respect grave des normes sanitaires DDPP, de manquement réitéré aux obligations d'étiquetage des allergènes, de fraude avérée aux transactions ou de liquidation judiciaire.",
+              label: "5.2 Étiquetage des denrées",
+              text: "toute denrée vendue, y compris importée ou en vrac, doit respecter l'étiquetage et l'information du consommateur en français, dont la mention des 14 allergènes majeurs (Règlement (UE) n° 1169/2011). Voir la page Informations alimentaires.",
             },
             {
-              label: "7.3 Médiation préalable et juridiction",
-              text: "En cas de différend commercial portant sur les règlements ou la visibilité, un entretien contradictoire préalable est organisé sous 7 jours ouvrés avec la direction de 42 Markets. À défaut d'accord amiable, compétence exclusive est attribuée aux tribunaux compétents du ressort de la Cour d'Appel de Saint-Étienne.",
+              label: "5.3 Dates courtes et anti-gaspillage",
+              text: "vous pouvez signaler un produit à date courte depuis l'espace commerçant et lui appliquer une réduction pour le vendre avant échéance, en indiquant clairement l'échéance au client.",
+            },
+          ]}
+        />
+      </LegalSection>
+
+      <LegalSection id="article-6" title="Article 6. Résiliation, suspension & litiges">
+        <LegalTerms
+          indent={false}
+          items={[
+            {
+              label: "6.1 Préavis",
+              text: "conformément au Règlement (UE) 2019/1150 (« P2B »), chaque partie peut mettre fin à la relation, moyennant un préavis écrit de 30 jours calendaires. Vous pouvez aussi mettre en pause la prise de nouvelles commandes depuis votre espace commerçant.",
+            },
+            {
+              label: "6.2 Suspension",
+              text: "42 Markets peut suspendre la boutique (elle reste hors ligne, le compte du propriétaire est conservé) en cas de manquement grave aux règles sanitaires ou d'information du consommateur, de fraude avérée ou de contenu illicite. Le motif de la suspension vous est communiqué par e-mail.",
+            },
+            {
+              label: "6.3 Réclamations et juridiction",
+              text: (
+                <>
+                  toute réclamation peut être adressée via le <LegalLink href={routes.main.contact}>formulaire de contact</LegalLink>, en vue d&apos;un règlement amiable. À défaut d&apos;accord,
+                  les tribunaux compétents sont ceux du ressort du siège social de {site.name} (<LegalText value={company.registeredOffice} />).
+                </>
+              ),
             },
           ]}
         />
@@ -172,8 +189,7 @@ export function SellerTermsContent() {
 
       <LegalRule />
       <LegalNote>
-        En validant l&apos;inscription sur la plateforme 42 Markets, le commerçant déclare avoir pris connaissance et accepté sans réserve les présentes Conditions Générales Vendeurs et la
-        Charte Partenaires.
+        Ces conditions s&apos;appliquent à toute épicerie dont la boutique est ouverte sur {site.name}. L&apos;ouverture d&apos;une boutique vaut engagement de les respecter.
       </LegalNote>
     </LegalDocument>
   );

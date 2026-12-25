@@ -3,39 +3,50 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Chip } from "@/src/components/atoms/Chip/Chip";
 import { routes } from "@/src/lib/routing/routes";
 
-import { FEATURED_COUNTRIES, MORE_COUNTRIES, type CountryChip } from "./about.constants";
+import type { OriginChip } from "./about.constants";
 
-function CountryTile({ country }: { country: CountryChip }) {
+/** Chips shown before "…" — the Figma's first rows. */
+const VISIBLE_COUNT = 15;
+
+function CountryTile({ chip }: { chip: OriginChip }) {
   return (
-    <Link href={routes.main.epiceries}>
-      <Chip tone="cream" size="sm" shape="pill" icon={country.emoji}>
-        {country.label}
-      </Chip>
+    <Link
+      href={`${routes.main.epiceries}?origine=${encodeURIComponent(chip.origin)}`}
+      className="inline-flex items-center gap-1.5 bg-mk-page px-3 py-2 text-sm font-semibold text-mk-brown transition-colors duration-150 hover:bg-mk-sand motion-reduce:transition-none"
+    >
+      <span aria-hidden>{chip.emoji}</span>
+      {chip.label}
     </Link>
   );
 }
 
-export function CountryChipsGrid() {
+/** Origins the listed shops really carry, each one linking to the épiceries filtered on it. */
+export function CountryChipsGrid({ chips }: { chips: OriginChip[] }) {
   const [expanded, setExpanded] = useState(false);
+  const hasMore = chips.length > VISIBLE_COUNT;
+  const shown = expanded ? chips : chips.slice(0, VISIBLE_COUNT);
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      {FEATURED_COUNTRIES.map((country) => (
-        <CountryTile key={country.label} country={country} />
+    <ul role="list" className="flex flex-wrap items-center justify-center gap-2">
+      {shown.map((chip) => (
+        <li key={chip.origin}>
+          <CountryTile chip={chip} />
+        </li>
       ))}
-      {expanded && MORE_COUNTRIES.map((country) => <CountryTile key={country.label} country={country} />)}
-      {!expanded && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="inline-flex h-[21px] items-center rounded-full bg-catalog-chip px-2 text-[12px] font-bold text-foreground-strong"
-        >
-          …
-        </button>
+      {hasMore && !expanded && (
+        <li>
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-label="Afficher les autres origines"
+            className="inline-flex h-9 items-center bg-mk-page px-3 text-sm font-bold text-mk-brown hover:bg-mk-sand"
+          >
+            …
+          </button>
+        </li>
       )}
-    </div>
+    </ul>
   );
 }

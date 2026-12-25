@@ -1,5 +1,4 @@
 import { Icon, type IconName } from "@/src/components/atoms/Icon/Icon";
-import { Card } from "@/src/components/atoms/Card/Card";
 
 interface Challenge {
   icon: IconName;
@@ -8,6 +7,7 @@ interface Challenge {
   tag: string;
 }
 
+/** The founders' own story — qualitative on purpose: no measured figure ("3 h", "+60 %") and no named competitor is claimed. */
 const CHALLENGES: Challenge[] = [
   {
     icon: "truck",
@@ -18,9 +18,9 @@ const CHALLENGES: Challenge[] = [
   },
   {
     icon: "tag",
-    title: "Des prix exorbitants",
+    title: "Des prix qui s'envolent",
     description:
-      "Subir les marges démesurées de revendeurs en ligne ou de plateformes sans scrupule, qui profitent de la rareté apparente pour doubler les tarifs réels.",
+      "Pour un produit rare, les revendeurs en ligne affichent parfois des tarifs sans commune mesure avec ceux de l'épicerie du quartier.",
     tag: "Des surcoûts sur les produits rares",
   },
   {
@@ -33,30 +33,32 @@ const CHALLENGES: Challenge[] = [
 
 export function ChallengesSection() {
   return (
-    <div className="flex flex-col items-center gap-6 text-center">
+    <section aria-labelledby="about-before-title" className="flex flex-col items-center gap-8 text-center">
       <div className="max-w-2xl">
-        <p className="text-[13px] font-bold uppercase text-ink-muted">Avant 42 Markets</p>
-        <h2 className="mt-2 font-heading text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">Le parcours du combattant culinaire</h2>
-        <p className="mt-2 text-sm text-ink-muted sm:text-base">
+        <p className="text-[13px] font-bold tracking-wide text-mk-olive-ink uppercase">Avant 42 Markets</p>
+        <h2 id="about-before-title" className="mt-2 font-heading text-2xl font-extrabold tracking-[-0.02em] text-mk-brown sm:text-[32px]">
+          Le parcours du combattant culinaire
+        </h2>
+        <p className="mt-3 text-sm text-mk-muted sm:text-base">
           Trouver un paquet de fonio ou du vrai poivre de Penja ne devrait jamais demander un jour de congé ou un salaire entier.
         </p>
       </div>
 
-      <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
+      <ul role="list" className="grid w-full grid-cols-1 gap-4 md:grid-cols-3">
         {CHALLENGES.map((challenge) => (
-          <Card key={challenge.title} variant="elevated" className="flex flex-col items-start gap-3 text-left">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-catalog-badge-cream">
-              <Icon name={challenge.icon} size={18} className="text-foreground-strong" decorative />
+          <li key={challenge.title} className="flex flex-col items-start gap-4 bg-surface p-6 text-left shadow-card">
+            <span className="flex size-12 items-center justify-center bg-mk-page">
+              <Icon name={challenge.icon} size={20} className="text-mk-red" decorative />
             </span>
-            <h3 className="font-heading text-base font-bold text-foreground-strong">{challenge.title}</h3>
-            <p className="text-sm text-ink-muted">{challenge.description}</p>
-            <span className="mt-auto inline-flex items-center gap-1.5 rounded-full bg-danger/10 px-3 py-1.5 text-xs font-bold text-danger">
-              <Icon name="close" size={12} decorative />
+            <h3 className="font-heading text-lg font-bold text-mk-brown">{challenge.title}</h3>
+            <p className="text-sm leading-6 text-mk-muted">{challenge.description}</p>
+            <span className="mt-auto inline-flex w-full items-center gap-2 bg-mk-page px-3 py-2.5 text-xs font-semibold text-mk-slate">
+              <Icon name="close" size={12} className="shrink-0 text-mk-red" decorative />
               {challenge.tag}
             </span>
-          </Card>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }

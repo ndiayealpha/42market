@@ -82,7 +82,7 @@ export const routes = {
     newsletterUnsubscribe: "/main/newsletter/desinscription",
     /** Landing + formulaire d'adhésion commerçant — replaces the generic `auth.createAccount` destination used until now by every "devenir commerçant" CTA. */
     merchantOnboarding: "/main/commercants/ouvrir-une-boutique",
-    /** Minimal real pages so footer legal links are never "#" — content is a placeholder, see compte-rendu. */
+    /** Legal pages linked from the footer and the sign-up forms (texts: src/features/legal/content, company identity: src/config/legal-entity.ts). */
     legalNotice: "/main/mentions-legales",
     privacyPolicy: "/main/politique-de-confidentialite",
     termsOfSale: "/main/cgv",

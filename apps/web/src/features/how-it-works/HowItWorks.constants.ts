@@ -10,7 +10,11 @@ export interface HowItWorksStep {
   confirmationLabel: string;
 }
 
-/** The 4-step journey — static marketing copy, no business logic, so a typed config rather than a domain/repository round-trip. */
+/**
+ * The 4-step journey — static marketing copy, so a typed config rather than a domain/repository round-trip. Each line is written from
+ * what the app does: the radius picker (LocationPickerDialog), the shop's own catalog and stock, the checkout's pickup slots + express
+ * option (platform rules) with on-site or card payment, the "prête" alert and the QR code / PIN handover.
+ */
 export function howItWorksSteps(
   rules: Pick<PlatformRules, "expressReadyMinutes">,
 ): HowItWorksStep[] {
@@ -20,7 +24,7 @@ export function howItWorksSteps(
       icon: "location",
       title: "Localisez votre quartier",
       description:
-        "Entrez votre ville ou code postal pour découvrir les épiceries exotiques indépendantes et authentiques autour de vous.",
+        "Entrez votre ville ou votre code postal pour découvrir les épiceries exotiques indépendantes autour de vous.",
       confirmationLabel: "Rayon de proximité personnalisé",
     },
     {
@@ -28,23 +32,23 @@ export function howItWorksSteps(
       icon: "store",
       title: "Parcourez les vrais étals",
       description:
-        "Explorez les arrivages frais du jour, les épices rares, tubercules et produits secs aux prix réels du magasin.",
-      confirmationLabel: "Stocks synchronisés en direct",
+        "Explorez les nouveautés, les épices, tubercules et produits secs de chaque épicerie, aux prix fixés par l'épicier.",
+      confirmationLabel: "Stock visible avant de commander",
     },
     {
       number: "03",
       icon: "swipe",
       title: "Réservez en Click & Collect",
-      description: `Votre commerçant prépare votre commande pour le créneau choisi — ou en ${rules.expressReadyMinutes} minutes environ en express, aux heures d'ouverture. Retrait gratuit, paiement sur place.`,
-      confirmationLabel: "Préparation soignée & rapide",
+      description: `Choisissez votre créneau : votre commerçant prépare votre commande pour l'heure choisie, ou en ${rules.expressReadyMinutes} minutes environ en express, aux heures d'ouverture. Retrait gratuit, paiement sur place ou par carte quand l'épicerie le propose.`,
+      confirmationLabel: "Créneau de retrait au choix",
     },
     {
       number: "04",
       icon: "cooking",
       title: "Retirez et cuisinez vos souvenirs",
       description:
-        "Passez en boutique, échangez un sourire chaleureux avec votre épicier et retrouvez sans attendre le goût authentique de chez vous.",
-      confirmationLabel: "Retrait sans file d'attente",
+        "Vous êtes prévenu dès que c'est prêt. Passez en boutique, présentez votre QR code ou votre code PIN, échangez un sourire avec votre épicier et retrouvez le goût de chez vous.",
+      confirmationLabel: "QR code ou code PIN au comptoir",
     },
   ];
 }
@@ -69,13 +73,13 @@ export const HOW_IT_WORKS_VALUES: HowItWorksValue[] = [
     eyebrowLabel: "Engagement 02",
     title: "Soutien direct aux indépendants",
     description:
-      "Vous réglez vos achats directement à l'épicier de votre quartier, au comptoir, au moment du retrait. Nous mettons son stock en ligne pour que vous sachiez avant de vous déplacer.",
+      "Vous payez vos produits à l'épicier de votre quartier : sur place au comptoir, ou par carte quand l'épicerie le propose. Rien n'est ajouté à votre note : 42 Markets se rémunère auprès des épiceries, jamais auprès de vous.",
   },
   {
     icon: "shield",
     eyebrowLabel: "Engagement 03",
-    title: "Authenticité & traçabilité",
+    title: "Authenticité & information produit",
     description:
-      "Des produits récoltés et préparés selon les méthodes traditionnelles, préservant la fraîcheur, les arômes d'origine et la richesse nutritive.",
+      "Chaque fiche produit affiche ce que l'épicerie communique : origine, conditionnement, allergènes et valeurs nutritionnelles quand ils sont renseignés. Quand une information manque, la fiche l'indique.",
   },
 ];

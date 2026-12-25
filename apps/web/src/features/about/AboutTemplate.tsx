@@ -6,15 +6,27 @@ import { ChallengesSection } from "./ChallengesSection";
 import { CountriesSection } from "./CountriesSection";
 import { ManifestoSection } from "./ManifestoSection";
 
-/** Pure, static page — same shape as `HowItWorksTemplate` (no fetch, no client view layer needed above this). `JoinCta` is reused as-is: the spec explicitly asks for the same two end-of-page CTAs ("Trouver une épicerie" / "Vous êtes commerçant ?") that `JoinCta` already renders on the Comment ça marche page — not duplicated here. */
+/**
+ * Same shape as `HowItWorksTemplate`: static copy, the only live bits (shop count, origins on the shelves, express time) live inside
+ * `CountriesSection`. `mk-square`: the Figma is square-cornered. The "Avant 42 Markets" band runs edge to edge, as in the maquette.
+ * `JoinCta` is reused as-is: the end-of-page CTAs ("Trouver une épicerie" / "Vous êtes commerçant ?") the Comment ça marche page renders.
+ */
 export function AboutTemplate() {
   return (
-    <Container className="flex flex-col gap-14 py-10">
-      <AboutHero />
-      <ManifestoSection />
-      <ChallengesSection />
-      <CountriesSection />
-      <JoinCta />
-    </Container>
+    <div className="mk-square">
+      <Container className="flex flex-col gap-14 py-10 sm:py-14">
+        <AboutHero />
+        <ManifestoSection />
+      </Container>
+      <div className="bg-mk-page py-12 sm:py-16">
+        <Container>
+          <ChallengesSection />
+        </Container>
+      </div>
+      <Container className="flex flex-col gap-14 py-12 sm:py-16">
+        <CountriesSection />
+        <JoinCta />
+      </Container>
+    </div>
   );
 }
