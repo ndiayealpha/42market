@@ -302,7 +302,12 @@ export const adminCatalogPageSchema = pageMetaSchema.extend({
 });
 export type AdminCatalogPage = z.infer<typeof adminCatalogPageSchema>;
 
-export const adminCatalogSheetsQuerySchema = paginationQuerySchema(20).extend({ q: searchText });
+export const adminCatalogSheetsQuerySchema = paginationQuerySchema(20).extend({
+  q: searchText,
+  /** Aisle slug and canonical sub-aisle; empty = all. */
+  category: z.string().max(60).default(""),
+  subcategory: z.string().max(80).default(""),
+});
 export type AdminCatalogSheetsQuery = z.infer<typeof adminCatalogSheetsQuerySchema>;
 
 /** A sheet of the global product base, shared by every shop that lists it. */
@@ -313,6 +318,7 @@ export const adminCatalogSheetSchema = z.object({
   name: z.string(),
   brand: z.string().nullable(),
   category: z.string(),
+  subcategory: z.string().nullable(),
   packagingLabel: z.string(),
   imageUrl: z.string().nullable(),
   origin: z.string().nullable(),

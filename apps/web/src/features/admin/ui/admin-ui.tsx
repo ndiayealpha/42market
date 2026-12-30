@@ -9,6 +9,8 @@ import { Dialog } from "@/src/components/molecules/Dialog/Dialog";
 import { paginationRange } from "@/src/domain/merchant-orders";
 import { isOptimizableSrc } from "@/src/lib/images/image-src";
 
+import { PhotoPreview } from "./photo-preview";
+
 /**
  * The admin space's own building blocks (Figma "Admin page"): rounded
  * white cards on the warm canvas, pill filter tabs, status pills, tables
@@ -323,6 +325,7 @@ export function ConfirmDialog({
   confirmLabel,
   tone = "danger",
   pending,
+  confirmDisabled = false,
   onConfirm,
   onClose,
   reasonLabel,
@@ -335,6 +338,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   tone?: "danger" | "dark";
   pending: boolean;
+  /** A condition of the confirmation isn't met yet (e.g. an e-mail to type). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
   reasonLabel?: string;
@@ -373,7 +378,7 @@ export function ConfirmDialog({
           </button>
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             className={`h-10 rounded-md px-4 text-sm font-semibold text-white disabled:opacity-60 ${tone === "danger" ? "bg-[#93000a] hover:brightness-110" : "bg-foreground hover:bg-catalog-cta-hover"}`}
           >
             {pending ? "En cours…" : confirmLabel}
@@ -418,9 +423,9 @@ export function Initials({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
-/** A small product/shop thumbnail, or an empty framed square when there's no photo. */
-export function Thumb({ src, alt = "", size = 40 }: { src: string | null; alt?: string; size?: number }) {
-  return (
+/** A small product/shop thumbnail, or an empty framed square when there's no photo. With `previewName`, hovering or focusing it previews the photo as the site shows it. */
+export function Thumb({ src, alt = "", size = 40, previewName }: { src: string | null; alt?: string; size?: number; previewName?: string }) {
+  const thumb = (
     <span style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-(--merchant-line) bg-surface">
       {/* Resized by next/image (lazy, ~2× the box): admin lists show hundreds of these, never the multi-MB original. */}
       {src && isOptimizableSrc(src) ? (
@@ -432,5 +437,12 @@ export function Thumb({ src, alt = "", size = 40 }: { src: string | null; alt?: 
         <Icon name="store" size={size / 2.2} decorative className="text-ink-muted" />
       )}
     </span>
+  );
+  return src && previewName ? (
+    <PhotoPreview src={src} name={previewName}>
+      {thumb}
+    </PhotoPreview>
+  ) : (
+    thumb
   );
 }

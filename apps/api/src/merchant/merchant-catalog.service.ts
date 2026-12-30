@@ -65,6 +65,34 @@ const alreadyInShop = () =>
     "Ce produit est déjà dans votre catalogue : modifiez son prix ou son stock depuis vos Stocks."
   );
 
+/** A shop starts with the standard aisles; a catalog aisle it doesn't have yet (or one an older shop lacks) is added on first use, never invented. */
+export async function shopAisleId(tx: Tx, shopId: string, slug: string): Promise<string> {
+  const aisle = await tx.shopCategory.findUnique({
+    where: { shopId_slug: { shopId, slug } },
+    select: { id: true },
+  });
+  if (aisle) return aisle.id;
+  const standard = CATALOG_AISLES.find((candidate) => candidate.slug === slug);
+  if (!standard) throw AppError.badRequest("UNKNOWN_AISLE", "Rayon inconnu.", [{ field: "categorySlug", message: "Rayon inconnu." }]);
+  const last = await tx.shopCategory.findFirst({
+    where: { shopId },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  const created = await tx.shopCategory.create({
+    data: {
+      id: createId(),
+      shopId,
+      slug,
+      label: standard.label,
+      hint: standard.hint,
+      promoSectionTitle: standard.promoSectionTitle ?? null,
+      position: (last?.position ?? -1) + 1,
+    },
+  });
+  return created.id;
+}
+
 /**
  * The global catalog seen from a shop's back-office: search the shared
  * reference sheets, list one in the shop, or create a missing one. A shop
@@ -251,7 +279,7 @@ export class MerchantCatalogService {
       })
     )
       throw alreadyInShop();
-    const categoryId = await this.aisleFor(tx, shopId, sheet.categorySlug);
+    const categoryId = await shopAisleId(tx, shopId, sheet.categorySlug);
 
     const base = slugify(sheet.name) || "produit";
     const taken = new Set(
@@ -287,34 +315,6 @@ export class MerchantCatalogService {
       },
     });
     return id;
-  }
-
-  /** A shop starts with the standard aisles; a catalog aisle it doesn't have yet (or one an older shop lacks) is added on first use, never invented. */
-  private async aisleFor(tx: Tx, shopId: string, slug: string): Promise<string> {
-    const aisle = await tx.shopCategory.findUnique({
-      where: { shopId_slug: { shopId, slug } },
-      select: { id: true },
-    });
-    if (aisle) return aisle.id;
-    const standard = CATALOG_AISLES.find((candidate) => candidate.slug === slug);
-    if (!standard) throw AppError.badRequest("UNKNOWN_AISLE", "Rayon inconnu.", [{ field: "categorySlug", message: "Rayon inconnu." }]);
-    const last = await tx.shopCategory.findFirst({
-      where: { shopId },
-      orderBy: { position: "desc" },
-      select: { position: true },
-    });
-    const created = await tx.shopCategory.create({
-      data: {
-        id: createId(),
-        shopId,
-        slug,
-        label: standard.label,
-        hint: standard.hint,
-        promoSectionTitle: standard.promoSectionTitle ?? null,
-        position: (last?.position ?? -1) + 1,
-      },
-    });
-    return created.id;
   }
 
   private async findSheet(tx: Tx | typeof this.db, id: string): Promise<CatalogProduct> {

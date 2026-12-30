@@ -2,8 +2,9 @@ import { deflateRawSync } from "node:zlib";
 
 /**
  * A minimal .xlsx writer for the few spreadsheets the platform hands out
- * (import templates): text cells only, column widths, a styled frozen
- * header, text-formatted columns and drop-down lists. No dependency: an
+ * (import templates, data export): text, number and date cells, column
+ * widths, a styled frozen header, text-formatted columns and drop-down
+ * lists. No dependency: an
  * .xlsx is a zip of a handful of XML parts.
  */
 
@@ -19,11 +20,16 @@ export const XLSX_STYLE = {
   /** Wrapped, top-aligned (long help text). */
   wrap: 4,
   bold: 5,
+  /** dd/mm/yyyy hh:mm, applied to every `Date` cell. */
+  dateTime: 6,
 } as const;
 export type XlsxStyle = (typeof XLSX_STYLE)[keyof typeof XLSX_STYLE];
 
+/** A `Date` is written as the wall-clock time of its UTC fields (Excel has no time zones). */
+export type XlsxValue = string | number | Date | null;
+
 export interface XlsxCell {
-  value: string;
+  value: XlsxValue;
   style?: XlsxStyle;
 }
 
@@ -32,7 +38,7 @@ export interface XlsxSheet {
   name: string;
   /** Width in characters; `style` applies to cells typed later in the column. */
   columns: Array<{ width: number; style?: XlsxStyle }>;
-  rows: Array<Array<string | XlsxCell>>;
+  rows: Array<Array<XlsxValue | XlsxCell>>;
   /** Keep row 1 visible while scrolling (and filter on it). */
   freezeHeader?: boolean;
   /** Drop-down lists, e.g. { range: "C2:C1001", values: [...] } (≤ 255 characters in all). */
@@ -100,23 +106,32 @@ function workbookRels(sheetCount: number): string {
 /** Order matters: XLSX_STYLE indexes cellXfs. */
 const STYLES =
   `${XML_HEAD}<styleSheet xmlns="${NS_MAIN}">` +
+  `<numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm"/></numFmts>` +
   `<fonts count="3"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FF3C2925"/><name val="Calibri"/><family val="2"/></font></fonts>` +
   `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF3C2925"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF7D6"/><bgColor indexed="64"/></patternFill></fill></fills>` +
   `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
   `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-  `<cellXfs count="6">` +
+  `<cellXfs count="7">` +
   `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
   `<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>` +
   `<xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>` +
   `<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
   `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>` +
   `<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top"/></xf>` +
+  `<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
   `</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
 function columnLetter(index: number): string {
   let letters = "";
   for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
   return letters;
+}
+
+/** 1970-01-01 as an Excel serial day. */
+const EXCEL_UNIX_EPOCH = 25_569;
+
+function isStyledCell(cell: XlsxValue | XlsxCell): cell is XlsxCell {
+  return typeof cell === "object" && cell !== null && !(cell instanceof Date);
 }
 
 function worksheet(sheet: XlsxSheet, selected: boolean): string {
@@ -130,10 +145,12 @@ function worksheet(sheet: XlsxSheet, selected: boolean): string {
     .map((row, rowIndex) => {
       const cells = row
         .map((cell, columnIndex) => {
-          const { value, style } = typeof cell === "string" ? { value: cell, style: sheet.columns[columnIndex]?.style } : cell;
+          const { value, style } = isStyledCell(cell) ? cell : { value: cell, style: sheet.columns[columnIndex]?.style };
           const ref = `${columnLetter(columnIndex)}${rowIndex + 1}`;
           const s = style ? ` s="${style}"` : "";
-          return value === "" ? (s ? `<c r="${ref}"${s}/>` : "") : `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
+          if (value instanceof Date) return `<c r="${ref}" s="${XLSX_STYLE.dateTime}"><v>${value.getTime() / 86_400_000 + EXCEL_UNIX_EPOCH}</v></c>`;
+          if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"${s}><v>${value}</v></c>`;
+          return typeof value !== "string" || value === "" ? (s ? `<c r="${ref}"${s}/>` : "") : `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
         })
         .join("");
       const height = sheet.freezeHeader && rowIndex === 0 ? ' ht="24" customHeight="1"' : "";
@@ -152,7 +169,7 @@ function worksheet(sheet: XlsxSheet, selected: boolean): string {
   return `${XML_HEAD}<worksheet xmlns="${NS_MAIN}" xmlns:r="${NS_REL}"><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows}</sheetData>${filter}${lists}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
 }
 
-// ── Zip (deflate, no encryption, no zip64: a template is a few kB) ────────────
+// ── Zip (deflate, no encryption, no zip64: exports are capped far below 4 GB) ────────────
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;

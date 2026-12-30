@@ -692,9 +692,11 @@ export class AdminPlatformService {
   }
 
   async listCatalogSheets(query: AdminCatalogSheetsQuery): Promise<AdminCatalogSheetsPage> {
-    const where: Prisma.CatalogProductWhereInput = query.q
-      ? { OR: [{ name: contains(query.q) }, { brand: contains(query.q) }, { reference: contains(query.q) }, { gtin: { startsWith: query.q } }] }
-      : {};
+    const where: Prisma.CatalogProductWhereInput = {
+      ...(query.q ? { OR: [{ name: contains(query.q) }, { brand: contains(query.q) }, { reference: contains(query.q) }, { gtin: { startsWith: query.q } }] } : {}),
+      ...(query.category ? { categorySlug: query.category } : {}),
+      ...(query.subcategory ? { subcategory: query.subcategory } : {}),
+    };
     const [rows, totalCount] = await Promise.all([
       this.db.catalogProduct.findMany({
         where,
@@ -713,6 +715,7 @@ export class AdminPlatformService {
         name: row.name,
         brand: row.brand,
         category: row.categorySlug,
+        subcategory: row.subcategory,
         packagingLabel: row.packagingLabel,
         imageUrl: row.imageUrl,
         origin: row.origin,

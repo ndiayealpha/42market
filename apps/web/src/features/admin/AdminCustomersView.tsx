@@ -14,6 +14,7 @@ import { useToast } from "@/src/providers/toast-provider";
 import { formatDateTime, formatShortDate, MEMBER_ROLE_LABELS, orderPill, USER_ROLE_LABELS } from "./admin-labels";
 import { AdminMessagesView } from "./AdminMessagesView";
 import { AdminPage, useAdminSummary } from "./AdminShell";
+import { DeleteUserAccount } from "./DeleteUserAccount";
 import {
   AdminCard,
   AdminCardHeader,
@@ -39,7 +40,7 @@ const FILTER_LABELS: Record<AdminUserFilter, string> = { all: "Tous", customers:
 const LIMIT = 20;
 type View = "comptes" | "messages";
 
-/** Figma "Clients & Support": accounts (detail, disable / enable) and the contact form's messages. */
+/** Figma "Clients & Support": accounts (detail, disable / enable, delete) and the contact form's messages. */
 export function AdminCustomersView() {
   const params = useAdminListParams(ADMIN_USER_FILTERS);
   const view: View = params.searchParams.get("vue") === "messages" ? "messages" : "comptes";
@@ -341,6 +342,8 @@ function UserPanel({ userId, onClose }: { userId: string; onClose: () => void })
               )}
             </div>
           )}
+
+          {!data.isDeleted && <DeleteUserAccount key={data.id} user={data} />}
 
           <ConfirmDialog
             open={confirmingRole}

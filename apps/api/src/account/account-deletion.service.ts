@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Injectable, Logger } from "@nestjs/common";
+import type { Prisma, User } from "@42markets/db";
 
 import { MailerService } from "../auth/mailer.service.js";
 import { PasswordService } from "../auth/password.service.js";
@@ -13,12 +14,18 @@ export function anonymizedEmail(userId: string): string {
   return `supprime-${userId}@compte-supprime.invalid`;
 }
 
+/** Who asked for the erasure: the person (from their account) or the team (from the back-office). */
+export type ErasureActor = { type: "SELF" } | { type: "ADMIN"; adminId: string };
+
 /**
  * RGPD erasure ("droit à l'effacement"). The `users` row is kept but
  * anonymized rather than deleted: orders reference it (RESTRICT) and a shop
  * must keep its sales records — they now point to "Compte supprimé" with no
  * name, e-mail, phone or note. Everything that only served the person
- * (sessions, tokens, cart, favorites, notifications) is deleted.
+ * (sessions, tokens, cart, favorites, notifications, recipe reviews, and what
+ * was left under their e-mail on public forms) is deleted. Contact-form
+ * messages carry only an unverified phone number: they are not matched
+ * automatically (the team deletes them by hand on request).
  */
 @Injectable()
 export class AccountDeletionService {
@@ -49,12 +56,34 @@ export class AccountDeletionService {
       throw AppError.badRequest("INVALID_PASSWORD", "Mot de passe incorrect.", [{ field: "password", message: "Mot de passe incorrect." }]);
     }
 
+    await this.eraseAccount(userId, { actor: { type: "SELF" } });
+  }
+
+  /**
+   * The erasure itself, once the request is authenticated: by the person's
+   * password (`deleteAccount`) or by AdminGuard (which also forbids erasing
+   * oneself or another administrator).
+   */
+  async eraseAccount(userId: string, { actor }: { actor: ErasureActor }): Promise<void> {
+    const byAdmin = actor.type === "ADMIN";
+    const user = await this.db.user.findUnique({ where: { id: userId } });
+    if (byAdmin) {
+      if (!user) throw AppError.notFound("USER_NOT_FOUND", "Compte introuvable.");
+      if (user.id === actor.adminId) throw AppError.conflict("CANNOT_DELETE_SELF", "Vous ne pouvez pas supprimer votre propre compte depuis l'administration.");
+      if (user.role === "ADMIN") throw AppError.conflict("CANNOT_DELETE_ADMIN", "Un compte administrateur ne se supprime pas depuis cet écran : retirez-lui d'abord ce rôle.");
+      if (user.deletedAt) throw AppError.conflict("ACCOUNT_ALREADY_DELETED", "Ce compte a déjà été supprimé.");
+    } else if (!user || user.deletedAt) {
+      throw AppError.unauthorized("SESSION_INVALID", "Session invalide ou expirée.");
+    }
+
     // A shop can't be left without its owner — that's a hand-over, done with the team.
     const ownedShop = await this.db.shopMember.findFirst({ where: { userId, role: "OWNER" }, include: { shop: { select: { name: true } } } });
     if (ownedShop) {
       throw AppError.conflict(
         "ACCOUNT_OWNS_SHOP",
-        `Vous êtes propriétaire de l'épicerie « ${ownedShop.shop.name} ». Contactez-nous pour la transférer ou la fermer avant de supprimer votre compte.`
+        byAdmin
+          ? `Ce compte est propriétaire de l'épicerie « ${ownedShop.shop.name} ». Transférez-la ou fermez-la avant de supprimer le compte.`
+          : `Vous êtes propriétaire de l'épicerie « ${ownedShop.shop.name} ». Contactez-nous pour la transférer ou la fermer avant de supprimer votre compte.`
       );
     }
 
@@ -67,7 +96,9 @@ export class AccountDeletionService {
     if (startedOrder) {
       throw AppError.conflict(
         "ACCOUNT_HAS_OPEN_ORDER",
-        `Votre commande ${startedOrder.reference} est en cours de préparation chez ${startedOrder.storeName}. Retirez-la (ou attendez son annulation) avant de supprimer votre compte.`
+        byAdmin
+          ? `La commande ${startedOrder.reference} est en cours de préparation chez ${startedOrder.storeName}. Attendez son retrait ou son annulation avant de supprimer le compte.`
+          : `Votre commande ${startedOrder.reference} est en cours de préparation chez ${startedOrder.storeName}. Retirez-la (ou attendez son annulation) avant de supprimer votre compte.`
       );
     }
 
@@ -87,12 +118,19 @@ export class AccountDeletionService {
         });
         if (cancelled.count === 0) throw AppError.conflict("ORDER_CHANGED", "Une de vos commandes vient de changer. Réessayez.");
         await releaseStock(tx, order.shopId, order.items);
-        await recordOrderEvent(tx, { orderId: order.id, type: "CANCELLED_BY_CUSTOMER", actor: "CUSTOMER", actorUserId: userId, data: { reason: "account-deleted" } });
+        await recordOrderEvent(tx, { orderId: order.id, type: "CANCELLED_BY_CUSTOMER", actor: "CUSTOMER", actorUserId: byAdmin ? actor.adminId : userId, data: { reason: "account-deleted" } });
       }
       // Free text the customer wrote may identify them.
       await tx.order.updateMany({ where: { userId, note: { not: null } }, data: { note: null } });
       // Same for review comments; the star rating stays (anonymous) so the shop's average doesn't move.
       await tx.review.updateMany({ where: { userId, comment: { not: null } }, data: { comment: null } });
+      // A shop's reply may name the customer.
+      await tx.review.updateMany({ where: { userId, merchantReply: { not: null } }, data: { merchantReply: null, merchantRepliedAt: null } });
+      // No sales record depends on a recipe review: it goes, rating included.
+      await tx.recipeReview.deleteMany({ where: { userId } });
+      // A staff member's first name is stamped on the orders they prepared.
+      await tx.order.updateMany({ where: { preparerFirstName: user.firstName, events: { some: { actorUserId: userId } } }, data: { preparerFirstName: null } });
+      await this.eraseFormTraces(tx, user, byAdmin);
       // The user row is anonymized, not deleted, so onDelete: Cascade never fires: browser push endpoints go explicitly.
       await tx.pushSubscription.deleteMany({ where: { userId } });
 
@@ -115,6 +153,7 @@ export class AccountDeletionService {
           phoneCountryCode: null,
           phoneNumber: null,
           passwordHash: unusablePasswordHash,
+          passwordChangedAt: null,
           newsletterOptIn: false,
           emailOnOrderReady: false,
           webPushEnabled: false,
@@ -128,8 +167,34 @@ export class AccountDeletionService {
     // Card holds of the cancelled orders: released (never charged).
     for (const order of pending) await this.payments.releaseHold(order);
 
-    this.logger.log(`Account ${userId} deleted (anonymized)`);
+    this.logger.log(`Account ${userId} deleted (anonymized)${byAdmin ? ` by admin ${actor.adminId}` : ""}`);
     await this.mailer.sendAccountDeletedEmail(user.email, user.firstName);
+  }
+
+  /**
+   * What the person left outside their account, found by e-mail.
+   * An address they never proved to own could be someone else's: on a
+   * self-service deletion it is only used once verified (the team, acting on
+   * a request, always uses it).
+   */
+  private async eraseFormTraces(tx: Prisma.TransactionClient, user: User, byAdmin: boolean): Promise<void> {
+    const ownsEmail = byAdmin || user.emailVerified;
+    const sameEmail = { equals: user.email, mode: "insensitive" as const };
+
+    if (ownsEmail) {
+      await tx.newsletterSubscriber.deleteMany({ where: { email: sameEmail } });
+      await tx.waitlistEntry.deleteMany({ where: { email: sameEmail } });
+      await tx.shopInvitation.deleteMany({ where: { email: sameEmail } });
+      // The suggested shop stays useful to the team; who suggested it doesn't.
+      await tx.storeRecommendation.updateMany({ where: { email: sameEmail }, data: { email: null, notifyWhenJoined: false, reason: null } });
+    }
+
+    // The shop's KYC file (SIRET, Kbis) is kept; the applicant's contact details are not.
+    const theirKbis = { kbisStorageKey: { startsWith: `private/kbis/${user.id}/` } };
+    await tx.merchantApplication.updateMany({
+      where: ownsEmail ? { OR: [theirKbis, { email: sameEmail }] } : theirKbis,
+      data: { managerName: "Compte supprimé", email: anonymizedEmail(user.id), phone: "" },
+    });
   }
 
   /** RGPD access/portability: everything stored about the person, as JSON. */

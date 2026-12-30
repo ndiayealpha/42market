@@ -25,7 +25,7 @@ import { newReference } from "../merchant/merchant-catalog.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { fetchRemoteImage, RemoteImageError } from "../storage/remote-image.js";
 import { UploadsService } from "../storage/uploads.service.js";
-import { readImportTable } from "./catalog-import-file.js";
+import { readImportSubcategory, readImportTable } from "./catalog-import-file.js";
 
 type Header = (typeof CATALOG_IMPORT_COLUMNS)[number]["header"];
 
@@ -225,6 +225,8 @@ export class AdminCatalogImportService {
     const available = new Set([...fields.imageNames, ...Object.keys(fields.images)]);
     const seenGtins = new Map<string, number>();
     const seenKeys = new Map<string, number>();
+    /** Non-blocking remarks, added to their row at the end (a row with `messages` at this stage is refused). */
+    const warnings = new Map<CatalogImportRow, string>();
 
     const inputs: Array<{ row: CatalogImportRow; input: SheetInput | null }> = lines.map(({ line, cells }) => {
       const messages: string[] = [];
@@ -289,6 +291,11 @@ export class AdminCatalogImportService {
         messages.length > 0
           ? null
           : { line, name, brand, categorySlug: categorySlug!, subcategory, packagingLabel, stockUnit, gtin, origin, description, image };
+      if (input) {
+        const read = readImportSubcategory(input.categorySlug, input.subcategory);
+        input.subcategory = read.subcategory;
+        if (read.warning) warnings.set(row, read.warning);
+      }
       return { row, input };
     });
 
@@ -322,6 +329,7 @@ export class AdminCatalogImportService {
       errors: report.rows.filter((row) => row.status === "error").length,
       withImage: inputs.filter((entry) => entry.input?.image && (entry.row.status === "created" || entry.row.status === "image-added") && !entry.row.messages.length).length,
     };
+    for (const [row, warning] of warnings) if (row.status !== "error") row.messages.push(warning);
     if (!fields.dryRun) {
       this.logger.log(
         `Admin ${adminId} imported a catalogue ${table.kind} file: ${report.totals.created} created, ${report.totals.imageAdded} photo(s) added, ${report.totals.existing} existing, ${report.totals.errors} error(s)`

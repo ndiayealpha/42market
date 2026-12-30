@@ -21,7 +21,15 @@ export function AdminOverviewView() {
   const data = overview.data;
 
   return (
-    <AdminPage title="Vue globale de la plateforme">
+    <AdminPage
+      title="Vue globale de la plateforme"
+      actions={
+        // A plain link: the browser downloads the file through the session proxy.
+        <a href={routes.admin.exportXlsx} download className={adminButtonClass("outline")}>
+          Exporter en Excel
+        </a>
+      }
+    >
       {overview.isError && <AdminError onRetry={() => overview.refetch()}>Impossible de charger la vue globale.</AdminError>}
       {overview.isPending && (
         <>

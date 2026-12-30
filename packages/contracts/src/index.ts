@@ -9,6 +9,8 @@ export * from "./account.js";
 export * from "./shops.js";
 export * from "./catalog.js";
 export * from "./catalog-products.js";
+export * from "./catalog-subcategories.js";
+export * from "./admin-catalog.js";
 export * from "./merchant.js";
 export * from "./contact.js";
 export * from "./store-recommendation.js";

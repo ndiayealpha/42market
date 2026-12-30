@@ -30,7 +30,7 @@ export const CATALOG_IMPORT_COLUMNS = [
   { header: "nom", required: true, description: "Nom du produit (2 à 120 caractères)." },
   { header: "marque", required: false, description: "Marque, si le produit en a une." },
   { header: "categorie", required: true, description: "Rayon, par son code ou son libellé : fruits, epices, feculents, viandes, epicerie-fine, boissons, legumes, assaisonnements, conserves, produits-laitiers, poissons-fruits-de-mer, surgeles, snacks-confiseries, pains-patisseries, aides-culinaires, non-alimentaire ou beaute-bien-etre." },
-  { header: "sous_categorie", required: false, description: "Précision libre (« Semoule de manioc », « Piments »…)." },
+  { header: "sous_categorie", required: false, description: "Sous-rayon de la liste du rayon (« Semoule de manioc », « Piments »…) ; une autre valeur est gardée telle quelle et signalée." },
   { header: "conditionnement", required: true, description: "Comment il est vendu : « sachet 500 g », « le kilo », « bouteille 1 L »…" },
   { header: "unite_stock", required: false, description: "Unité dans laquelle les épiceries comptent le stock (« pièces » par défaut, ou « kg »…)." },
   { header: "code_barres", required: false, description: "EAN-8, UPC-A, EAN-13 ou GTIN-14, clé de contrôle vérifiée. Laissez vide si le produit n'en a pas." },

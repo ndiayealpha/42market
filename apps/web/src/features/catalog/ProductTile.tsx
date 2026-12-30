@@ -10,6 +10,8 @@ import { MaskIcon } from "@/src/features/home/MaskIcon";
 import { useToggleFavorite } from "@/src/hooks/useToggleFavorite";
 import { useCartLinesActions, useCartLinesState } from "@/src/lib/cart/cart-lines.store";
 
+import { productPhotoClass } from "./product-photo";
+
 export type ProductTileBadgeTone = "promo" | "new" | "light";
 
 const BADGE_CLASSES: Record<ProductTileBadgeTone, string> = {
@@ -98,7 +100,7 @@ export function ProductTile({
             fill
             sizes={sizes}
             loading={eager ? "eager" : undefined}
-            className={`transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none ${image.fit === "contain" ? "object-contain p-3" : "object-cover"}`}
+            className={`transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none ${productPhotoClass(image.fit)}`}
             onError={() => setImageFailed(true)}
           />
         )}

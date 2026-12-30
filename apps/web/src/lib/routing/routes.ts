@@ -141,6 +141,8 @@ export const routes = {
     orders: "/admin/commandes",
     order: (orderId: string) => `/admin/commandes/${orderId}`,
     ordersCsv: "/api/admin/orders.csv",
+    /** The whole database, one sheet per business table. */
+    exportXlsx: "/api/admin/export.xlsx",
     /** Accounts (disable / enable) and the contact form's messages (`?vue=messages`). */
     customers: "/admin/clients",
     catalog: "/admin/catalogue",
