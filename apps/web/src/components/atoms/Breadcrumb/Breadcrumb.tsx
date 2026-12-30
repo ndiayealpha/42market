@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 
@@ -11,9 +12,11 @@ export interface BreadcrumbItem {
 export interface BreadcrumbProps {
   items: BreadcrumbItem[];
   className?: string;
+  /** Between two items — a chevron by default. */
+  separator?: ReactNode;
 }
 
-export function Breadcrumb({ items, className = "" }: BreadcrumbProps) {
+export function Breadcrumb({ items, className = "", separator = <Icon name="chevron-right" size={12} /> }: BreadcrumbProps) {
   return (
     <nav aria-label="Fil d'Ariane" className={className}>
       <ol className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
@@ -30,7 +33,7 @@ export function Breadcrumb({ items, className = "" }: BreadcrumbProps) {
                   {item.label}
                 </span>
               )}
-              {!isLast && <Icon name="chevron-right" size={12} />}
+              {!isLast && separator}
             </li>
           );
         })}

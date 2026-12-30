@@ -1,34 +1,54 @@
-import { ButtonLink } from "@/src/components/atoms/Button/ButtonLink";
-import { Icon } from "@/src/components/atoms/Icon/Icon";
-import { CardGrid } from "@/src/components/layout/CardGrid/CardGrid";
+"use client";
+
+import Link from "next/link";
+
+import { RailArrows } from "@/src/components/organisms/Carousel/RailArrows";
+import { useCarousel } from "@/src/components/organisms/Carousel/useCarousel";
 import type { Article } from "@/src/domain/article";
 import { routes } from "@/src/lib/routing/routes";
 
-import { ArticleHubCard } from "./ArticleHubCard";
+import { ArticleRelatedCard } from "./ArticleRelatedCard";
 
 export interface ArticleRelatedSectionProps {
   relatedArticles: Article[];
-  title?: string;
 }
 
-export function ArticleRelatedSection({ relatedArticles, title = "Poursuivre le voyage culinaire" }: ArticleRelatedSectionProps) {
+/** "Poursuivre la lecture": the article's related reads on a full-width beige band. */
+export function ArticleRelatedSection({ relatedArticles }: ArticleRelatedSectionProps) {
+  const { containerRef, prev, next, canPrev, canNext } = useCarousel();
   if (relatedArticles.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-4 border-t border-border pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-heading text-xl font-extrabold text-foreground-strong">{title}</h2>
-        <ButtonLink href={routes.main.carnet} variant="soft" icon={<Icon name="arrow-right" size={14} />}>
-          Explorer toutes les études
-        </ButtonLink>
+    <section aria-labelledby="article-related-title" className="border-t border-mk-line/40 bg-mk-page/70 px-4 pt-16 pb-16 sm:px-12">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold tracking-[0.1em] text-mk-muted uppercase">Carnet du Terroir</p>
+          <h2 id="article-related-title" className="mt-2 font-heading text-2xl leading-8 font-bold text-mk-brown">
+            Poursuivre la lecture
+          </h2>
+        </div>
+        <div className="flex items-center gap-4">
+          <RailArrows
+            ariaLabel="Articles liés"
+            onPrev={prev}
+            onNext={next}
+            canPrev={canPrev}
+            canNext={canNext}
+            className="[&_button]:border [&_button]:border-mk-line/70 [&_button]:!bg-white"
+          />
+          <Link href={routes.main.carnet} className="pr-3 text-sm font-semibold text-mk-brown hover:underline">
+            Tout le magazine →
+          </Link>
+        </div>
       </div>
-      <CardGrid columns={3}>
+
+      <div ref={containerRef} className="mt-7 flex snap-x snap-mandatory gap-8 overflow-x-auto [scrollbar-width:none]">
         {relatedArticles.map((article) => (
-          <li key={article.id}>
-            <ArticleHubCard article={article} />
-          </li>
+          <div key={article.id} className="w-[80%] shrink-0 snap-start sm:w-[calc((100%-2rem)/2)] lg:w-[calc((100%-4rem)/3)]">
+            <ArticleRelatedCard article={article} />
+          </div>
         ))}
-      </CardGrid>
-    </div>
+      </div>
+    </section>
   );
 }

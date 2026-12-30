@@ -13,6 +13,47 @@ export const ARTICLE_KIND_CONFIG: Record<ArticleKind, { label: string; badgeLabe
 export interface ArticleAuthor {
   name: string;
   role: string;
+  avatarUrl?: string;
+}
+
+/** A run of editorial text — the only inline formats the Carnet uses, no HTML. */
+export interface RichSegment {
+  text: string;
+  em?: boolean;
+  strong?: boolean;
+}
+
+export type RichText = RichSegment[];
+
+export interface ArticleStep {
+  title: string;
+  /** Right-aligned note, e.g. "180°C · 15 min". */
+  meta?: string;
+  description: RichText;
+}
+
+export type ArticleBlock =
+  | { kind: "paragraph"; text: RichText }
+  /** Opens a chapter: separator, "CHAPITRE I" and the title. `meta` sits top right. */
+  | { kind: "chapter"; kicker: string; title: string; meta?: string }
+  | { kind: "quote"; text: string; attribution: string }
+  | { kind: "figures"; figures: { image: Media; caption: RichText }[] }
+  /** Numbered in order of appearance. */
+  | { kind: "steps"; steps: ArticleStep[] };
+
+/**
+ * The shopping block of an article. Its lines always come from real products:
+ * the linked recipe's ingredients, or a catalog search for `searchTerms`.
+ */
+export interface ArticleBasketConfig {
+  /** Title of the sticky bar, e.g. "Cuisiner le Thiéboudienne". */
+  name: string;
+  kicker: string;
+  /** Completed with "chez <épicerie>". */
+  heading: string;
+  noun: "ingrédient" | "épice";
+  /** One line per term found, for an article without a linked recipe. */
+  searchTerms?: string[];
 }
 
 export interface ArticleLinkedProduct {
@@ -33,8 +74,20 @@ export interface Article {
   kind: ArticleKind;
   title: string;
   excerpt: string;
+  /** Short forms used by the breadcrumb and the "Poursuivre la lecture" cards. */
+  breadcrumbTitle: string;
+  cardTitle: string;
+  cardLabel: string;
+  teaser: string;
   heroImage: Media;
-  readingMinutes: number;
+  heroCaption?: { quote: string; credit: string };
+  /** Opening text under the title — `excerpt` when absent. */
+  lead?: RichText;
+  /** Editorial content; portraits and anti-gaspi articles still have their own layout instead. */
+  body?: ArticleBlock[];
+  basket?: ArticleBasketConfig;
+  /** Only for an article without `body` — otherwise computed (`getReadingMinutes`). */
+  readingMinutes?: number;
   publishedAtIso: string;
   author: ArticleAuthor;
   tags: string[];
@@ -83,6 +136,32 @@ export function getArticleBySlug(articles: Article[], slug: string): Article | n
 
 export function getRelatedArticles(article: Article, allArticles: Article[]): Article[] {
   return article.relatedArticleSlugs.map((slug) => getArticleBySlug(allArticles, slug)).filter((candidate): candidate is Article => candidate !== null);
+}
+
+const WORDS_PER_MINUTE = 200;
+
+function blockTexts(block: ArticleBlock): string[] {
+  const plain = (text: RichText) => text.map((segment) => segment.text).join("");
+  switch (block.kind) {
+    case "paragraph":
+      return [plain(block.text)];
+    case "chapter":
+      return [block.title];
+    case "quote":
+      return [block.text, block.attribution];
+    case "figures":
+      return block.figures.map((figure) => plain(figure.caption));
+    case "steps":
+      return block.steps.flatMap((step) => [step.title, plain(step.description)]);
+  }
+}
+
+/** Reading time of the article's own text; the declared value when it has no block body. */
+export function getReadingMinutes(article: Pick<Article, "lead" | "body" | "readingMinutes">): number {
+  if (!article.body) return article.readingMinutes ?? 1;
+  const texts = [(article.lead ?? []).map((segment) => segment.text).join(""), ...article.body.flatMap(blockTexts)];
+  const words = texts.join(" ").split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 }
 
 /** "5 min de lecture" / "1 min de lecture". */

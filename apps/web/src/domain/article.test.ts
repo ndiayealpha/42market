@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatReadingTime,
+  getReadingMinutes,
   getArticleBySlug,
   getArticleKindCounts,
   getArticlesByKind,
@@ -20,6 +21,10 @@ function makeArticle(overrides: Partial<Article> = {}): Article {
     excerpt: "Extrait.",
     heroImage: { src: "/x.jpg", alt: "x" },
     readingMinutes: 5,
+    breadcrumbTitle: "Titre",
+    cardTitle: "Titre",
+    cardLabel: "Guide",
+    teaser: "Résumé",
     publishedAtIso: "2026-08-18T00:00:00Z",
     author: { name: "Auteur", role: "Rôle" },
     tags: [],
@@ -92,5 +97,16 @@ describe("searchArticles", () => {
   it("matches title or excerpt, case-insensitively", () => {
     expect(searchArticles(articles, "thiébou").map((a) => a.id)).toEqual(["a"]);
     expect(searchArticles(articles, "SEMOULE").map((a) => a.id)).toEqual(["b"]);
+  });
+});
+
+describe("getReadingMinutes", () => {
+  it("counts the lead and body words at 200 per minute", () => {
+    const words = Array.from({ length: 450 }, () => "mot").join(" ");
+    expect(getReadingMinutes({ readingMinutes: 9, body: [{ kind: "paragraph", text: [{ text: words }] }] })).toBe(3);
+  });
+
+  it("keeps the declared value for an article without a block body", () => {
+    expect(getReadingMinutes({ readingMinutes: 6 })).toBe(6);
   });
 });

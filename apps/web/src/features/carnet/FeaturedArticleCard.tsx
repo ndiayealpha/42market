@@ -6,7 +6,7 @@ import { Chip } from "@/src/components/atoms/Chip/Chip";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
 import type { Article } from "@/src/domain/article";
-import { formatReadingTime } from "@/src/domain/article";
+import { formatReadingTime, getReadingMinutes } from "@/src/domain/article";
 import { getAvailableIngredientProducts, type Recipe } from "@/src/domain/recipe";
 import { formatLongDate } from "@/src/lib/format";
 import { routes } from "@/src/lib/routing/routes";
@@ -30,7 +30,7 @@ export function FeaturedArticleCard({ article, linkedRecipe }: FeaturedArticleCa
             À la une · Dossier Terroir
           </Chip>
           <span className="text-xs text-muted-foreground">
-            {formatReadingTime(article.readingMinutes)} · {formatLongDate(article.publishedAtIso.slice(0, 10))}
+            {formatReadingTime(getReadingMinutes(article))} · {formatLongDate(article.publishedAtIso.slice(0, 10))}
           </span>
         </div>
         <Link href={routes.main.carnetArticle(article.slug)}>

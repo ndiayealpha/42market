@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/src/components/atoms/Avatar/Avatar";
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
-import { ARTICLE_KIND_CONFIG, type Article } from "@/src/domain/article";
+import { ARTICLE_KIND_CONFIG, type Article, getReadingMinutes } from "@/src/domain/article";
 import { routes } from "@/src/lib/routing/routes";
 
 export interface ArticleHubCardProps {
@@ -26,7 +26,7 @@ export function ArticleHubCard({ article }: ArticleHubCardProps) {
         bottomRight={
           <span className="flex items-center gap-1 rounded-full bg-foreground-strong/90 px-2 py-1 text-[11px] font-medium text-white">
             <Icon name="clock" size={12} />
-            {article.readingMinutes} min
+            {getReadingMinutes(article)} min
           </span>
         }
       />

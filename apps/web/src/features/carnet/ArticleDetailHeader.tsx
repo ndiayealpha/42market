@@ -1,55 +1,37 @@
 import { Avatar } from "@/src/components/atoms/Avatar/Avatar";
-import { Breadcrumb } from "@/src/components/atoms/Breadcrumb/Breadcrumb";
-import { Chip } from "@/src/components/atoms/Chip/Chip";
-import { ProductImage } from "@/src/components/atoms/ProductImage/ProductImage";
-import { ARTICLE_KIND_CONFIG, formatReadingTime, type Article } from "@/src/domain/article";
+import { getReadingMinutes, type Article } from "@/src/domain/article";
 import { formatLongDate } from "@/src/lib/format";
-import { routes } from "@/src/lib/routing/routes";
 
 import { ArticleActionBar } from "./ArticleActionBar";
+import { RichTextRuns } from "./ArticleBody";
 
 export interface ArticleDetailHeaderProps {
   article: Article;
 }
 
+/** Kicker, title, lead and author, in the narrow editorial column. */
 export function ArticleDetailHeader({ article }: ArticleDetailHeaderProps) {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Breadcrumb
-          items={[
-            { label: "Blog", href: routes.main.carnet },
-            { label: "Le Carnet du Terroir", href: routes.main.carnet },
-            { label: ARTICLE_KIND_CONFIG[article.kind].label, href: `${routes.main.carnet}?cat=${article.kind}` },
-            { label: article.title },
-          ]}
-        />
+    <header>
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold tracking-[0.1em] text-mk-muted uppercase">
+          <span className="font-bold text-mk-brown">{article.tags.join(" · ")} ·</span>
+          <span>{getReadingMinutes(article)} min de lecture ·</span>
+          <span>{formatLongDate(article.publishedAtIso.slice(0, 10))}</span>
+        </p>
         <ArticleActionBar />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {article.tags.map((tag) => (
-          <Chip key={tag} tone="cream" size="xs" shape="pill" uppercase>
-            {tag}
-          </Chip>
-        ))}
-        <span className="text-xs text-muted-foreground">
-          {formatReadingTime(article.readingMinutes)} · {formatLongDate(article.publishedAtIso.slice(0, 10))}
-        </span>
-      </div>
+      <h1 className="mt-6 text-2xl leading-8 font-bold tracking-[-0.025em] text-mk-brown sm:text-[32px] sm:leading-[48px]">{article.title}</h1>
+      <p className="mt-6 text-base leading-7 text-mk-slate sm:text-lg">{article.lead ? <RichTextRuns text={article.lead} /> : article.excerpt}</p>
 
-      <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-foreground-strong sm:text-[32px]">{article.title}</h1>
-      <p className="max-w-3xl text-sm text-ink-muted sm:text-base">{article.excerpt}</p>
-
-      <div className="flex items-center gap-3">
-        <Avatar name={article.author.name} size={40} />
+      <div className="mt-6 flex items-center gap-3.5 border-t border-mk-line/40 pt-4">
+        <Avatar src={article.author.avatarUrl} name={article.author.name} size={44} />
         <div>
-          <p className="text-sm font-bold text-foreground-strong">{article.author.name}</p>
-          <p className="text-xs text-muted-foreground">{article.author.role}</p>
+          <p className="text-sm leading-5 font-bold text-mk-brown">Par {article.author.name}</p>
+          <p className="text-xs text-mk-muted">{article.author.role}</p>
         </div>
       </div>
-
-      <ProductImage src={article.heroImage.src} alt={article.heroImage.alt} aspectRatio="16/9" sizes="100vw" className="rounded-2xl" priority />
-    </div>
+    </header>
   );
 }

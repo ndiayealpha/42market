@@ -3,7 +3,7 @@
 import { Icon } from "@/src/components/atoms/Icon/Icon";
 import { useToast } from "@/src/providers/toast-provider";
 
-/** "Partager" copies the real URL; "Imprimer" calls the real browser print dialog. No "Sauvegarder": the API has no "article" favorite kind, and a toggle lost on reload would only pretend to save. */
+/** "Partager" copies the real URL. No "Sauvegarder": the API has no "article" favorite kind, and a toggle lost on reload would only pretend to save. */
 export function ArticleActionBar() {
   const toast = useToast();
 
@@ -17,13 +17,13 @@ export function ArticleActionBar() {
   }
 
   return (
-    <div className="flex items-center gap-1">
-      <button type="button" aria-label="Partager l'article" onClick={handleShare} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-catalog-chip">
-        <Icon name="share" size={16} className="text-muted-foreground" decorative />
-      </button>
-      <button type="button" aria-label="Imprimer l'article" onClick={() => window.print()} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-catalog-chip">
-        <Icon name="printer" size={16} className="text-muted-foreground" decorative />
-      </button>
-    </div>
+    <button
+      type="button"
+      aria-label="Partager l'article"
+      onClick={handleShare}
+      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-mk-line/60 text-mk-brown hover:bg-mk-page"
+    >
+      <Icon name="share" size={14} decorative />
+    </button>
   );
 }
