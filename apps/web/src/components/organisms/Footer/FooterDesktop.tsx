@@ -94,7 +94,7 @@ export function FooterDesktop({ year }: { year: number }) {
 
       <div className="bg-foreground py-2">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4">
-          <p className="text-[10px] leading-[15px] text-white">© 42 Markets {year}. Tous droits réservés — Le réseau des épiceries exotiques indépendantes · <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">IP Geolocation by DB-IP</a></p>
+          <p className="text-[10px] leading-[15px] text-white">© 42 Markets {year}. Tous droits réservés — Le réseau des épiceries exotiques indépendantes</p>
           <ul className="flex shrink-0 items-center gap-4">
             {FOOTER_DESKTOP_LEGAL_LINKS.map((link) => (
               <li key={link.href}>
